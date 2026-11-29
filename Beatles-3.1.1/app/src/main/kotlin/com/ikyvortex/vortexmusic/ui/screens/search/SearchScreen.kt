@@ -1,7 +1,3 @@
-/**
- * Vortex Music Corporation (VMC) Project (C) 2026
- */
-
 package com.ikyvortex.vortexmusic.ui.screens.search
 
 import android.os.Build
@@ -84,7 +80,6 @@ import com.ikyvortex.vortexmusic.utils.rememberEnumPreference
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import com.ikyvortex.vortexmusic.ui.screens.library.LibraryScreen
 import java.net.URLEncoder
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,7 +100,6 @@ fun SearchScreen(
     val liquidGlassEnabled by rememberPreference(LiquidGlassEffectKey, defaultValue = true)
 
     var searchSource by rememberEnumPreference(SearchSourceKey, SearchSource.ONLINE)
-    var showCollection by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue())
     }
@@ -150,7 +144,7 @@ fun SearchScreen(
     val accentColor = MaterialTheme.colorScheme.primary
     val isSoftSearch = com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current
     val softInk = com.ikyvortex.vortexmusic.ui.theme.SoftPalette.ink(isDark)
-    val searchTextColor = if (isSoftSearch) softInk else searchTextColor
+    val searchTextColor = if (isSoftSearch) softInk else MaterialTheme.colorScheme.onSurface
     val searchPillBg = if (isSoftSearch) {
         if (isDark) Color(0xFF1F3A55) else com.ikyvortex.vortexmusic.ui.theme.SoftPalette.SkyBlue
     } else if (isDark) Color(0xFF0E121B).copy(alpha = 0.48f) else Color.White.copy(alpha = 0.72f)
@@ -205,11 +199,10 @@ fun SearchScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf(
-                            Triple(SearchSource.ONLINE, "Online", false),
-                            Triple(SearchSource.LOCAL, "Pustaka", false),
-                            Triple(SearchSource.LOCAL, "Koleksi", true)
-                        ).forEach { (source, label, isCollection) ->
-                            val selected = if (isCollection) showCollection else (!showCollection && searchSource == source)
+                            SearchSource.ONLINE to "Online",
+                            SearchSource.LOCAL to "Pustaka"
+                        ).forEach { (source, label) ->
+                            val selected = searchSource == source
                             val tabBg by animateColorAsState(
                                 targetValue = if (selected) {
                                     accentColor.copy(alpha = if (isDark) 0.34f else 0.22f)
@@ -239,7 +232,7 @@ fun SearchScreen(
                                             )
                                         } else Modifier
                                     )
-                                    .clickable { showCollection = isCollection; if (!isCollection) searchSource = source }
+                                    .clickable { searchSource = source }
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -367,9 +360,7 @@ fun SearchScreen(
                 .padding(bottom = bottomPadding)
                 .fillMaxSize()
         ) {
-            if (showCollection) {
-                LibraryScreen(navController)
-            } else when (searchSource) {
+            when (searchSource) {
                 SearchSource.LOCAL -> LocalSearchScreen(
                     query = query.text,
                     navController = navController,

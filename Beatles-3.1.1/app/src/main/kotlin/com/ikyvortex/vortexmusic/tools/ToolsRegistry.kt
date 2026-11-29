@@ -1,0 +1,165 @@
+/**
+ * Vortex Music Corporation (VMC) Project (C) 2026
+ *
+ * Daftar semua tool. Kategori dipisah: Downloader, AI, Utilitas (scraper) + Berita, Maker, Meme, Game,
+ * Info, Random, Stalker (API cuki). Input gambar selalu dari galeri (di-upload Lunara -> Catbox).
+ */
+package com.ikyvortex.vortexmusic.tools
+
+import java.io.File
+
+object ToolsRegistry {
+
+    private fun txt(key: String, label: String, hint: String = "", def: String = "", required: Boolean = true) =
+        ToolField(key, label, FieldType.TEXT, hint, default = def, required = required)
+
+    private fun num(key: String, label: String, hint: String = "", def: String = "") =
+        ToolField(key, label, FieldType.NUMBER, hint, default = def)
+
+    private fun img(key: String, label: String, required: Boolean = true) =
+        ToolField(key, label, FieldType.IMAGE, required = required)
+
+    private fun choice(key: String, label: String, options: List<String>, def: String = options.first()) =
+        ToolField(key, label, FieldType.CHOICE, options = options, default = def)
+
+    private fun bool(key: String, label: String, def: Boolean = false) =
+        ToolField(key, label, FieldType.BOOL, default = def.toString())
+
+    // --------------------------------------------------------------------------------------
+    // Pembuat tool API cuki (GET {API_BASE}/api/{path}?apikey=..&field=..)
+    // --------------------------------------------------------------------------------------
+    private fun api(
+        id: String, title: String, desc: String, group: ToolGroup, path: String, fields: List<ToolField> = emptyList(),
+    ) = ToolDef(id, title, desc, group, ToolSource.API, fields) { env, input ->
+        val q = StringBuilder("apikey=${Net.enc(ToolsConfig.API_KEY)}")
+        for (f in fields) {
+            val v = when (f.type) {
+                FieldType.IMAGE -> input.url(f.key)
+                else -> input.str(f.key, f.default)
+            }
+            if (v.isNotEmpty()) q.append("&${f.key}=${Net.enc(v)}")
+        }
+        val url = "${ToolsConfig.API_BASE}/api/$path?$q"
+        val r = Net.get(url, mapOf("x-api-key" to ToolsConfig.API_KEY, "Accept" to "application/json, image/*"))
+        when {
+            r.contentType.startsWith("image/") -> {
+                val ext = if (r.contentType.contains("png")) "png" else if (r.contentType.contains("webp")) "webp" else "jpg"
+                val dir = File(env.ctx.cacheDir, "vmc_tools").apply { mkdirs() }
+                val f = File(dir, "res_${System.currentTimeMillis()}.$ext").apply { writeBytes(r.body) }
+                ToolResult(listOf(Block.Heading(title), Block.Img("file://${f.absolutePath}")))
+            }
+            r.contentType.contains("json") || r.text.trimStart().startsWith("{") -> {
+                val j = Net.json(r)
+                if (j.has("success") && !j.optBoolean("success", true) || j.has("status") && j.opt("status") == false)
+                    throw ToolException(j.optString("message").ifBlank { j.optString("error") }.ifBlank { "API menolak permintaan (HTTP ${r.code})." })
+                ToolResult(JsonRender.toBlocks(j))
+            }
+            else -> throw ToolException("Respons tidak dikenali (HTTP ${r.code}).")
+        }
+    }
+
+    private fun scraper(
+        id: String, title: String, desc: String, group: ToolGroup, fields: List<ToolField>,
+        run: suspend (ToolEnv, ToolInput) -> ToolResult,
+    ) = ToolDef(id, title, desc, group, ToolSource.SCRAPER, fields, run)
+
+    val all: List<ToolDef> = listOf(
+        // ---------------- DOWNLOADER ----------------
+        scraper("tiktok", "TikTok Downloader", "Video tanpa watermark, audio & foto slide.", ToolGroup.DOWNLOADER,
+            listOf(txt("url", "Link TikTok", "https://vt.tiktok.com/...")),
+        ) { _, i -> TikTokScraper.run(i.str("url")) },
+        scraper("pinterest_dl", "Pinterest Downloader", "Gambar, GIF, video & carousel dari link pin.", ToolGroup.DOWNLOADER,
+            listOf(txt("url", "Link / ID Pin", "https://pin.it/...")),
+        ) { _, i -> PinterestScraper.download(i.str("url")) },
+        scraper("pinterest_search", "Pinterest Search", "Cari inspirasi gambar di Pinterest.", ToolGroup.DOWNLOADER,
+            listOf(txt("q", "Kata kunci", "aesthetic wallpaper"), num("limit", "Jumlah (1-30)", def = "12")),
+        ) { _, i -> PinterestScraper.search(i.str("q"), i.str("limit", "12").toIntOrNull()?.coerceIn(1, 30) ?: 12) },
+        scraper("facebook", "Facebook Downloader", "Video / Reels publik HD & SD.", ToolGroup.DOWNLOADER,
+            listOf(txt("url", "Link Facebook", "https://fb.watch/...")),
+        ) { _, i -> FacebookScraper.run(i.str("url")) },
+        scraper("apk", "APK Downloader", "Cari & unduh APK (nama app / package / link Play Store).", ToolGroup.DOWNLOADER,
+            listOf(txt("q", "Nama / package / link", "com.whatsapp")),
+        ) { _, i -> ApkScraper.run(i.str("q")) },
+
+        // ---------------- AI ----------------
+        scraper("faceswap", "AI Face Swap", "Tukar wajah dari dua foto galeri.", ToolGroup.AI,
+            listOf(img("face", "Foto wajah"), img("target", "Foto target"), choice("mode", "Kualitas", listOf("hd", "free"))),
+        ) { _, i -> FaceSwapScraper.run(i.file("face"), i.file("target"), i.str("mode", "hd") == "hd") },
+        scraper("editimg", "AI Edit Foto", "Edit foto dengan prompt (1 gambar, atau 2 gambar untuk fusion).", ToolGroup.AI,
+            listOf(
+                img("img1", "Foto utama"), img("img2", "Foto kedua (opsional, fusion)", required = false),
+                choice("model", "Model", listOf("flux_kontext", "nano_banana")),
+                ToolField("prompt", "Prompt", FieldType.MULTILINE, "ganti latar jadi pantai saat sunset", required = true),
+                choice("ratio", "Rasio", listOf("match_input_image", "1:1", "3:2", "2:3", "9:16", "16:9", "3:4", "4:3")),
+            ),
+        ) { _, i ->
+            val files = listOfNotNull(i.file("img1"), i.files["img2"])
+            val model = if (files.size > 1) "nano_banana" else i.str("model", "flux_kontext")
+            EditImageScraper.run(files, model, i.str("prompt").take(1000), i.str("ratio", "match_input_image"))
+        },
+
+        // ---------------- UTILITAS ----------------
+        scraper("cekresi", "Cek Resi", "Lacak paket semua ekspedisi.", ToolGroup.UTILITAS,
+            listOf(txt("resi", "Nomor resi"), txt("kurir", "Kode kurir (opsional)", "jne / jnt / sicepat", required = false)),
+        ) { _, i -> ResiScraper.run(i.str("resi"), i.str("kurir")) },
+        scraper("artinama", "Arti Nama", "Makna dan asal usul sebuah nama.", ToolGroup.UTILITAS,
+            listOf(txt("name", "Nama", "Budi")),
+        ) { _, i -> NameScrapers.meaning(i.str("name")) },
+        scraper("nasaname", "NASA Name", "Nama kamu dari potret Bumi (Landsat).", ToolGroup.UTILITAS,
+            listOf(txt("name", "Nama", "Budi")),
+        ) { _, i -> NameScrapers.nasa(i.str("name")) },
+
+        // ---------------- BERITA (API) ----------------
+        api("b_antara", "Antara News", "Berita pilihan editor Antara.", ToolGroup.BERITA, "berita/antara"),
+        api("b_cnbc", "CNBC", "Berita ekonomi & bisnis.", ToolGroup.BERITA, "berita/CNBC"),
+        api("b_cnn", "CNN Indonesia", "Berita terbaru CNN.", ToolGroup.BERITA, "berita/cnn"),
+        api("b_kompas", "Kompas", "Berita terbaru Kompas.", ToolGroup.BERITA, "berita/kompas"),
+        api("b_suara", "Suara.com", "Berita terbaru Suara.", ToolGroup.BERITA, "berita/suara"),
+        api("b_tribun", "Tribun", "Berita terbaru Tribun.", ToolGroup.BERITA, "berita/tribun"),
+
+        // ---------------- MAKER (API) ----------------
+        api("m_discordcall", "Discord Call", "Tampilan panggilan Discord palsu.", ToolGroup.MAKER, "maker/discordcall",
+            listOf(img("avatar1", "Avatar 1"), img("avatar2", "Avatar 2"), txt("name1", "Nama 1", "dika"), txt("name2", "Nama 2", "kong"), bool("sleepCall", "Mode sleep call"))),
+        api("m_fakedana", "Fake DANA", "Bukti saldo DANA (hiburan).", ToolGroup.MAKER, "maker/fakedana", listOf(num("nominal", "Nominal", "10000"))),
+        api("m_fakegroup", "Fake Group", "Tampilan chat grup palsu.", ToolGroup.MAKER, "maker/fakegroup",
+            listOf(num("number", "Jumlah anggota", def = "13"), txt("title", "Judul grup", "Prime Dika"), txt("time", "Jam", def = "13.00"), img("avatarUrl", "Avatar grup"))),
+        api("m_fakeovo", "Fake OVO", "Bukti saldo OVO (hiburan).", ToolGroup.MAKER, "maker/fakeovo", listOf(num("amount", "Nominal", "200000"))),
+        api("m_iqc_chat", "iQC Chat", "Bubble chat iPhone.", ToolGroup.MAKER, "maker/iqc-chat",
+            listOf(txt("text", "Pesan"), num("battery", "Baterai %", def = "100"), txt("time", "Jam", def = "00.00"), choice("provider", "Provider", listOf("TELKOMSEL", "INDOSAT", "XL", "TRI", "SMARTFREN")))),
+        api("m_iqc_group", "iQC Group", "Bubble chat grup iPhone.", ToolGroup.MAKER, "maker/iqc-group",
+            listOf(txt("text", "Pesan"), txt("name", "Nama pengirim"), num("battery", "Baterai %", def = "100"), txt("time", "Jam", def = "00.00"))),
+        api("m_iqc_image", "iQC Image", "Bubble chat iPhone dengan foto.", ToolGroup.MAKER, "maker/iqc-image",
+            listOf(img("image", "Foto"), txt("text", "Pesan"), num("battery", "Baterai %", def = "100"), txt("time", "Jam", def = "00.00"), choice("provider", "Provider", listOf("TELKOMSEL", "INDOSAT", "XL", "TRI", "SMARTFREN")))),
+        api("m_thejansen", "The Jansen", "Efek meme The Jansen pada fotomu.", ToolGroup.MAKER, "maker/thejansen", listOf(img("image", "Foto"))),
+
+        // ---------------- MEME (API) ----------------
+        api("c_dogecheems", "Doge vs Cheems", "Meme Doge & Cheems.", ToolGroup.MEME, "canvas/meme/dogecheems", listOf(txt("text1", "Teks atas"), txt("text2", "Teks bawah"))),
+        api("c_jarvis", "Jarvis", "Meme Jarvis.", ToolGroup.MEME, "canvas/meme/jarvis", listOf(txt("text", "Teks"))),
+        api("c_majulu", "Maju Lu", "Meme maju lu.", ToolGroup.MEME, "canvas/meme/majulu", listOf(txt("text1", "Teks 1"), txt("text2", "Teks 2"))),
+        api("c_pelajaran", "Pelajaran", "Meme pelajaran hidup vs sekolah.", ToolGroup.MEME, "canvas/meme/pelajaran", listOf(txt("text1", "Teks 1"), txt("text2", "Teks 2"))),
+        api("c_pilihan", "Pilihan", "Meme pilih salah satu.", ToolGroup.MEME, "canvas/meme/pilihan", listOf(txt("text1", "Pertanyaan"), txt("text2", "Pilihan 1"), txt("text3", "Pilihan 2"))),
+        api("c_squidwindow", "Squid Window", "Meme Squidward jendela.", ToolGroup.MEME, "canvas/meme/squidwindow", listOf(txt("text1", "Teks 1"), txt("text2", "Teks 2"))),
+
+        // ---------------- GAME (API) ----------------
+        api("g_ffprime", "Cek Prime FF", "Hitung harga diamond Free Fire.", ToolGroup.GAME, "game/ff-cekprime", listOf(num("points", "Jumlah diamond", "55024"))),
+        api("g_mlbb", "Meta MLBB", "Hero meta Mobile Legends.", ToolGroup.GAME, "game/mlbb-meta"),
+        api("g_roblox", "Top Game Roblox", "Game Roblox paling ramai.", ToolGroup.GAME, "game/roblox-topgame"),
+
+        // ---------------- INFO (API) ----------------
+        api("i_bmkg", "Gempa BMKG", "Info gempa terkini Indonesia.", ToolGroup.INFO, "info/bmkg"),
+        api("i_cuaca", "Cuaca", "Cuaca kota pilihan.", ToolGroup.INFO, "info/cuaca", listOf(txt("q", "Nama kota", "bengkulu"))),
+        api("i_jadwaltv", "Jadwal TV", "Jadwal acara TV per channel.", ToolGroup.INFO, "info/jadwaltv", listOf(txt("channel", "Channel", "rcti"))),
+
+        // ---------------- RANDOM (API) ----------------
+        api("r_lahelu", "Lahelu Random", "Meme acak dari Lahelu.", ToolGroup.RANDOM, "random/lahelu"),
+        api("r_quotesanime", "Quotes Anime", "Kutipan anime acak.", ToolGroup.RANDOM, "random/quotesanime"),
+
+        // ---------------- STALKER (API) ----------------
+        api("s_roblox", "Stalk Roblox", "Profil publik Roblox.", ToolGroup.STALKER, "stalker/roblox", listOf(txt("query", "Username", "dallassalsm"))),
+        api("s_tiktok", "Stalk TikTok", "Profil publik TikTok.", ToolGroup.STALKER, "stalker/tiktok", listOf(txt("username", "Username", "ikysoptek_"))),
+    )
+
+    val byId: Map<String, ToolDef> = all.associateBy { it.id }
+    fun inGroup(g: ToolGroup): List<ToolDef> = all.filter { it.group == g }
+    val groups: List<ToolGroup> get() = ToolGroup.values().filter { g -> all.any { it.group == g } }
+}

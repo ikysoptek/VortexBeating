@@ -1,5 +1,5 @@
 /**
- * Vortex Music Project (C) 2026
+ * Vortex Music Corporation (VMC) Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic
@@ -505,7 +505,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val (darkTheme, onDarkThemeChange) = rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.ON)
+        val (darkTheme, onDarkThemeChange) = rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.OFF)
         val useDarkTheme = remember(darkTheme) {
             darkTheme != DarkMode.OFF
         }
@@ -1502,6 +1502,15 @@ class MainActivity : ComponentActivity() {
                         com.ikyvortex.vortexmusic.ui.component.DynamicIslandSettingsDialog(
                             onDismiss = { showDynamicIslandDialog = false }
                         )
+                    }
+
+                    // Chat AI VMC (tombol mengambang kanan, bisa digeser)
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .zIndex(90f)
+                    ) {
+                        com.ikyvortex.vortexmusic.tools.VmcAiFloating(visible = !playerBottomSheetState.isExpanded)
                     }
 
                     com.ikyvortex.vortexmusic.ui.component.DynamicIslandOverlay(

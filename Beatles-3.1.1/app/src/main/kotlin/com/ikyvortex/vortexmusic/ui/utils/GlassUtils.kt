@@ -1,5 +1,5 @@
 /**
- * NanzBeatles Project (C) 2026
+ * Vortex Music Corporation (VMC) Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.ui.utils

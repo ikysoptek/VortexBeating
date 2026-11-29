@@ -1,5 +1,5 @@
 /**
- * NanzBeatles Project (C) 2026
+ * Vortex Music Corporation (VMC) Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.ui.component
@@ -383,7 +383,7 @@ fun OriginalLyrics(
         defaultValue = PlayerBackgroundStyle.DEFAULT
     )
 
-    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.ON)
+    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.OFF)
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val useDarkTheme = remember(darkTheme, isSystemInDarkTheme) {
         if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
@@ -2117,6 +2117,7 @@ fun OriginalLyrics(
         val coverUrl = mediaMetadata?.thumbnailUrl
         val paletteColors = remember { mutableStateListOf<Color>() }
         val backgroundStyle = remember { mutableStateOf(LyricsBackgroundStyle.SOLID) }
+        val shareRatio = remember { mutableStateOf(1f) }
 
         val previewCardWidth = configuration.containerDpSize.width * 0.90f
         val previewPadding = 20.dp * 2
@@ -2291,6 +2292,22 @@ fun OriginalLyrics(
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(text = "Rasio", style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    ) {
+                        listOf("1:1" to 1f, "4:5" to 0.8f, "9:16" to 0.5625f, "16:9" to 1.7778f).forEach { (label, value) ->
+                            androidx.compose.material3.FilterChip(
+                                selected = shareRatio.value == value,
+                                onClick = { shareRatio.value = value },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Button(
@@ -2318,7 +2335,8 @@ fun OriginalLyrics(
                                             LyricsPosition.LEFT -> Layout.Alignment.ALIGN_NORMAL
                                             LyricsPosition.CENTER -> Layout.Alignment.ALIGN_CENTER
                                             LyricsPosition.RIGHT -> Layout.Alignment.ALIGN_OPPOSITE
-                                        }
+                                        },
+                                        aspectRatio = shareRatio.value
                                     )
                                     val timestamp = System.currentTimeMillis()
                                     val filename = "lyrics_$timestamp"

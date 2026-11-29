@@ -1,5 +1,5 @@
 /**
- * NanzBeatles Project (C) 2026
+ * Vortex Music Corporation (VMC) Project (C) 2026
  * 
  * Optimized for minimal recomposition during navigation
  */

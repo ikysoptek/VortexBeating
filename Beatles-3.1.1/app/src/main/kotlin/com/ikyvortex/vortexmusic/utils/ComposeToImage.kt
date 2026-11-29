@@ -1,5 +1,5 @@
 /**
- * NanzBeatles Project (C) 2026
+ * Vortex Music Corporation (VMC) Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.utils
@@ -53,12 +53,12 @@ object ComposeToImage {
         backgroundStyle: LyricsBackgroundStyle = LyricsBackgroundStyle.SOLID,
         textColor: Int? = null,
         secondaryTextColor: Int? = null,
-        lyricsAlignment: Layout.Alignment = Layout.Alignment.ALIGN_CENTER
+        lyricsAlignment: Layout.Alignment = Layout.Alignment.ALIGN_CENTER,
+        aspectRatio: Float = 1f
     ): Bitmap = withContext(Dispatchers.Default) {
-        // Use fixed high resolution as requested (2160x2160)
-        // This ensures consistent high-quality output regardless of the device screen
+        // Lebar tetap 2160 px; tinggi mengikuti rasio (1:1, 4:5, 9:16, 16:9) agar kualitas konsisten
         val imageWidth = 2160
-        val imageHeight = 2160
+        val imageHeight = (imageWidth / aspectRatio.coerceIn(0.4f, 2.2f)).toInt()
 
         val bitmap = createBitmap(imageWidth, imageHeight)
         val canvas = Canvas(bitmap)

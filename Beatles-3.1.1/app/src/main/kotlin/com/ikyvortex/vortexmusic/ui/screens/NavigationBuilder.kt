@@ -1,5 +1,5 @@
 /**
- * NanzBeatles Project (C) 2026
+ * Vortex Music Corporation (VMC) Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.ui.screens
@@ -77,7 +77,7 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("search_input") {
         val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = true)
-        val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.ON)
+        val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.OFF)
         val isSystemInDarkTheme = isSystemInDarkTheme()
         val useDarkTheme = remember(darkTheme, isSystemInDarkTheme) {
             if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
@@ -117,6 +117,18 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("poster") {
         PosterScreen(navController)
+    }
+
+    composable("tools") {
+        com.ikyvortex.vortexmusic.tools.ToolsHubScreen(navController)
+    }
+
+    composable("tools/{toolId}") { entry ->
+        com.ikyvortex.vortexmusic.tools.ToolDetailScreen(navController, entry.arguments?.getString("toolId").orEmpty())
+    }
+
+    composable("motion_poster") {
+        com.ikyvortex.vortexmusic.tools.MotionPosterScreen(navController)
     }
 
     composable("mood_and_genres") {

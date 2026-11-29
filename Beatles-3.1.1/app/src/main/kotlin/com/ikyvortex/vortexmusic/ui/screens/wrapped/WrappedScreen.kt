@@ -1,5 +1,5 @@
 /**
- * NanzBeatles Project (C) 2026
+ * Vortex Music Corporation (VMC) Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.ui.screens.wrapped
@@ -13,11 +13,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -180,6 +189,34 @@ fun WrappedScreenContent(navController: NavController) {
     val pagerState = rememberPagerState(pageCount = { screens.size })
     val lifecycleOwner = LocalLifecycleOwner.current
 
+    // ---- Gaya Instagram Story: bar progres per slide, otomatis lanjut, tahan = jeda ----
+    var isPaused by remember { mutableStateOf(false) }
+    var progressPage by remember { mutableIntStateOf(-1) }
+    val storyProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(pagerState.currentPage, isPaused) {
+        val page = pagerState.currentPage
+        if (progressPage != page) {
+            storyProgress.snapTo(0f)
+            progressPage = page
+        }
+        val type = screens[page]
+        val manual = type is WrappedScreenType.Welcome ||
+            type is WrappedScreenType.ShareCard ||
+            type is WrappedScreenType.Playlist ||
+            type is WrappedScreenType.Conclusion
+        if (manual) {
+            storyProgress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        if (isPaused) return@LaunchedEffect
+        val remaining = ((1f - storyProgress.value) * STORY_SLIDE_MS).toInt().coerceAtLeast(1)
+        storyProgress.animateTo(
+            1f,
+            androidx.compose.animation.core.tween(remaining, easing = androidx.compose.animation.core.LinearEasing)
+        )
+        if (page < screens.lastIndex) pagerState.animateScrollToPage(page + 1)
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -210,8 +247,28 @@ fun WrappedScreenContent(navController: NavController) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(internalPadding)
+                .pointerInput(pagerState) {
+                    detectTapGestures(
+                        onPress = {
+                            isPaused = true
+                            tryAwaitRelease()
+                            isPaused = false
+                        },
+                        onTap = { offset ->
+                            coroutineScope.launch {
+                                if (offset.x < size.width * 0.3f) {
+                                    if (pagerState.currentPage > 0) {
+                                        pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                                    }
+                                } else if (pagerState.currentPage < screens.lastIndex) {
+                                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                }
+                            }
+                        }
+                    )
+                }
         ) {
-            VerticalPager(
+            HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize()
             ) { page ->
@@ -340,31 +397,31 @@ fun WrappedScreenContent(navController: NavController) {
                         end = 16.dp
                     )
             ) {
-                // Segmented story progress bars
+                // Bar progres bergaya Instagram Story (segmen aktif terisi otomatis)
                 androidx.compose.foundation.layout.Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 10.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(3.dp)
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
                 ) {
                     screens.indices.forEach { idx ->
-                        val isCompleted = idx < pagerState.currentPage
-                        val isCurrent = idx == pagerState.currentPage
-                        androidx.compose.material3.Surface(
+                        val fraction = when {
+                            idx < pagerState.currentPage -> 1f
+                            idx == pagerState.currentPage -> storyProgress.value
+                            else -> 0f
+                        }
+                        Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(vertical = 2.dp),
-                            shape = androidx.compose.foundation.shape.CircleShape,
-                            color = when {
-                                isCurrent -> Color.White
-                                isCompleted -> Color.White.copy(alpha = 0.65f)
-                                else -> Color.White.copy(alpha = 0.22f)
-                            }
+                                .height(3.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(Color.White.copy(alpha = 0.28f))
                         ) {
-                            androidx.compose.foundation.layout.Spacer(
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 1.5.dp)
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                                    .background(Color.White)
                             )
                         }
                     }
@@ -386,19 +443,6 @@ fun WrappedScreenContent(navController: NavController) {
                         )
                     }
 
-                    androidx.compose.material3.Surface(
-                        shape = androidx.compose.foundation.shape.CircleShape,
-                        color = Color.White.copy(alpha = 0.12f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
-                    ) {
-                        androidx.compose.material3.Text(
-                            text = "✦ RINGKASAN • ${pagerState.currentPage + 1} / ${screens.size} ✦",
-                            color = Color.White,
-                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                        )
-                    }
-
                     IconButton(
                         onClick = { audioService?.toggleMute() }
                     ) {
@@ -413,24 +457,9 @@ fun WrappedScreenContent(navController: NavController) {
                 }
             }
 
-            // Bottom subtle swipe indicator on non-final pages
-            if (pagerState.currentPage in 1 until screens.lastIndex) {
-                androidx.compose.material3.Surface(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 16.dp),
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    color = Color.White.copy(alpha = 0.08f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
-                ) {
-                    androidx.compose.material3.Text(
-                        text = "↑ Geser ke atas untuk lanjut",
-                        color = Color.White.copy(alpha = 0.7f),
-                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
-                    )
-                }
-            }
         }
     }
 }
+
+/** Lama tiap slide Recap sebelum otomatis lanjut (ms), seperti Instagram Story. */
+private const val STORY_SLIDE_MS = 7000

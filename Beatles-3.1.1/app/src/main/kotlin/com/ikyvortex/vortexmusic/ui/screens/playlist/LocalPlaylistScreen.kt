@@ -1,5 +1,5 @@
 /**
- * NanzBeatles Project (C) 2026
+ * Vortex Music Corporation (VMC) Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.ui.screens.playlist
@@ -868,7 +868,7 @@ fun LocalPlaylistHeader(
 
     val (darkMode, _) = rememberEnumPreference(
         DarkModeKey,
-        defaultValue = DarkMode.ON
+        defaultValue = DarkMode.OFF
     )
 
     val cropColor = MaterialTheme.colorScheme

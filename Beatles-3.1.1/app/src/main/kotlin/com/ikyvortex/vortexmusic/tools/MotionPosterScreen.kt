@@ -1,0 +1,230 @@
+/**
+ * Vortex Music Corporation (VMC) Project (C) 2026
+ *
+ * Editor Poster Bergerak: pilih lagu (potong 8–15 dtk), sampul, latar, gaya Kaca / Pastel Notebook,
+ * atur lebar/sudut/cahaya kartu, pratinjau animasi langsung, lalu simpan ke galeri & bagikan.
+ */
+package com.ikyvortex.vortexmusic.tools
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
+import com.ikyvortex.vortexmusic.ui.theme.SoftDisplayFont
+import com.ikyvortex.vortexmusic.ui.theme.SoftMonoFont
+import com.ikyvortex.vortexmusic.ui.theme.SoftSansFont
+import com.ikyvortex.vortexmusic.ui.utils.crystalLiquidGlassPill
+import com.ikyvortex.vortexmusic.ui.utils.crystalLiquidGlassSurface
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private suspend fun decodeBitmap(ctx: android.content.Context, uri: Uri, maxSide: Int = 1400): Bitmap? = withContext(Dispatchers.IO) {
+    runCatching {
+        val opt = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opt) }
+        var s = 1; while (max(opt.outWidth, opt.outHeight) / s > maxSide) s *= 2
+        val o2 = BitmapFactory.Options().apply { inSampleSize = s }
+        ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o2) }
+    }.getOrNull()
+}
+
+private fun max(a: Int, b: Int) = if (a > b) a else b
+
+@Composable
+fun MotionPosterScreen(navController: NavController) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val painter = remember { MotionPainter(ctx) }
+    val params = remember { MotionParams() }
+
+    var title by remember { mutableStateOf(params.title) }
+    var artist by remember { mutableStateOf(params.artist) }
+    var style by remember { mutableStateOf(MotionStyle.GLASS) }
+    var cardW by remember { mutableFloatStateOf(params.cardWidth) }
+    var corner by remember { mutableFloatStateOf(params.corner) }
+    var glow by remember { mutableFloatStateOf(params.glow) }
+    var blur by remember { mutableFloatStateOf(params.blur) }
+    var dim by remember { mutableFloatStateOf(params.dim) }
+    var bpm by remember { mutableFloatStateOf(params.bpm) }
+    var cover by remember { mutableStateOf<Bitmap?>(null) }
+    var background by remember { mutableStateOf<Bitmap?>(null) }
+    var audioUri by remember { mutableStateOf<Uri?>(null) }
+    var totalMs by remember { mutableLongStateOf(180_000L) }
+    var startSec by remember { mutableFloatStateOf(0f) }
+    var durSec by remember { mutableFloatStateOf(10f) }
+    var exporting by remember { mutableStateOf(false) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    var status by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        MotionPosterSession.prefill?.let { p ->
+            title = p.title; artist = p.artist; cover = p.cover; audioUri = p.audioUri
+            p.audioUri?.let { totalMs = AudioSegment.durationMs(ctx, it).takeIf { d -> d > 0 } ?: totalMs }
+            MotionPosterSession.prefill = null
+        }
+    }
+
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            audioUri = uri
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val r = MediaMetadataRetriever(); r.setDataSource(ctx, uri)
+                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.let { title = it }
+                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.let { artist = it }
+                    r.embeddedPicture?.let { cover = BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    r.release()
+                }
+            }
+            totalMs = AudioSegment.durationMs(ctx, uri).takeIf { it > 0 } ?: totalMs
+            startSec = 0f
+        }
+    }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { cover = decodeBitmap(ctx, uri, 1000) } }
+    val bgPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { background = decodeBitmap(ctx, uri, 1600) } }
+
+    params.title = title.ifBlank { "Judul Lagu" }; params.artist = artist.ifBlank { "Artis" }; params.style = style
+    params.cardWidth = cardW; params.corner = corner; params.glow = glow; params.blur = blur; params.dim = dim; params.bpm = bpm
+
+    val durMs = (durSec * 1000).toLong()
+    val maxStart = ((totalMs - durMs) / 1000f).coerceAtLeast(0f)
+    val startMs = (startSec.coerceAtMost(maxStart) * 1000).toLong()
+    val assets = remember(cover, background) { MotionAssets(cover, background) }
+
+    val anim = rememberInfiniteTransition(label = "poster")
+    val t by anim.animateFloat(0f, 1f, infiniteRepeatable(tween(durMs.toInt().coerceAtLeast(1000), easing = LinearEasing), RepeatMode.Restart), label = "t")
+
+    VxScreen {
+        VxHeader("Poster Bergerak", "Video 8–15 dtk + audio lagu", onBack = { navController.popBackStack() })
+        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(20.dp))) {
+                        val w = size.width.toInt(); val h = size.height.toInt()
+                        if (w > 0 && h > 0) drawIntoCanvas { painter.draw(it.nativeCanvas, w, h, t * durMs, durMs, startMs, totalMs, assets, params) }
+                    }
+                }
+            }
+            item {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VxChip(if (audioUri == null) "Pilih lagu" else "Ganti lagu", false) { audioPicker.launch("audio/*") }
+                    VxChip("Sampul", cover != null) { coverPicker.launch("image/*") }
+                    VxChip("Latar foto", background != null) { bgPicker.launch("image/*") }
+                    if (background != null) VxChip("Hapus latar", false) { background = null }
+                }
+            }
+            item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MotionStyle.values().forEach { s -> VxChip(s.label, s == style) { style = s } } } }
+            item { MField("Judul", title) { title = it } }
+            item { MField("Artis", artist) { artist = it } }
+            item { SliderRow("Mulai", startSec.coerceAtMost(maxStart), 0f, maxOf(maxStart, 0.1f), "${startSec.toInt()} dtk") { startSec = it } }
+            item { SliderRow("Durasi", durSec, 8f, 15f, "${durSec.toInt()} dtk") { durSec = it } }
+            item { SliderRow("Lebar kartu", cardW, 0.45f, 0.82f, "${(cardW * 100).toInt()}%") { cardW = it } }
+            item { SliderRow("Sudut kartu", corner, 0.03f, 0.15f, "${(corner * 100).toInt()}") { corner = it } }
+            item { SliderRow("Cahaya kartu", glow, 0f, 1f, "${(glow * 100).toInt()}%") { glow = it } }
+            item { SliderRow("Blur latar", blur, 0f, 1f, "${(blur * 100).toInt()}%") { blur = it } }
+            item { SliderRow("Gelap latar", dim, 0f, 0.8f, "${(dim * 100).toInt()}%") { dim = it } }
+            item { SliderRow("BPM visualizer", bpm, 70f, 170f, "${bpm.toInt()}") { bpm = it } }
+            item {
+                Box(
+                    Modifier.fillMaxWidth().crystalLiquidGlassPill(isSelected = !exporting, shape = RoundedCornerShape(50))
+                        .clickable(enabled = !exporting) {
+                            exporting = true; progress = 0f; status = null
+                            scope.launch {
+                                try {
+                                    val uri = MotionExporter.export(ctx, painter, assets, params, audioUri, startMs, durMs, totalMs) { progress = it }
+                                    status = "Tersimpan di galeri (Movies/Vortex)"
+                                    ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                                        type = "video/mp4"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }, "Bagikan poster").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                } catch (e: Exception) {
+                                    status = "Gagal: ${e.message ?: e.javaClass.simpleName}"
+                                    Toast.makeText(ctx, status, Toast.LENGTH_LONG).show()
+                                } finally { exporting = false }
+                            }
+                        }.padding(vertical = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (exporting) "Merender ${(progress * 100).toInt()}%…" else "Simpan & Bagikan", color = vxFg(), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+                status?.let { Text(it, color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)) }
+                if (audioUri == null) Text("Tanpa lagu: video dibuat bisu.", color = vxSub(), fontFamily = SoftSansFont, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+            item { Spacer(Modifier.height(140.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun MField(label: String, value: String, onChange: (String) -> Unit) {
+    val fg = vxFg()
+    Column {
+        Text(label, color = fg, fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Spacer(Modifier.height(6.dp))
+        Box(Modifier.fillMaxWidth().crystalLiquidGlassSurface(RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
+            BasicTextField(value, onChange, singleLine = true, cursorBrush = SolidColor(fg), modifier = Modifier.fillMaxWidth(),
+                textStyle = TextStyle(color = fg, fontFamily = SoftSansFont, fontSize = 14.sp, fontWeight = FontWeight.Medium))
+        }
+    }
+}
+
+@Composable
+private fun SliderRow(label: String, value: Float, min: Float, max: Float, shown: String, onChange: (Float) -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth()) {
+            Text(label, color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(shown, color = vxSub(), fontFamily = SoftMonoFont, fontSize = 12.sp)
+        }
+        Slider(value = value.coerceIn(min, max), onValueChange = onChange, valueRange = min..max)
+    }
+}

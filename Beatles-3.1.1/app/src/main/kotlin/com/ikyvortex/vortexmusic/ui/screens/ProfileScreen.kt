@@ -1,5 +1,5 @@
 /**
- * Vortex Music Project (C) 2026
+ * Vortex Music Corporation (VMC) Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.ui.screens
@@ -1735,6 +1735,14 @@ fun ProfileScreen(
             onNavigateSettings = {
                 showQuickToolsSheet = false
                 navController.navigate("settings")
+            },
+            onNavigateTools = {
+                showQuickToolsSheet = false
+                navController.navigate("tools")
+            },
+            onNavigateMotionPoster = {
+                showQuickToolsSheet = false
+                navController.navigate("motion_poster")
             },
             onDismiss = { showQuickToolsSheet = false }
         )
@@ -3716,6 +3724,8 @@ private fun QuickProfileToolsDialog(
     onNavigateTheme: () -> Unit,
     onNavigateBackupRestore: () -> Unit,
     onNavigateSettings: () -> Unit,
+    onNavigateTools: () -> Unit,
+    onNavigateMotionPoster: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
@@ -3767,6 +3777,18 @@ private fun QuickProfileToolsDialog(
                     title = "Tema Monokrom & Tampilan",
                     subtitle = "Kustomisasi warna hitam/putih dan gaya visual",
                     onClick = onNavigateTheme
+                )
+                QuickToolItemRow(
+                    iconRes = R.drawable.tune,
+                    title = "Vortex Tools",
+                    subtitle = "Downloader, AI, scraper & API (VMC)",
+                    onClick = onNavigateTools
+                )
+                QuickToolItemRow(
+                    iconRes = R.drawable.equalizer,
+                    title = "Poster Bergerak",
+                    subtitle = "Video 8–15 dtk dengan potongan lagu",
+                    onClick = onNavigateMotionPoster
                 )
                 QuickToolItemRow(
                     iconRes = R.drawable.tune,

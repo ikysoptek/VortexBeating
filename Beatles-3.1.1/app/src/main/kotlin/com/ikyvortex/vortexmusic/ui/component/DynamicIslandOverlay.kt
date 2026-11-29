@@ -1644,9 +1644,41 @@ fun DynamicIslandWaveform(
 }
 
 @Composable
+
+// ---- Permukaan dialog Dynamic Island: kontras terjamin (teks tidak lagi "nyatu" dengan latar) ----
+private fun islandIsNeutralTint(c: Color): Boolean =
+    (c.red > 0.9f && c.green > 0.9f && c.blue > 0.9f) || (c.red < 0.3f && c.green < 0.3f && c.blue < 0.35f)
+
+@Composable
+private fun Modifier.islandDlgBase(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val soft = com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current
+    val dark = MaterialTheme.colorScheme.surface.let { 0.2126f * it.red + 0.7152f * it.green + 0.0722f * it.blue } < 0.5f
+    val fill = if (soft) (if (dark) Color(0xFF1F2547) else Color(0xFFFFFBF0)) else Color(0xFF0A1222)
+    return this.frostedGlassSurface(shape = shape, isHighlighted = true, baseTint = fill)
+}
+
+@Composable
+private fun Modifier.islandDlgSurface(
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(22.dp),
+    isHighlighted: Boolean = false,
+    baseTint: Color? = null,
+): Modifier {
+    val soft = com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current
+    val dark = MaterialTheme.colorScheme.surface.let { 0.2126f * it.red + 0.7152f * it.green + 0.0722f * it.blue } < 0.5f
+    val card = when {
+        soft && dark -> Color(0xFF2A3363)
+        soft -> Color(0xFFF7F1DF)
+        else -> Color(0xFF16233B)
+    }
+    val mix = baseTint != null && !islandIsNeutralTint(baseTint)
+    val fill = if (mix) androidx.compose.ui.graphics.lerp(card, baseTint!!.copy(alpha = 1f), if (isHighlighted) 0.34f else 0.24f) else card
+    return this.frostedGlassSurface(shape = shape, isHighlighted = isHighlighted, baseTint = fill)
+}
+
 fun DynamicIslandSettingsDialog(
     onDismiss: () -> Unit,
 ) {
+    val dlgIsDark = MaterialTheme.colorScheme.surface.let { 0.2126f * it.red + 0.7152f * it.green + 0.0722f * it.blue } < 0.5f
     val dlgFg = if (com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current) com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Ink else Color.White
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1818,6 +1850,7 @@ fun DynamicIslandSettingsDialog(
 
     val previewAccent = Color(accentColorInt)
     val previewBg = Color(bgColorInt)
+    val dlgAccentText = if (com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current) androidx.compose.ui.graphics.lerp(previewAccent, com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Ink, 0.55f) else previewAccent
 
     if (showPermissionPromptDialog) {
         Dialog(
@@ -1831,11 +1864,7 @@ fun DynamicIslandSettingsDialog(
                     .fillMaxWidth(0.92f)
                     .widthIn(max = 400.dp)
                     .clip(permDialogShape)
-                    .frostedGlassSurface(
-                        shape = permDialogShape,
-                        isHighlighted = true,
-                        baseTint = if (com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current) null else Color(0xFF0A1120).copy(alpha = 0.44f)
-                    )
+                    .islandDlgBase(permDialogShape)
             ) {
                 Box(
                     modifier = Modifier
@@ -1921,7 +1950,7 @@ fun DynamicIslandSettingsDialog(
                             .fillMaxWidth()
                             .clip(permCardShape)
                             .background(dlgFg.copy(alpha = 0.06f))
-                            .frostedGlassSurface(
+                            .islandDlgSurface(
                                 shape = permCardShape,
                                 isHighlighted = canDrawOverlays,
                                 baseTint = if (canDrawOverlays) Color(0xFF1DB954).copy(alpha = 0.12f) else Color(0xFFF59E0B).copy(alpha = 0.12f)
@@ -2034,11 +2063,7 @@ fun DynamicIslandSettingsDialog(
                 .widthIn(max = 440.dp)
                 .padding(vertical = 18.dp)
                 .clip(mainDialogShape)
-                .frostedGlassSurface(
-                    shape = mainDialogShape,
-                    isHighlighted = true,
-                    baseTint = if (com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current) null else Color(0xFF0A1222).copy(alpha = 0.38f)
-                )
+                .islandDlgBase(mainDialogShape)
         ) {
             Box(
                 modifier = Modifier
@@ -2132,11 +2157,8 @@ fun DynamicIslandSettingsDialog(
                                 )
                             )
                         )
-                        .frostedGlassSurface(
-                            shape = previewStageShape,
-                            isHighlighted = true,
-                            baseTint = dlgFg.copy(alpha = 0.12f)
-                        )
+                        .background(Color(0xFF0D1730), previewStageShape)
+                        .border(1.dp, Color.White.copy(alpha = 0.16f), previewStageShape)
                 ) {
                     Column(
                         modifier = Modifier
@@ -2158,7 +2180,7 @@ fun DynamicIslandSettingsDialog(
                             text = "PRATINJAU LANGSUNG • $previewModeLabel • $previewThemeLabel",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = dlgFg.copy(alpha = 0.85f),
+                            color = Color.White.copy(alpha = 0.85f),
                             letterSpacing = 0.8.sp,
                             maxLines = 1,
                             softWrap = false,
@@ -2181,9 +2203,9 @@ fun DynamicIslandSettingsDialog(
                                         .background(
                                             Brush.linearGradient(
                                                 colors = listOf(
-                                                    dlgFg.copy(alpha = 0.32f),
+                                                    Color.White.copy(alpha = 0.32f),
                                                     previewAccent.copy(alpha = 0.26f),
-                                                    dlgFg.copy(alpha = 0.12f)
+                                                    Color.White.copy(alpha = 0.12f)
                                                 )
                                             ),
                                             shape = previewShape
@@ -2192,9 +2214,9 @@ fun DynamicIslandSettingsDialog(
                                             width = 1.6.dp,
                                             brush = Brush.linearGradient(
                                                 colors = listOf(
-                                                    dlgFg.copy(alpha = 0.92f),
+                                                    Color.White.copy(alpha = 0.92f),
                                                     previewAccent.copy(alpha = 0.82f),
-                                                    dlgFg.copy(alpha = 0.35f)
+                                                    Color.White.copy(alpha = 0.35f)
                                                 )
                                             ),
                                             shape = previewShape
@@ -2247,18 +2269,18 @@ fun DynamicIslandSettingsDialog(
                                             Icon(
                                                 painter = painterResource(R.drawable.music_note),
                                                 contentDescription = null,
-                                                tint = dlgFg,
+                                                tint = Color.White,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
                                         Text(
                                             text = "Passionfruit • Drake",
-                                            color = dlgFg,
+                                            color = Color.White,
                                             style = TextStyle(
                                                 fontFamily = FontFamily.SansSerif,
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = dlgFg
+                                                color = Color.White
                                             ),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -2289,7 +2311,7 @@ fun DynamicIslandSettingsDialog(
                                             Icon(
                                                 painter = painterResource(R.drawable.music_note),
                                                 contentDescription = null,
-                                                tint = dlgFg,
+                                                tint = Color.White,
                                                 modifier = Modifier.size(24.dp)
                                             )
                                         }
@@ -2297,22 +2319,22 @@ fun DynamicIslandSettingsDialog(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = "Passionfruit",
-                                                color = dlgFg,
+                                                color = Color.White,
                                                 style = TextStyle(
                                                     fontFamily = FontFamily.SansSerif,
                                                     fontSize = 16.sp,
                                                     fontWeight = FontWeight.ExtraBold,
-                                                    color = dlgFg
+                                                    color = Color.White
                                                 )
                                             )
                                             Text(
                                                 text = "Drake",
-                                                color = dlgFg.copy(alpha = 0.88f),
+                                                color = Color.White.copy(alpha = 0.88f),
                                                 style = TextStyle(
                                                     fontFamily = FontFamily.SansSerif,
                                                     fontSize = 13.sp,
                                                     fontWeight = FontWeight.Medium,
-                                                    color = dlgFg.copy(alpha = 0.88f)
+                                                    color = Color.White.copy(alpha = 0.88f)
                                                 )
                                             )
                                         }
@@ -2332,7 +2354,7 @@ fun DynamicIslandSettingsDialog(
                                         Icon(
                                             painter = painterResource(R.drawable.skip_previous),
                                             contentDescription = null,
-                                            tint = dlgFg,
+                                            tint = Color.White,
                                             modifier = Modifier.size(24.dp)
                                         )
                                         Box(
@@ -2352,7 +2374,7 @@ fun DynamicIslandSettingsDialog(
                                         Icon(
                                             painter = painterResource(R.drawable.skip_next),
                                             contentDescription = null,
-                                            tint = dlgFg,
+                                            tint = Color.White,
                                             modifier = Modifier.size(24.dp)
                                         )
                                     }
@@ -2372,7 +2394,7 @@ fun DynamicIslandSettingsDialog(
                             .padding(bottom = 12.dp)
                             .clip(restoreShape)
                             .background(dlgFg.copy(alpha = 0.06f))
-                            .frostedGlassSurface(
+                            .islandDlgSurface(
                                 shape = restoreShape,
                                 isHighlighted = true,
                                 baseTint = previewAccent.copy(alpha = 0.2f)
@@ -2431,7 +2453,7 @@ fun DynamicIslandSettingsDialog(
                         .fillMaxWidth()
                         .clip(toggleCardShape)
                         .background(dlgFg.copy(alpha = 0.10f))
-                        .frostedGlassSurface(
+                        .islandDlgSurface(
                             shape = toggleCardShape,
                             isHighlighted = true,
                             baseTint = if (enabled || autoEnableOnStart || lockscreenLyricsEnabled) {
@@ -2573,7 +2595,7 @@ fun DynamicIslandSettingsDialog(
                         .fillMaxWidth()
                         .clip(overlayPermShape)
                         .background(dlgFg.copy(alpha = 0.06f))
-                        .frostedGlassSurface(
+                        .islandDlgSurface(
                             shape = overlayPermShape,
                             isHighlighted = true,
                             baseTint = if (canDrawOverlays) {
@@ -2631,7 +2653,7 @@ fun DynamicIslandSettingsDialog(
                     text = "Ukuran & Mode Dynamic Island",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = previewAccent
+                    color = dlgAccentText
                 )
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -2651,7 +2673,7 @@ fun DynamicIslandSettingsDialog(
                                 .weight(1f)
                                 .clip(modeCardShape)
                                 .background(dlgFg.copy(alpha = if (isSel) 0.12f else 0.05f))
-                                .frostedGlassSurface(
+                                .islandDlgSurface(
                                     shape = modeCardShape,
                                     isHighlighted = isSel,
                                     baseTint = if (isSel) previewAccent.copy(alpha = 0.24f) else null
@@ -2689,7 +2711,7 @@ fun DynamicIslandSettingsDialog(
                     text = "Tema Dynamic Island",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = previewAccent
+                    color = dlgAccentText
                 )
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -2708,7 +2730,7 @@ fun DynamicIslandSettingsDialog(
                                 .weight(1f)
                                 .clip(themeCardShape)
                                 .background(dlgFg.copy(alpha = if (isSel) 0.12f else 0.05f))
-                                .frostedGlassSurface(
+                                .islandDlgSurface(
                                     shape = themeCardShape,
                                     isHighlighted = isSel,
                                     baseTint = if (isSel) previewAccent.copy(alpha = 0.24f) else null
@@ -2784,7 +2806,7 @@ fun DynamicIslandSettingsDialog(
                         .fillMaxWidth()
                         .clip(colorPanelShape)
                         .background(dlgFg.copy(alpha = 0.10f))
-                        .frostedGlassSurface(
+                        .islandDlgSurface(
                             shape = colorPanelShape,
                             isHighlighted = true,
                             baseTint = previewAccent.copy(alpha = 0.12f)
@@ -2796,7 +2818,7 @@ fun DynamicIslandSettingsDialog(
                             text = "Warna Aksen & Latar Sampul",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = previewAccent
+                            color = dlgAccentText
                         )
 
                         Spacer(modifier = Modifier.height(6.dp))

@@ -107,10 +107,11 @@ internal fun VxChip(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun VxScreen(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        if (LocalSoftTheme.current) SoftNotebookBackground(isDark = vxDark(), modifier = Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize().statusBarsPadding()) { content() }
+internal fun VxScreen(solid: Boolean = false, asTab: Boolean = false, content: @Composable () -> Unit) {
+    val soft = LocalSoftTheme.current
+    Box(Modifier.fillMaxSize().then(if (solid && !soft) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)) {
+        if (soft) SoftNotebookBackground(isDark = vxDark(), modifier = Modifier.fillMaxSize())
+        Column(Modifier.fillMaxSize().then(if (asTab) Modifier else Modifier.statusBarsPadding())) { content() }
     }
 }
 
@@ -133,10 +134,10 @@ internal fun VxHeader(title: String, subtitle: String?, onBack: () -> Unit) {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-fun ToolsHubScreen(navController: NavController) {
+fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
     var group by remember { mutableStateOf(ToolGroup.DOWNLOADER) }
-    VxScreen {
-        VxHeader("Vortex Tools", "${ToolsConfig.BRAND} • scraper & API", onBack = { navController.popBackStack() })
+    VxScreen(asTab = asTab) {
+        if (!asTab) VxHeader("Vortex Tools", "${ToolsConfig.BRAND} • scraper & API", onBack = { navController.popBackStack() })
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ToolsRegistry.groups.forEach { g -> VxChip(g.label, g == group) { group = g } }
         }

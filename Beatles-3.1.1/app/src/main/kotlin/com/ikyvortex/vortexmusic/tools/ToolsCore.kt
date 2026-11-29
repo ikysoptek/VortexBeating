@@ -33,8 +33,8 @@ object ToolsConfig {
     // --- Cooldown ---
     const val SCRAPER_COOLDOWN_MS = 60_000L   // user biasa: 1 menit
     const val API_COOLDOWN_MS = 120_000L      // API: 2 menit
-    /** true = akun developer juga bebas cooldown untuk API. Default false sesuai permintaan (API tetap 2 menit). */
-    const val DEV_BYPASS_API = false
+    /** Akun developer bebas cooldown untuk scraper DAN API. */
+    const val DEV_BYPASS_API = true
 
     // --- Upload ---
     const val LUNARA_UPLOAD = "https://lunara.softbotz.my.id/upload"
@@ -70,8 +70,12 @@ object Net {
         body: ByteArray? = null,
         timeoutMs: Int = 60_000,
         follow: Boolean = true,
+        proxy: String? = null,
     ): HttpResp = withContext(Dispatchers.IO) {
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = (if (proxy.isNullOrBlank()) URL(url).openConnection() else {
+            val u = java.net.URI(proxy)
+            URL(url).openConnection(java.net.Proxy(java.net.Proxy.Type.HTTP, java.net.InetSocketAddress(u.host, if (u.port > 0) u.port else 80)))
+        }) as HttpURLConnection
         try {
             c.requestMethod = method
             c.connectTimeout = timeoutMs
@@ -97,8 +101,8 @@ object Net {
         }
     }
 
-    suspend fun get(url: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 60_000) =
-        request(url, "GET", headers, null, timeoutMs)
+    suspend fun get(url: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 60_000, proxy: String? = null) =
+        request(url, "GET", headers, null, timeoutMs, proxy = proxy)
 
     suspend fun postJson(url: String, json: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 60_000) =
         request(url, "POST", headers + ("Content-Type" to "application/json"), json.toByteArray(), timeoutMs)
@@ -112,7 +116,7 @@ object Net {
 
     class Part(val name: String, val value: String? = null, val filename: String? = null, val mime: String? = null, val data: ByteArray? = null)
 
-    suspend fun postMultipart(url: String, parts: List<Part>, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 120_000): HttpResp {
+    suspend fun postMultipart(url: String, parts: List<Part>, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 120_000, proxy: String? = null): HttpResp {
         val boundary = "----vmc" + UUID.randomUUID().toString().replace("-", "")
         val out = ByteArrayOutputStream()
         for (p in parts) {
@@ -129,7 +133,7 @@ object Net {
             out.write("\r\n".toByteArray())
         }
         out.write("--$boundary--\r\n".toByteArray())
-        return request(url, "POST", headers + ("Content-Type" to "multipart/form-data; boundary=$boundary"), out.toByteArray(), timeoutMs)
+        return request(url, "POST", headers + ("Content-Type" to "multipart/form-data; boundary=$boundary"), out.toByteArray(), timeoutMs, proxy = proxy)
     }
 
     fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")

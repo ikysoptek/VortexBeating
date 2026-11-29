@@ -1510,7 +1510,10 @@ class MainActivity : ComponentActivity() {
                             .fillMaxSize()
                             .zIndex(90f)
                     ) {
-                        com.ikyvortex.vortexmusic.tools.VmcAiFloating(visible = !playerBottomSheetState.isExpanded)
+                        com.ikyvortex.vortexmusic.tools.VmcAiFloating(
+                            visible = !playerBottomSheetState.isExpanded && currentRoute != "vmc_ai",
+                            onOpen = { navController.navigate("vmc_ai") }
+                        )
                     }
 
                     com.ikyvortex.vortexmusic.ui.component.DynamicIslandOverlay(

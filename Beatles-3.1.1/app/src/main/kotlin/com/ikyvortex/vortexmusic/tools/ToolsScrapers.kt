@@ -530,32 +530,178 @@ object EditImageScraper {
         "nano_banana" to Model("nano_banana", "photo-editor-nano-banana", true),
     )
 
+    /** Proxy publik cadangan (bisa mati/diblokir). Ganti dengan milikmu bila perlu. */
+    private val PROXIES = listOf(
+        "http://103.237.102.191:11111", "http://20.98.234.24:8080", "http://180.180.217.53:80",
+        "http://43.242.241.47:8080", "http://103.46.186.126:8080", "http://174.75.34.109:80",
+    )
+
     private fun headers(serial: String) = mapOf("Origin" to SITE, "Referer" to "$SITE/", "Product-Serial" to serial, "Product-Code" to "067003")
 
     suspend fun run(files: List<PickedFile>, modelId: String, prompt: String, ratio: String): ToolResult {
         val model = models[modelId] ?: throw ToolException("Model tidak dikenal.")
-        if (files.size > 1 && !model.fusion) throw ToolException("${modelId} hanya mendukung 1 gambar. Pakai nano_banana untuk 2+ gambar.")
-        val serial = (1..16).joinToString("") { "%02x".format((Math.random() * 256).toInt()) }
+        if (files.size > 1 && !model.fusion) throw ToolException("$modelId hanya mendukung 1 gambar. Pakai nano_banana untuk 2+ gambar.")
         val parts = files.map { Net.Part("target_images", filename = it.name, mime = it.mime, data = it.bytes) } +
             listOf(Net.Part("prompt", value = prompt), Net.Part("ratio", value = ratio))
-        val cr = Net.json(Net.postMultipart("$API/web/v1/${model.path}/create-job", parts, headers(serial), 90_000))
-        val code = cr.optInt("code")
-        if (code in setOf(300017, 400101, 200008)) throw ToolException("Kuota gratis model ini habis. Coba lagi nanti atau pilih model lain.")
-        val jobId = cr.optJSONObject("result")?.optString("job_id").orEmpty()
-        if (code != 300000 || jobId.isBlank()) throw ToolException(cr.optString("message").ifBlank { "Gagal membuat job (kode $code)." })
-        repeat(90) {
-            delay(2000)
-            val pj = runCatching { Net.json(Net.get("$API/web/v1/${model.path}/get-job/$jobId", headers(serial), 30_000)) }.getOrNull() ?: return@repeat
-            val pc = pj.optInt("code")
-            val outs = pj.optJSONObject("result")?.optJSONArray("output_url")
-            if (pc == 100000 && outs != null && outs.length() > 0) {
-                val blocks = ArrayList<Block>()
-                blocks += Block.Heading("Edit selesai")
-                for (i in 0 until outs.length()) { blocks += Block.Img(outs.getString(i)); blocks += Block.Link("Unduh hasil ${i + 1}", outs.getString(i)) }
-                return ToolResult(blocks)
+        var lastErr = "Gagal membuat job."
+        for (proxy in listOf<String?>(null) + PROXIES) {
+            val serial = (1..16).joinToString("") { "%02x".format((Math.random() * 256).toInt()) }
+            val cr = runCatching { Net.json(Net.postMultipart("$API/web/v1/${model.path}/create-job", parts, headers(serial), 60_000, proxy)) }.getOrElse { lastErr = it.message ?: lastErr; null } ?: continue
+            val code = cr.optInt("code")
+            if (code in setOf(300017, 400101, 200008)) { lastErr = "Kuota gratis habis di jalur ini."; continue }
+            val jobId = cr.optJSONObject("result")?.optString("job_id").orEmpty()
+            if (code != 300000 || jobId.isBlank()) throw ToolException(cr.optString("message").ifBlank { "Gagal membuat job (kode $code)." })
+            repeat(90) {
+                delay(2000)
+                val pj = runCatching { Net.json(Net.get("$API/web/v1/${model.path}/get-job/$jobId", headers(serial), 30_000, proxy)) }.getOrNull() ?: return@repeat
+                val pc = pj.optInt("code")
+                val outs = pj.optJSONObject("result")?.optJSONArray("output_url")
+                if (pc == 100000 && outs != null && outs.length() > 0) {
+                    val blocks = ArrayList<Block>()
+                    blocks += Block.Heading("Edit selesai")
+                    for (i in 0 until outs.length()) { blocks += Block.Img(outs.getString(i)); blocks += Block.Link("Unduh hasil ${i + 1}", outs.getString(i)) }
+                    return ToolResult(blocks)
+                }
+                if (pc in setOf(300008, 400201, 400202)) throw ToolException(pj.optString("message").ifBlank { "Job gagal (kode $pc)." })
             }
-            if (pc in setOf(300008, 400201, 400202)) throw ToolException(pj.optString("message").ifBlank { "Job gagal (kode $pc)." })
+            throw ToolException("Timeout menunggu hasil edit.")
         }
-        throw ToolException("Timeout menunggu hasil edit.")
+        throw ToolException("Semua jalur kuota habis. $lastErr Coba lagi nanti.")
+    }
+}
+
+// =============================================================================================
+// Instagram (SaveInta) — JS terobfuscasi dijalankan lewat WebView bawaan Android (tanpa library)
+// =============================================================================================
+object InstagramScraper {
+    private const val BASE = "https://saveinta.com"
+    private val H = mapOf(
+        "Accept" to "application/json, text/javascript, */*; q=0.01", "Accept-Language" to "en-US,en;q=0.9,id;q=0.8",
+        "Referer" to "$BASE/en", "Origin" to BASE,
+    )
+    private val XHR = H + ("X-Requested-With" to "XMLHttpRequest")
+
+    private suspend fun evalJs(ctx: android.content.Context, packed: String): String =
+        kotlinx.coroutines.withTimeout(20_000) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                kotlinx.coroutines.suspendCancellableCoroutine<String> { cont ->
+                    val wv = android.webkit.WebView(ctx.applicationContext)
+                    wv.settings.javaScriptEnabled = true
+                    val code = "(function(){ " + packed.replaceFirst(Regex("eval\\s*\\("), "return (") + " })()"
+                    cont.invokeOnCancellation { runCatching { wv.destroy() } }
+                    wv.evaluateJavascript(code) { r ->
+                        runCatching { wv.destroy() }
+                        val out = if (r != null && r.startsWith("\"")) (JSONTokener(r).nextValue() as? String ?: "") else (r ?: "")
+                        if (cont.isActive) cont.resumeWith(Result.success(out))
+                    }
+                }
+            }
+        }
+
+    private fun snapDirect(u: String): String {
+        val m = Regex("token=([a-zA-Z0-9_-]+\\.[a-zA-Z0-9_-]+\\.[a-zA-Z0-9_-]+)").find(u) ?: return u
+        return runCatching {
+            val payload = m.groupValues[1].split(".")[1]
+            val json = String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP), Charsets.UTF_8)
+            JSONObject(json).optString("url").ifBlank { u }
+        }.getOrDefault(u)
+    }
+
+    private fun strip(h: String) = h.replace(Regex("<[^>]+>"), " ").replace("&nbsp;", " ").replace(Regex("\\s+"), " ").trim()
+
+    suspend fun run(ctx: android.content.Context, input: String): ToolResult {
+        val url = input.trim()
+        if (!Regex("instagram\\.com/(?:p|reel|reels|tv|share)/[A-Za-z0-9_-]+", RegexOption.IGNORE_CASE).containsMatchIn(url))
+            throw ToolException("Link harus dari Instagram (post, reel, tv, atau share).")
+        val page = Net.get("$BASE/en", H, 15_000).text
+        val kExp = Regex("k_exp\\s*=\\s*[\"']([^\"']+)[\"']").find(page)?.groupValues?.get(1)
+        val kToken = Regex("k_token\\s*=\\s*[\"']([^\"']+)[\"']").find(page)?.groupValues?.get(1)
+        if (kExp == null || kToken == null) throw ToolException("Gagal mengambil token otorisasi SaveInta.")
+        val cf = runCatching { Net.json(Net.postForm("$BASE/api/userverify", mapOf("url" to url), XHR)).optString("token") }.getOrDefault("")
+        val r = Net.json(Net.postForm("$BASE/api/ajaxSearch", mapOf("k_exp" to kExp, "k_token" to kToken, "q" to url, "t" to "media", "lang" to "en", "v" to "v2", "cftoken" to cf), XHR))
+        if (r.optString("status") != "ok") throw ToolException(r.optString("mess").let { strip(it) }.ifBlank { "Gagal memproses. Cek apakah link privat/dihapus." })
+        r.optString("mess").takeIf { it.isNotBlank() }?.let { throw ToolException(strip(it)) }
+        val packed = r.optString("data").ifBlank { throw ToolException("Respons kosong dari SaveInta.") }
+        val unpacked = evalJs(ctx, packed)
+        val m = Regex("innerHTML\\s*=\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(unpacked) ?: throw ToolException("Gagal membaca hasil pencarian.")
+        val html = JSONTokener("\"" + m.groupValues[1] + "\"").nextValue() as String
+        val chunks = html.split(Regex("(?=<div[^>]*class=\"[^\"]*download-items(?:\"|\\s))")).drop(1)
+        val out = ArrayList<Block>()
+        out += Block.Heading("Instagram")
+        var n = 0
+        for (c in chunks) {
+            val thumb = Regex("<img[^>]+src=\"([^\"]+)\"").find(c)?.groupValues?.get(1)?.replace("&amp;", "&")?.let { snapDirect(it) }
+            val a = Regex("<a[^>]+href=\"([^\"]+)\"[^>]*>(.*?)</a>", RegexOption.DOT_MATCHES_ALL).findAll(c)
+                .firstOrNull { it.groupValues[1].contains("token=") || it.value.contains("btn-download") } ?: continue
+            val raw = a.groupValues[1].replace("&amp;", "&")
+            val direct = snapDirect(raw)
+            val title = strip(a.groupValues[2]).ifBlank { "Download Media" }
+            val video = title.contains("video", true) || direct.contains(".mp4")
+            n++
+            thumb?.takeIf { it.startsWith("http") }?.let { out += Block.Img(it) }
+            out += Block.Link((if (video) "Unduh video $n" else "Unduh foto $n"), direct)
+        }
+        if (n == 0) throw ToolException("Tidak ada tautan media yang berhasil diekstrak.")
+        return ToolResult(out)
+    }
+}
+
+// =============================================================================================
+// Pinterest: Stalk & Lens
+// =============================================================================================
+object PinterestExtra {
+    private const val BASE = "https://www.pinterest.com"
+
+    suspend fun stalk(username: String, limit: Int): ToolResult {
+        val u = username.trim().removePrefix("@").substringAfterLast("pinterest.com/").substringBefore("/").trim()
+        if (u.isEmpty()) throw ToolException("Isi username.")
+        val sess = Net.get(BASE, mapOf("Accept" to "text/html"), 20_000)
+        val pairs = sess.headers.entries.filter { it.key.equals("Set-Cookie", true) }.flatMap { it.value }.map { it.substringBefore(";") }
+        val cookies = pairs.joinToString("; ")
+        val csrf = pairs.firstOrNull { it.startsWith("csrftoken=") }?.substringAfter("=").orEmpty()
+        val h = mapOf(
+            "Accept" to "application/json, text/javascript, */*, q=0.01", "X-Requested-With" to "XMLHttpRequest", "X-CSRFToken" to csrf,
+            "X-Pinterest-AppState" to "active", "X-Pinterest-PWS-Handler" to "www/[username].js", "Referer" to "$BASE/$u/", "Cookie" to cookies,
+        )
+        val ud = JSONObject().put("options", JSONObject().put("username", u).put("field_set_key", "profile")).put("context", JSONObject())
+        val j = Net.json(Net.get("$BASE/resource/UserResource/get/?source_url=${Net.enc("/$u/")}&data=${Net.enc(ud.toString())}", h, 20_000))
+        val d = j.optJSONObject("resource_response")?.optJSONObject("data") ?: throw ToolException("User \"$u\" tidak ditemukan.")
+        val out = ArrayList<Block>()
+        out += Block.Card(
+            d.optString("full_name").ifBlank { d.optString("username") },
+            listOf(
+                "@${d.optString("username")}", d.optString("about").take(200),
+                "Pengikut: ${d.optInt("follower_count")} • Mengikuti: ${d.optInt("following_count")}",
+                "Pin: ${d.optInt("pin_count")} • Board: ${d.optInt("board_count")}",
+            ).filter { it.isNotBlank() },
+            d.optString("image_xlarge_url").ifBlank { d.optString("image_large_url") }.takeIf { it.startsWith("http") },
+            "$BASE/${d.optString("username")}/",
+        )
+        runCatching {
+            val pd = JSONObject().put("options", JSONObject().put("username", u).put("page_size", limit)).put("context", JSONObject())
+            val pj = Net.json(Net.get("$BASE/resource/UserPinsResource/get/?source_url=${Net.enc("/$u/_created/")}&data=${Net.enc(pd.toString())}", h, 20_000))
+            val arr = pj.optJSONObject("resource_response")?.optJSONArray("data")
+            if (arr != null && arr.length() > 0) {
+                out += Block.Heading("Pin terbaru")
+                for (i in 0 until minOf(arr.length(), limit)) {
+                    val p = arr.optJSONObject(i) ?: continue
+                    val img = p.optJSONObject("images")?.let { it.optJSONObject("orig")?.optString("url") ?: it.optJSONObject("736x")?.optString("url") }
+                    out += Block.Card(p.optString("title").ifBlank { p.optString("grid_title") }.ifBlank { "Pin ${p.optString("id")}" }, emptyList(), img, "$BASE/pin/${p.optString("id")}/")
+                }
+            }
+        }
+        return ToolResult(out)
+    }
+
+    suspend fun lens(imageUrl: String, limit: Int): ToolResult {
+        val bing = "https://www.bing.com/images/search?view=detailv2&iss=SBI&form=L2MS03&sbisrc=UrlPaste&q=imgurl:${Net.enc(imageUrl)}"
+        val html = Net.get(bing, timeoutMs = 20_000).text
+        var q = Regex("format=rss(?:&amp;|&)q=([^&\"]+)").find(html)?.groupValues?.get(1)?.let { java.net.URLDecoder.decode(it.replace("+", " "), "UTF-8") }
+            ?: Regex("data-query=\"([^\"]+)\"").find(html)?.groupValues?.get(1)
+            ?: throw ToolException("Tidak bisa mengenali gambar.")
+        var res = runCatching { PinterestScraper.search(q, limit) }.getOrNull()
+        if (res == null) { q = q.split(Regex("\\s+")).take(4).joinToString(" "); res = runCatching { PinterestScraper.search(q, limit) }.getOrNull() }
+        if (res == null) { q = q.split(Regex("\\s+")).take(2).joinToString(" "); res = PinterestScraper.search(q, limit) }
+        return ToolResult(listOf<Block>(Block.Heading("Dikenali: $q")) + res.blocks)
     }
 }

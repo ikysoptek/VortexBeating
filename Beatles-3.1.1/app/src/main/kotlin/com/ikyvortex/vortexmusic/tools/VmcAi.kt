@@ -1,15 +1,16 @@
 /**
  * Vortex Music Corporation (VMC) Project (C) 2026
  *
- * Chat AI "VMC (Vortex Music Corporation)": tombol mengambang di pojok kanan (bisa digeser) +
- * panel tanya-jawab. Tema otomatis: Pastel Notebook (kertas) atau Kaca. Font judul = Gloria Hallelujah
- * (sama dengan watermark poster).
+ * Chat AI "VMC (Vortex Music Corporation)": tombol mengambang di pojok kanan (bisa digeser).
+ * Ditekan -> membuka halaman chat layar penuh. Tema otomatis: Pastel Notebook atau Kaca.
+ * Font judul = Gloria Hallelujah (sama dengan watermark poster).
  */
 package com.ikyvortex.vortexmusic.tools
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,9 +29,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
 import com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme
 import com.ikyvortex.vortexmusic.ui.theme.SoftDisplayFont
 import com.ikyvortex.vortexmusic.ui.theme.SoftPalette
@@ -116,137 +121,159 @@ object VmcAi {
 }
 
 // ---------------------------------------------------------------------------------------------
-// UI
+// State (bertahan selama aplikasi hidup, jadi riwayat chat tidak hilang saat keluar halaman)
 // ---------------------------------------------------------------------------------------------
 
-/** Pasang di dalam Box root (di atas konten). Tombol di kanan, tidak menutupi UI utama; bisa digeser. */
+object VmcChatState {
+    val msgs = mutableStateListOf<VmcAi.Msg>()
+    var loading by mutableStateOf(false)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tombol mengambang (kanan, bisa digeser) -> buka halaman chat penuh
+// ---------------------------------------------------------------------------------------------
+
 @Composable
-fun VmcAiFloating(visible: Boolean) {
+fun VmcAiFloating(visible: Boolean, onOpen: () -> Unit) {
     if (!visible) return
     val soft = LocalSoftTheme.current
     val dark = vxDark()
     val ink = SoftPalette.ink(dark)
     val fg = vxFg()
     val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
-
-    var open by remember { mutableStateOf(false) }
     var ox by remember { mutableFloatStateOf(0f) }
     var oy by remember { mutableFloatStateOf(0f) }
-    val msgs = remember { mutableStateListOf<VmcAi.Msg>() }
-    var input by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
-
-    fun send() {
-        val q = input.trim()
-        if (q.isEmpty() || loading) return
-        input = ""
-        msgs += VmcAi.Msg(true, q)
-        loading = true
-        scope.launch {
-            val reply = try { VmcAi.chat(msgs.toList()) } catch (e: Exception) { "⚠ ${e.message ?: "Gagal menghubungi VMC."}" }
-            msgs += VmcAi.Msg(false, reply)
-            loading = false
-        }
-    }
-    LaunchedEffect(msgs.size, loading) { if (msgs.isNotEmpty()) listState.animateScrollToItem(msgs.size) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val maxWpx = with(density) { maxWidth.toPx() }
         val maxHpx = with(density) { maxHeight.toPx() }
-
-        if (open) {
-            val panelW = minOf(maxWidth - 20.dp, 360.dp)
-            val panelH = minOf(maxHeight * 0.62f, 500.dp)
-            val panelMod = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 10.dp, bottom = 96.dp)
-                .imePadding()
-                .size(panelW, panelH)
-            val shaped = if (soft) panelMod.softNeo(fill = if (dark) SoftPalette.PaperDark else SoftPalette.Paper, ink = ink, corner = 24.dp, border = 3.dp, shadow = 5.dp, tape = true)
-            else panelMod.crystalLiquidGlassSurface(RoundedCornerShape(26.dp))
-            Column(shaped) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(VmcAi.NAME, color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                        Text(VmcAi.FULL_NAME, color = vxSub(), fontFamily = SoftSansFont, fontSize = 11.sp)
-                    }
-                    Box(Modifier.size(34.dp).clickable { open = false }, contentAlignment = Alignment.Center) {
-                        Text("✕", color = fg, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                }
-                Box(Modifier.weight(1f).fillMaxWidth().then(if (soft) Modifier.softPaperLines() else Modifier)) {
-                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item {
-                            Bubble(false, "Halo! Aku VMC dari Vortex Music Corporation. Mau cari lagu, tanya lirik, atau ngobrol apa hari ini?", soft, dark)
-                        }
-                        items(msgs.size) { i -> Bubble(msgs[i].fromUser, msgs[i].text, soft, dark) }
-                        if (loading) item { Bubble(false, "VMC sedang mengetik…", soft, dark) }
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.weight(1f)
-                            .then(if (soft) Modifier.softNeo(fill = if (dark) SoftPalette.PaperLineDark else Color_White, ink = ink, corner = 16.dp, border = 2.5.dp, shadow = 3.dp) else Modifier.crystalLiquidGlassSurface(RoundedCornerShape(18.dp)))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                    ) {
-                        if (input.isEmpty()) Text("Tanya VMC…", color = fg.copy(alpha = 0.4f), fontFamily = SoftSansFont, fontSize = 14.sp)
-                        BasicTextField(
-                            value = input, onValueChange = { input = it },
-                            textStyle = TextStyle(color = fg, fontFamily = SoftSansFont, fontSize = 14.sp),
-                            cursorBrush = SolidColor(fg), maxLines = 4, modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        Modifier.size(46.dp)
-                            .then(if (soft) Modifier.softNeo(fill = SoftPalette.Yellow, ink = ink, corner = 16.dp, border = 2.5.dp, shadow = 3.dp) else Modifier.crystalLiquidGlassSurface(CircleShape))
-                            .clickable { send() },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("➤", color = if (soft) ink else fg, fontSize = 18.sp) }
+        val fabMod = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(end = 10.dp, bottom = 150.dp)
+            .offset { IntOffset(ox.roundToInt(), oy.roundToInt()) }
+            .size(54.dp)
+            .pointerInput(maxWpx, maxHpx) {
+                detectDragGestures { change, drag ->
+                    change.consume()
+                    ox = (ox + drag.x).coerceIn(-(maxWpx - 160f), 0f)
+                    oy = (oy + drag.y).coerceIn(-(maxHpx - 420f), 120f)
                 }
             }
-        } else {
-            // Tombol mengambang (kanan), bisa digeser
-            val fabMod = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 10.dp, bottom = 150.dp)
-                .offset { IntOffset(ox.roundToInt(), oy.roundToInt()) }
-                .size(54.dp)
-                .pointerInput(maxWpx, maxHpx) {
-                    detectDragGestures { change, drag ->
-                        change.consume()
-                        ox = (ox + drag.x).coerceIn(-(maxWpx - 160f), 0f)
-                        oy = (oy + drag.y).coerceIn(-(maxHpx - 420f), 120f)
-                    }
-                }
-                .clickable { open = true }
-            val shaped = if (soft) fabMod.softNeo(fill = SoftPalette.Yellow, ink = ink, corner = 18.dp, border = 3.dp, shadow = 4.dp)
-            else fabMod.crystalLiquidGlassSurface(CircleShape)
-            Box(shaped, contentAlignment = Alignment.Center) {
-                Text(VmcAi.NAME, color = if (soft) SoftPalette.Ink else fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-            }
+            .clickable { onOpen() }
+        val shaped = if (soft) fabMod.softNeo(fill = SoftPalette.Yellow, ink = ink, corner = 18.dp, border = 3.dp, shadow = 4.dp)
+        else fabMod.background(Color_AccentBg, CircleShape).crystalLiquidGlassSurface(CircleShape)
+        Box(shaped, contentAlignment = Alignment.Center) {
+            Text(VmcAi.NAME, color = if (soft) SoftPalette.Ink else androidx.compose.ui.graphics.Color.White, fontFamily = SoftDisplayFont, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
         }
     }
 }
 
-private val Color_White = androidx.compose.ui.graphics.Color.White
+private val Color_AccentBg = androidx.compose.ui.graphics.Color(0xFF1B2A4A)
+
+// ---------------------------------------------------------------------------------------------
+// Halaman chat penuh
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+fun VmcAiChatScreen(navController: NavController) {
+    val soft = LocalSoftTheme.current
+    val dark = vxDark()
+    val ink = SoftPalette.ink(dark)
+    val fg = vxFg()
+    val scope = rememberCoroutineScope()
+    val msgs = VmcChatState.msgs
+    var input by remember { mutableStateOf("") }
+    val listState = rememberLazyListState()
+
+    fun send(text: String) {
+        val q = text.trim()
+        if (q.isEmpty() || VmcChatState.loading) return
+        msgs += VmcAi.Msg(true, q)
+        VmcChatState.loading = true
+        scope.launch {
+            val reply = try { VmcAi.chat(msgs.toList()) } catch (e: Exception) { "⚠ ${e.message ?: "Gagal menghubungi VMC."}" }
+            msgs += VmcAi.Msg(false, reply)
+            VmcChatState.loading = false
+        }
+    }
+    LaunchedEffect(msgs.size, VmcChatState.loading) { listState.animateScrollToItem(msgs.size + if (VmcChatState.loading) 1 else 0) }
+
+    VxScreen(solid = true) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).crystalLiquidGlassSurface(RoundedCornerShape(14.dp)).clickable { navController.popBackStack() }, contentAlignment = Alignment.Center) {
+                Text("←", color = fg, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(VmcAi.NAME, color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+                Text(VmcAi.FULL_NAME, color = vxSub(), fontFamily = SoftSansFont, fontSize = 12.sp)
+            }
+            if (msgs.isNotEmpty()) Box(Modifier.crystalLiquidGlassSurface(RoundedCornerShape(50)).clickable { msgs.clear() }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Text("Hapus", color = fg, fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+        }
+
+        Box(Modifier.weight(1f).fillMaxWidth().then(if (soft) Modifier.softPaperLines() else Modifier)) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item { Spacer(Modifier.height(4.dp)) }
+                item { Bubble(false, "Halo! Aku VMC dari Vortex Music Corporation. Mau cari lagu, tanya lirik, atau ngobrol apa hari ini?", soft, dark) }
+                if (msgs.isEmpty()) item {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Rekomendasi lagu santai", "Arti lirik lagu galau", "Tips fitur Vortex Music", "Lagu buat belajar").forEach { t ->
+                            VxChip(t, false) { send(t) }
+                        }
+                    }
+                }
+                items(msgs.size) { i -> Bubble(msgs[i].fromUser, msgs[i].text, soft, dark) }
+                if (VmcChatState.loading) item { Bubble(false, "VMC sedang mengetik…", soft, dark) }
+                item { Spacer(Modifier.height(8.dp)) }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.weight(1f)
+                    .then(if (soft) Modifier.softNeo(fill = if (dark) SoftPalette.PaperLineDark else androidx.compose.ui.graphics.Color.White, ink = ink, corner = 18.dp, border = 2.5.dp, shadow = 3.dp) else Modifier.crystalLiquidGlassSurface(RoundedCornerShape(20.dp)))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                if (input.isEmpty()) Text("Tanya VMC…", color = fg.copy(alpha = 0.45f), fontFamily = SoftSansFont, fontSize = 15.sp)
+                BasicTextField(
+                    value = input, onValueChange = { input = it },
+                    textStyle = TextStyle(color = fg, fontFamily = SoftSansFont, fontSize = 15.sp),
+                    cursorBrush = SolidColor(fg), maxLines = 5, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.size(50.dp)
+                    .then(if (soft) Modifier.softNeo(fill = SoftPalette.Yellow, ink = ink, corner = 18.dp, border = 2.5.dp, shadow = 3.dp) else Modifier.background(MaterialTheme.colorScheme.primary, CircleShape))
+                    .clickable { val t = input; input = ""; send(t) },
+                contentAlignment = Alignment.Center,
+            ) { Text("➤", color = if (soft) ink else MaterialTheme.colorScheme.onPrimary, fontSize = 19.sp) }
+        }
+    }
+}
 
 @Composable
 private fun Bubble(fromUser: Boolean, text: String, soft: Boolean, dark: Boolean) {
     val ink = SoftPalette.ink(dark)
-    val fg = vxFg()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start) {
-        val base = Modifier.widthIn(max = 270.dp)
+        val base = Modifier.widthIn(max = 310.dp)
+        val shape = RoundedCornerShape(18.dp)
         val shaped = when {
-            soft && fromUser -> base.softNeo(fill = if (dark) SoftPalette.PastelsDark[2] else SoftPalette.SkyBlue, ink = ink, corner = 16.dp, border = 2.dp, shadow = 3.dp)
-            soft -> base.softNeo(fill = if (dark) SoftPalette.PastelsDark[0] else SoftPalette.Yellow, ink = ink, corner = 16.dp, border = 2.dp, shadow = 3.dp)
-            else -> base.crystalLiquidGlassSurface(RoundedCornerShape(18.dp))
+            soft && fromUser -> base.softNeo(fill = if (dark) SoftPalette.PastelsDark[2] else SoftPalette.SkyBlue, ink = ink, corner = 18.dp, border = 2.dp, shadow = 3.dp)
+            soft -> base.softNeo(fill = if (dark) SoftPalette.PastelsDark[0] else SoftPalette.Yellow, ink = ink, corner = 18.dp, border = 2.dp, shadow = 3.dp)
+            fromUser -> base.background(MaterialTheme.colorScheme.primary, shape)
+            else -> base.background(MaterialTheme.colorScheme.surfaceVariant, shape)
         }
-        Column(shaped.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            if (!fromUser) Text(VmcAi.NAME, color = fg.copy(alpha = 0.7f), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            Text(text, color = fg, fontFamily = SoftSansFont, fontSize = 13.5.sp, lineHeight = 19.sp)
+        val txtColor = when {
+            soft -> ink
+            fromUser -> MaterialTheme.colorScheme.onPrimary
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        Column(shaped.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            if (!fromUser) Text(VmcAi.NAME, color = txtColor.copy(alpha = 0.75f), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(text, color = txtColor, fontFamily = SoftSansFont, fontSize = 14.5.sp, lineHeight = 21.sp)
         }
     }
 }

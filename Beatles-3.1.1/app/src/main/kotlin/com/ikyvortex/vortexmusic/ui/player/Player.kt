@@ -2334,7 +2334,8 @@ fun BottomSheetPlayer(
                                 ) { showLyricsCard ->
                                     if (showLyricsCard && mediaMetadata != null) {
                                         val meta = mediaMetadata!!
-                                        val cardFgColor = if (isEditorial) TextBackgroundColor else Color.White
+                                        val lyricsCardSoft = com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current
+                                        val cardFgColor = if (isEditorial) TextBackgroundColor else if (lyricsCardSoft) com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Ink else Color.White
                                         val cardPillShape = if (isEditorial) RoundedCornerShape(8.dp) else RoundedCornerShape(50)
                                         val cardBtnShape = if (isEditorial) RoundedCornerShape(6.dp) else CircleShape
                                         // INLINE LYRICS CARD
@@ -2343,6 +2344,10 @@ fun BottomSheetPlayer(
                                                 .fillMaxSize()
                                                 .padding(horizontal = PlayerHorizontalPadding, vertical = 4.dp)
                                                 .crystalLiquidGlassSurface(shape = RoundedCornerShape(26.dp), isHighlighted = true)
+                                                .then(
+                                                    // scrim gelap agar teks putih selalu terbaca di atas kaca terang
+                                                    if (!lyricsCardSoft && !isEditorial) Modifier.background(Color(0xFF0B0F1A).copy(alpha = 0.58f), RoundedCornerShape(26.dp)) else Modifier
+                                                )
                                         ) {
                                             // Card Header: Small Album Art + Title/Artist on Left | [|] Cover pill + Lyrics 3-dot on Right
                                             Row(

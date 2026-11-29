@@ -137,7 +137,8 @@ object JsonRender {
             return null
         }
         val title = firstStr(titleKeys) ?: "#$index"
-        val img = firstStr(imgKeys)?.takeIf { isHttp(it) }
+        fun fixUrl(u: String): String { val i = u.lastIndexOf("https://"); return if (i > 0) u.substring(i) else u }
+        val img = firstStr(imgKeys)?.takeIf { isHttp(it) }?.let { fixUrl(it) }
         val link = firstStr(linkKeys)?.takeIf { isHttp(it) }
         val lines = ArrayList<String>()
         for (k in o.keys()) {

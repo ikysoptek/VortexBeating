@@ -77,6 +77,15 @@ object ToolsRegistry {
         scraper("facebook", "Facebook Downloader", "Video / Reels publik HD & SD.", ToolGroup.DOWNLOADER,
             listOf(txt("url", "Link Facebook", "https://fb.watch/...")),
         ) { _, i -> FacebookScraper.run(i.str("url")) },
+        scraper("instagram", "Instagram Downloader", "Reels, video, foto & carousel (SaveInta).", ToolGroup.DOWNLOADER,
+            listOf(txt("url", "Link Instagram", "https://www.instagram.com/reel/...")),
+        ) { env, i -> InstagramScraper.run(env.ctx, i.str("url")) },
+        scraper("pinterest_stalk", "Pinterest Stalk", "Profil & pin terbaru sebuah akun.", ToolGroup.DOWNLOADER,
+            listOf(txt("u", "Username / link profil", "username"), num("limit", "Jumlah pin (1-20)", def = "10")),
+        ) { _, i -> PinterestExtra.stalk(i.str("u"), i.str("limit", "10").toIntOrNull()?.coerceIn(1, 20) ?: 10) },
+        scraper("pinterest_lens", "Pinterest Lens", "Cari pin serupa dari foto galeri.", ToolGroup.DOWNLOADER,
+            listOf(img("img", "Foto"), num("limit", "Jumlah hasil (1-30)", def = "12")),
+        ) { _, i -> PinterestExtra.lens(i.url("img"), i.str("limit", "12").toIntOrNull()?.coerceIn(1, 30) ?: 12) },
         scraper("apk", "APK Downloader", "Cari & unduh APK (nama app / package / link Play Store).", ToolGroup.DOWNLOADER,
             listOf(txt("q", "Nama / package / link", "com.whatsapp")),
         ) { _, i -> ApkScraper.run(i.str("q")) },
@@ -108,6 +117,10 @@ object ToolsRegistry {
         scraper("nasaname", "NASA Name", "Nama kamu dari potret Bumi (Landsat).", ToolGroup.UTILITAS,
             listOf(txt("name", "Nama", "Budi")),
         ) { _, i -> NameScrapers.nasa(i.str("name")) },
+
+        scraper("ketagihan", "Meme Ketagihan", "Thumbnail meme \"ketagihan\" dengan judul & deskripsimu.", ToolGroup.MEME,
+            listOf(txt("title", "Judul", "Vibe Coder?"), txt("desc", "Deskripsi", "Vibe Coder...", required = false)),
+        ) { env, i -> KetagihanMaker.make(env.ctx, i.str("title"), i.str("desc")) },
 
         // ---------------- BERITA (API) ----------------
         api("b_antara", "Antara News", "Berita pilihan editor Antara.", ToolGroup.BERITA, "berita/antara"),

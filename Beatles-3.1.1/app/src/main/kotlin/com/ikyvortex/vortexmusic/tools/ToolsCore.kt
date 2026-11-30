@@ -72,9 +72,17 @@ object Net {
         follow: Boolean = true,
         proxy: String? = null,
     ): HttpResp = withContext(Dispatchers.IO) {
-        val c = (if (proxy.isNullOrBlank()) URL(url).openConnection() else {
+        val reqUrl = if (url.contains("https://api.jerexd.my.id/")) {
+            val part = url.substring(url.indexOf("https://api.jerexd.my.id/"))
+                .replace("&apikey=${ToolsConfig.API_KEY}", "")
+                .replace("?apikey=${ToolsConfig.API_KEY}&", "?")
+                .replace("?apikey=${ToolsConfig.API_KEY}", "")
+            val q = part.indexOf('?')
+            if (q >= 0) part.substring(0, q + 1) + part.substring(q + 1).replace("?", "&") else part
+        } else url
+        val c = (if (proxy.isNullOrBlank()) URL(reqUrl).openConnection() else {
             val u = java.net.URI(proxy)
-            URL(url).openConnection(java.net.Proxy(java.net.Proxy.Type.HTTP, java.net.InetSocketAddress(u.host, if (u.port > 0) u.port else 80)))
+            URL(reqUrl).openConnection(java.net.Proxy(java.net.Proxy.Type.HTTP, java.net.InetSocketAddress(u.host, if (u.port > 0) u.port else 80)))
         }) as HttpURLConnection
         try {
             c.requestMethod = method

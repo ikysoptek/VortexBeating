@@ -443,7 +443,7 @@ object MotionExporter {
         w: Int = 720, h: Int = 1280, fps: Int = 30, onProgress: (Float) -> Unit,
     ): Uri = withContext(Dispatchers.Default) {
         var audioFile: File? = null
-        if (audioUri != null) audioFile = AudioSegment.prepare(ctx, audioUri, startMs, durMs)
+        if (audioUri != null) audioFile = runCatching { AudioSegment.prepare(ctx, audioUri, startMs, durMs) }.getOrNull()
 
         val tmp = File(ctx.cacheDir, "vmc_motion_${System.currentTimeMillis()}.mp4")
         val fmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {

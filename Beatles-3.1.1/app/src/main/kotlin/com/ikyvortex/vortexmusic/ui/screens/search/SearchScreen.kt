@@ -203,7 +203,7 @@ fun SearchScreen(
                                 .padding(horizontal = 14.dp, vertical = 7.dp)
                         ) {
                             Text(
-                                text = "Perpustakaan",
+                                text = "📚 Perpustakaan",
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold

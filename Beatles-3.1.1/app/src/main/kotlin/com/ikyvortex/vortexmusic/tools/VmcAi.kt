@@ -244,6 +244,7 @@ fun VmcAiChatScreen(navController: NavController) {
                 contentAlignment = Alignment.Center,
             ) { Text("➤", color = if (soft) ink else MaterialTheme.colorScheme.onPrimary, fontSize = 19.sp) }
         }
+        Spacer(Modifier.height(92.dp))
     }
 }
 

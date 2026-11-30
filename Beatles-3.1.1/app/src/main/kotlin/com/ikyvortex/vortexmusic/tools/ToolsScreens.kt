@@ -269,7 +269,7 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
                         color = vxFg(), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 16.sp,
                     )
                 }
-                if (isDev && tool.source == ToolSource.SCRAPER) Text("Akun developer: scraper bebas cooldown", color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+                if (isDev) Text("Akun developer: bebas cooldown", color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
                 else Text("Jeda ${tool.source.cooldownMs / 1000} dtk per ${tool.source.label.lowercase()}", color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
             }
             error?.let { e ->

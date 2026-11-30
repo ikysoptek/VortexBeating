@@ -180,6 +180,6 @@ object ToolsRegistry {
     )
 
     val byId: Map<String, ToolDef> = all.associateBy { it.id }
-    fun inGroup(g: ToolGroup): List<ToolDef> = all.filter { it.group == g }
-    val groups: List<ToolGroup> get() = ToolGroup.values().filter { g -> all.any { it.group == g } }
+    fun inGroup(g: ToolGroup): List<ToolDef> = all.filter { it.group == g }.sortedBy { it.title.lowercase() }
+    val groups: List<ToolGroup> get() = ToolGroup.values().filter { g -> all.any { it.group == g } }.sortedBy { it.label.lowercase() }
 }

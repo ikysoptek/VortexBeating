@@ -705,7 +705,7 @@ private fun AppleMusicLyricLine(
         if (isActive && hasWords) {
             // Active word-by-word karaoke sweep!
             FlowRow(
-                horizontalArrangement = if (entry.isBackground) Arrangement.End else Arrangement.Start,
+                horizontalArrangement = if (entry.isBackground) Arrangement.spacedBy(6.dp, Alignment.End) else Arrangement.spacedBy(6.dp, Alignment.Start),
                 verticalArrangement = Arrangement.Center
             ) {
                 entry.words!!.forEach { word ->

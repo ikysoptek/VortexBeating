@@ -80,7 +80,7 @@ class ToolDef(
 object JsonRender {
     private val skipKeys = setOf("creator", "statusCode", "success", "status", "timestamp", "count", "searchVector")
     private val titleKeys = listOf("title", "name", "hero_name", "judul", "acara", "karakter", "displayName", "nickname", "Wilayah", "place", "username")
-    private val imgKeys = listOf("image", "img_src", "thumbnail", "gambar", "avatar", "cover", "thumb", "mediaThumbnail", "img")
+    private val imgKeys = listOf("image", "img_src", "thumbnail", "gambar", "avatar", "cover", "thumb", "mediaThumbnail", "img", "downloadShakemap", "shakemap", "media")
     private val linkKeys = listOf("link", "url", "postUrl", "permanentLink")
 
     fun toBlocks(root: JSONObject): List<Block> {

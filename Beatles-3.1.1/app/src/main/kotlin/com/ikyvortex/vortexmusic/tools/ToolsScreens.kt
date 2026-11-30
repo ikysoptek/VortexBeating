@@ -144,7 +144,7 @@ internal fun VxHeader(title: String, subtitle: String?, onBack: () -> Unit) {
 
 @Composable
 fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
-    var group by remember { mutableStateOf(ToolGroup.DOWNLOADER) }
+    var group by remember { mutableStateOf(ToolsRegistry.groups.firstOrNull() ?: ToolGroup.AI) }
     VxScreen(asTab = asTab) {
         if (!asTab) VxHeader("Vortex Tools", "${ToolsConfig.BRAND} • scraper & API", onBack = { navController.popBackStack() })
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -152,22 +152,13 @@ fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
         }
         Spacer(Modifier.height(10.dp))
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (group == ToolGroup.AI) {
-                item {
-                    VxCard(Modifier.fillMaxWidth(), onClick = { navController.navigate("motion_poster") }) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("Poster Bergerak", color = vxFg(), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text("Video 8–15 detik: kartu lagu melayang + potongan audio, dibuat langsung di HP.", color = vxSub(), fontFamily = SoftSansFont, fontSize = 12.5.sp)
-                        }
-                    }
-                }
             }
             items(ToolsRegistry.inGroup(group), key = { it.id }) { t ->
                 VxCard(Modifier.fillMaxWidth(), onClick = { navController.navigate("tools/${t.id}") }) {
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(t.title, color = vxFg(), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
-                            Text(t.source.label, color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp)
+                            
                         }
                         Spacer(Modifier.height(2.dp))
                         Text(t.desc, color = vxSub(), fontFamily = SoftSansFont, fontSize = 12.5.sp)
@@ -285,7 +276,8 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
             error?.let { e ->
                 item { VxCard(Modifier.fillMaxWidth()) { Text(e, color = vxFg(), fontFamily = SoftSansFont, fontSize = 13.sp, modifier = Modifier.padding(14.dp)) } }
             }
-            items(blocks.size) { i -> BlockView(blocks[i]) }
+            val allowSave = tool.group in setOf(ToolGroup.DOWNLOADER, ToolGroup.AI, ToolGroup.MAKER, ToolGroup.MEME)
+            items(blocks.size) { i -> BlockView(blocks[i], allowSave) }
             item { Spacer(Modifier.height(140.dp)) }
         }
     }
@@ -308,7 +300,7 @@ private fun VxField(value: String, hint: String, multiline: Boolean, number: Boo
 }
 
 @Composable
-internal fun BlockView(b: Block) {
+internal fun BlockView(b: Block, allowSave: Boolean = false) {
     val fg = vxFg()
     val sub = vxSub()
     val uri = LocalUriHandler.current
@@ -324,9 +316,11 @@ internal fun BlockView(b: Block) {
             AsyncImage(model = b.url, contentDescription = b.caption, contentScale = ContentScale.FillWidth,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(fg.copy(alpha = 0.06f)))
             b.caption?.let { Text(it, color = sub, fontFamily = SoftMonoFont, fontSize = 11.sp) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                VxChip("Simpan ke Galeri", true) {
-                    scope.launch { saveImageToGallery(ctx, b.url) }
+            if (allowSave) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VxChip("Simpan ke Galeri", true) {
+                        scope.launch { saveImageToGallery(ctx, b.url) }
+                    }
                 }
             }
         }
@@ -345,7 +339,7 @@ internal fun BlockView(b: Block) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(b.title, color = fg, fontFamily = SoftSansFont, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 3)
                     b.lines.forEach { Text(it, color = sub, fontFamily = SoftSansFont, fontSize = 11.5.sp, maxLines = 3) }
-                    if (b.image != null) {
+                    if (allowSave && b.image != null) {
                         Spacer(Modifier.height(4.dp))
                         VxChip("Simpan ke Galeri", false) {
                             scope.launch { saveImageToGallery(ctx, b.image) }

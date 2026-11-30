@@ -163,6 +163,24 @@ fun LyricsMenu(
     var showLyricVideoDialog by rememberSaveable {
         mutableStateOf(false)
     }
+    var showMotionPosterDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    if (showMotionPosterDialog) {
+        val meta = mediaMetadataProvider()
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showMotionPosterDialog = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            com.ikyvortex.vortexmusic.tools.MotionPosterScreen(
+                initialTitle = meta.title,
+                initialArtist = meta.artists.joinToString(", ") { it.name },
+                initialThumbnailUrl = meta.thumbnailUrl,
+                onDismiss = { showMotionPosterDialog = false },
+            )
+        }
+    }
 
     if (showLyricVideoDialog) {
         val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
@@ -541,6 +559,21 @@ fun LyricsMenu(
                             },
                             onClick = {
                                 showLyricVideoDialog = true
+                            }
+                        )
+                    )
+
+                    add(
+                        Material3MenuItemData(
+                            title = { Text("Buat Poster Bergerak") },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.movie),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                showMotionPosterDialog = true
                             }
                         )
                     )

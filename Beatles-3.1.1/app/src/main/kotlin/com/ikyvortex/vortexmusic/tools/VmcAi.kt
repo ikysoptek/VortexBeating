@@ -217,13 +217,6 @@ fun VmcAiChatScreen(navController: NavController) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item { Spacer(Modifier.height(4.dp)) }
                 item { Bubble(false, "Halo! Aku VMC dari Vortex Music Corporation. Mau cari lagu, tanya lirik, atau ngobrol apa hari ini?", soft, dark) }
-                if (msgs.isEmpty()) item {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Rekomendasi lagu santai", "Arti lirik lagu galau", "Tips fitur Vortex Music", "Lagu buat belajar").forEach { t ->
-                            VxChip(t, false) { send(t) }
-                        }
-                    }
-                }
                 items(msgs.size) { i -> Bubble(msgs[i].fromUser, msgs[i].text, soft, dark) }
                 if (VmcChatState.loading) item { Bubble(false, "VMC sedang mengetik…", soft, dark) }
                 item { Spacer(Modifier.height(8.dp)) }

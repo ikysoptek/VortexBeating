@@ -76,6 +76,7 @@ import com.ikyvortex.vortexmusic.constants.PauseSearchHistoryKey
 import com.ikyvortex.vortexmusic.constants.SearchSource
 import com.ikyvortex.vortexmusic.constants.SearchSourceKey
 import com.ikyvortex.vortexmusic.db.entities.SearchHistory
+import com.ikyvortex.vortexmusic.ui.component.SpotifyImportDialog
 import com.ikyvortex.vortexmusic.utils.rememberEnumPreference
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
@@ -104,6 +105,8 @@ fun SearchScreen(
         mutableStateOf(TextFieldValue())
     }
     val pauseSearchHistory by rememberPreference(PauseSearchHistoryKey, defaultValue = false)
+    var showLibrary by rememberSaveable { mutableStateOf(false) }
+    var showSpotifyImport by rememberSaveable { mutableStateOf(false) }
 
     val onSearch: (String) -> Unit = { searchQuery ->
         val trimmed = searchQuery.trim()
@@ -180,13 +183,33 @@ fun SearchScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = stringResource(R.string.search),
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        color = searchTextColor
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.search),
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            color = searchTextColor
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(searchPillBg, CircleShape)
+                                .border(BorderStroke(if (isSoftSearch) 2.dp else 1.dp, searchPillBorder), CircleShape)
+                                .clickable { showLibrary = true }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = "Perpustakaan",
+                                color = searchTextColor,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
 
                     // Segmented Online / Library 3D Liquid Glass Pill
                     Row(
@@ -375,6 +398,39 @@ fun SearchScreen(
                     onSearch = onSearchFromSuggestion,
                     onDismiss = { /* Don't dismiss when searching from suggestions */ },
                     pureBlack = pureBlack
+                )
+            }
+        }
+    }
+
+    if (showSpotifyImport) {
+        SpotifyImportDialog(
+            onDismiss = { showSpotifyImport = false }
+        )
+    }
+
+    if (showLibrary) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            com.ikyvortex.vortexmusic.ui.screens.library.LibraryScreen(navController = navController)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 64.dp, end = 16.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                    .clickable { showLibrary = false }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "← Cari",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }

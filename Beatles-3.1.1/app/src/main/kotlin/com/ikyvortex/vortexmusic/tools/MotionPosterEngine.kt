@@ -194,18 +194,18 @@ class MotionPainter(private val ctx: Context) {
         heart(c, card.right - pad - cardW * 0.035f, y - cardW * 0.045f, cardW * 0.04f, fg, pulse)
 
         // progres
-        y += cardW * 0.095f
+        y += cardW * 0.07f
         val tr = RectF(card.left + pad, y, card.right - pad, y + 5 * u)
         p.reset(); p.color = Color.argb(if (soft) 70 else 85, Color.red(fg), Color.green(fg), Color.blue(fg)); c.drawRoundRect(tr, 3 * u, 3 * u, p)
         val songProg = ((startMs + tMs) / totalMs.coerceAtLeast(1)).coerceIn(0f, 1f)
         p.color = fg; c.drawRoundRect(RectF(tr.left, tr.top, tr.left + tr.width() * songProg, tr.bottom), 3 * u, 3 * u, p)
         c.drawCircle(tr.left + tr.width() * songProg, tr.centerY(), 7 * u, p)
         tp.reset(); tp.isAntiAlias = true; tp.color = sub; tp.typeface = mono; tp.textSize = cardW * 0.04f
-        tp.textAlign = Paint.Align.LEFT; c.drawText(fmt(startMs + tMs.toLong()), tr.left, tr.bottom + cardW * 0.07f, tp)
-        tp.textAlign = Paint.Align.RIGHT; c.drawText("-" + fmt((totalMs - startMs - tMs.toLong()).coerceAtLeast(0)), tr.right, tr.bottom + cardW * 0.07f, tp)
+        tp.textAlign = Paint.Align.LEFT; c.drawText(fmt(startMs + tMs.toLong()), tr.left, tr.bottom + cardW * 0.052f, tp)
+        tp.textAlign = Paint.Align.RIGHT; c.drawText("-" + fmt((totalMs - startMs - tMs.toLong()).coerceAtLeast(0)), tr.right, tr.bottom + cardW * 0.052f, tp)
 
         // kontrol
-        val cy2 = tr.bottom + cardW * 0.17f
+        val cy2 = tr.bottom + cardW * 0.115f
         p.reset(); p.color = fg
         tri(c, cx0 = card.centerX() - cardW * 0.22f, cy = cy2, s = cardW * 0.05f, dir = -1, paint = p)
         c.drawRoundRect(RectF(card.centerX() - cardW * 0.035f, cy2 - cardW * 0.05f, card.centerX() - cardW * 0.008f, cy2 + cardW * 0.05f), 4 * u, 4 * u, p)
@@ -216,8 +216,8 @@ class MotionPainter(private val ctx: Context) {
         val n = 22
         val vw = cardW - pad * 2
         val bw = vw / (n * 1.6f)
-        val baseY = card.bottom - pad * 0.9f
-        val maxH = cardW * 0.09f
+        val baseY = card.bottom - pad * 0.6f
+        val maxH = cardW * 0.052f
         for (i in 0 until n) {
             val noise = 0.6f + 0.4f * sin(i * 1.7f)
             val hh = (0.18f + 0.5f * pulse * noise + 0.32f * abs(sin(tMs * 0.004f * (1f + i * 0.037f) + i))).coerceIn(0.1f, 1f) * maxH

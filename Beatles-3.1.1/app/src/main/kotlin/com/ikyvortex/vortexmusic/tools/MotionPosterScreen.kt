@@ -82,14 +82,20 @@ private suspend fun decodeBitmap(ctx: android.content.Context, uri: Uri, maxSide
 private fun max(a: Int, b: Int) = if (a > b) a else b
 
 @Composable
-fun MotionPosterScreen(navController: NavController) {
+fun MotionPosterScreen(
+    navController: NavController? = null,
+    initialTitle: String? = null,
+    initialArtist: String? = null,
+    initialThumbnailUrl: String? = null,
+    onDismiss: (() -> Unit)? = null,
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val painter = remember { MotionPainter(ctx) }
     val params = remember { MotionParams() }
 
-    var title by remember { mutableStateOf(params.title) }
-    var artist by remember { mutableStateOf(params.artist) }
+    var title by remember { mutableStateOf(initialTitle?.takeIf { it.isNotBlank() } ?: params.title) }
+    var artist by remember { mutableStateOf(initialArtist?.takeIf { it.isNotBlank() } ?: params.artist) }
     var style by remember { mutableStateOf(MotionStyle.GLASS) }
     var cardW by remember { mutableFloatStateOf(params.cardWidth) }
     var corner by remember { mutableFloatStateOf(params.corner) }
@@ -106,6 +112,16 @@ fun MotionPosterScreen(navController: NavController) {
     var exporting by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var status by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(initialThumbnailUrl) {
+        if (!initialThumbnailUrl.isNullOrBlank() && cover == null) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    java.net.URL(initialThumbnailUrl).openStream().use { BitmapFactory.decodeStream(it) }
+                }.getOrNull()
+            }?.let { cover = it }
+        }
+    }
 
     LaunchedEffect(Unit) {
         MotionPosterSession.prefill?.let { p ->
@@ -146,7 +162,7 @@ fun MotionPosterScreen(navController: NavController) {
     val t by anim.animateFloat(0f, 1f, infiniteRepeatable(tween(durMs.toInt().coerceAtLeast(1000), easing = LinearEasing), RepeatMode.Restart), label = "t")
 
     VxScreen {
-        VxHeader("Poster Bergerak", "Video 8–15 dtk + audio lagu", onBack = { navController.popBackStack() })
+        VxHeader("Poster Bergerak", "Video 8–15 dtk + audio lagu", onBack = { if (onDismiss != null) onDismiss() else navController?.popBackStack() })
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

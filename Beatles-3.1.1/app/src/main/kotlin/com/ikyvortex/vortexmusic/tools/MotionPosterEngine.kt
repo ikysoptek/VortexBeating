@@ -58,6 +58,7 @@ class MotionParams(
     var dim: Float = 0.35f,         // gelap latar 0..1
     var bpm: Float = 120f,
     var watermark: String = "Vortex Music",
+    var lyrics: List<Pair<Long, String>> = emptyList(),
 )
 
 class MotionAssets(val cover: Bitmap?, val background: Bitmap?)
@@ -234,6 +235,22 @@ class MotionPainter(private val ctx: Context) {
             val al = (0.5f + 0.5f * sin(tMs * 0.003f + ph)).coerceIn(0f, 1f)
             p.reset(); p.color = if (soft) Color.argb((al * 230).toInt(), 232, 104, 74) else Color.argb((al * 230).toInt(), 255, 255, 255)
             sparkle(c, sx, sy, sz * (0.6f + 0.6f * al), p)
+        }
+
+        // ---------- lirik real-time ----------
+        if (m.lyrics.isNotEmpty()) {
+            val curMs = startMs + tMs.toLong()
+            val line = m.lyrics.lastOrNull { it.first <= curMs }?.second?.trim().orEmpty()
+            if (line.isNotEmpty()) {
+                tp.reset(); tp.isAntiAlias = true; tp.typeface = sansBold
+                tp.textSize = w * 0.044f; tp.textAlign = Paint.Align.CENTER
+                tp.color = if (soft) INK else Color.WHITE
+                tp.setShadowLayer(8f * u, 0f, 2f * u, Color.argb(160, 0, 0, 0))
+                val lyricY = h * 0.865f
+                val maxW = w * 0.86f
+                c.drawText(TextUtils.ellipsize(line, tp, maxW, TextUtils.TruncateAt.END).toString(), w / 2f, lyricY, tp)
+                tp.clearShadowLayer()
+            }
         }
 
         // ---------- watermark ----------

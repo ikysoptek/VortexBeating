@@ -87,12 +87,13 @@ fun MotionPosterScreen(
     initialTitle: String? = null,
     initialArtist: String? = null,
     initialThumbnailUrl: String? = null,
+    initialLyrics: List<Pair<Long, String>> = emptyList(),
     onDismiss: (() -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val painter = remember { MotionPainter(ctx) }
-    val params = remember { MotionParams() }
+    val params = remember { MotionParams(lyrics = initialLyrics) }
 
     var title by remember { mutableStateOf(initialTitle?.takeIf { it.isNotBlank() } ?: params.title) }
     var artist by remember { mutableStateOf(initialArtist?.takeIf { it.isNotBlank() } ?: params.artist) }

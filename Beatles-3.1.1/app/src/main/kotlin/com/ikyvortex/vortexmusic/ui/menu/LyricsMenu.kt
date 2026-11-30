@@ -169,6 +169,10 @@ fun LyricsMenu(
 
     if (showMotionPosterDialog) {
         val meta = mediaMetadataProvider()
+        val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
+        val posterLyrics = remember(rawLyrics) {
+            if (rawLyrics.isNotBlank()) LyricsUtils.parseLyrics(rawLyrics).map { it.time to it.text } else emptyList()
+        }
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { showMotionPosterDialog = false },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
@@ -177,6 +181,7 @@ fun LyricsMenu(
                 initialTitle = meta.title,
                 initialArtist = meta.artists.joinToString(", ") { it.name },
                 initialThumbnailUrl = meta.thumbnailUrl,
+                initialLyrics = posterLyrics,
                 onDismiss = { showMotionPosterDialog = false },
             )
         }

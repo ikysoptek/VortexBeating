@@ -925,6 +925,22 @@ private fun EditorStep(vm: PosterViewModel) {
         }
     }
 
+    fun doSaveVideo() {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val bmp = capture()
+            if (bmp == null) {
+                busy = false
+                message = "Gagal menyiapkan poster untuk video"
+                return@launch
+            }
+            val ok = PosterVideoExporter.export(context, bmp)
+            busy = false
+            message = if (ok) "Video poster tersimpan di Galeri (Movies/VortexMusic)" else "Gagal mengekspor video poster"
+        }
+    }
+
     fun doShare() {
         if (busy) return
         busy = true
@@ -987,9 +1003,14 @@ private fun EditorStep(vm: PosterViewModel) {
                     enabled = !busy,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
                     Text("Bagikan")
+                }
+                OutlinedButton(
+                    onClick = ::doSaveVideo,
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Video")
                 }
                 Button(
                     onClick = ::doSave,

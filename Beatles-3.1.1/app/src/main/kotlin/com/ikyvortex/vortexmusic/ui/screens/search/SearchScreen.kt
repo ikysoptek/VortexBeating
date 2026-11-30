@@ -199,14 +199,15 @@ fun SearchScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                .border(1.5.dp, Color.White.copy(alpha = 0.45f), CircleShape)
                                 .clickable { showLibrary = true }
-                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                text = "📚 Perpustakaan",
+                                text = "📚 Perpustakaan & Import",
                                 color = MaterialTheme.colorScheme.onPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
                     }

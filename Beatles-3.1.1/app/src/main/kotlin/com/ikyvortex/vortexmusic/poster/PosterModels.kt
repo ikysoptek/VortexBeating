@@ -162,7 +162,7 @@ object PosterMetrics {
     const val SONG_COUNT = 3
 }
 
-class PhotoSlot(val id: String, val uri: android.net.Uri) {
+class PhotoSlot(val id: String, val uri: android.net.Uri, val isVideo: Boolean = false) {
     var status by mutableStateOf(SlotStatus.LOADING)
     var error by mutableStateOf<String?>(null)
     var original: Bitmap? = null
@@ -174,6 +174,9 @@ class PhotoSlot(val id: String, val uri: android.net.Uri) {
     var cleanBackground: Bitmap? = null
     /** Bounds karakter relatif terhadap foto asli: [cxFrac, cyFrac, wFrac, hFrac]. */
     var cutoutBoundsInOriginal: FloatArray? = null
+    /** Frame cutout jika karakter berasal dari video. */
+    var videoFrames: List<Bitmap> = emptyList()
+    var videoFps: Int = 10
 }
 
 val CARD_COLOR_PRESETS: List<Int> = listOf(

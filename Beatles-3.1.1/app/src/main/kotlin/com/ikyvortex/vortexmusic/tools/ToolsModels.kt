@@ -34,6 +34,9 @@ class ToolField(
     val required: Boolean = true,
 )
 
+data class McqItem(val question: String, val options: List<Pair<String, String>>, val correctKey: String)
+data class QuranAyat(val num: Int, val arab: String, val latin: String, val indo: String, val audioUrl: String)
+
 sealed class Block {
     data class Heading(val text: String) : Block()
     data class Para(val text: String) : Block()
@@ -41,6 +44,10 @@ sealed class Block {
     data class Img(val url: String, val caption: String? = null) : Block()
     data class Link(val label: String, val url: String) : Block()
     data class Card(val title: String, val lines: List<String>, val image: String?, val link: String?) : Block()
+    data class VideoPlayer(val label: String, val url: String) : Block()
+    data class QuizReveal(val category: String, val question: String, val answers: List<String>, val note: String? = null) : Block()
+    data class QuizMultipleChoice(val subject: String, val items: List<McqItem>) : Block()
+    data class QuranAudio(val surahName: String, val latinName: String, val info: String, val fullAudios: List<Pair<String, String>>, val ayatList: List<QuranAyat>) : Block()
 }
 
 class ToolResult(val blocks: List<Block>)
@@ -136,7 +143,9 @@ object JsonRender {
             }
             return null
         }
-        val title = firstStr(titleKeys) ?: "#$index"
+        val rawTitle = firstStr(titleKeys).orEmpty().trim()
+        val isHash = rawTitle.startsWith("e1_") || (rawTitle.length >= 18 && !rawTitle.contains(' ') && Regex("^[A-Za-z0-9_-]+$").matches(rawTitle))
+        val title = if (rawTitle.isNotEmpty() && !isHash) rawTitle else (o.optString("description").trim().take(60).ifEmpty { "Pin #$index" })
         fun fixUrl(u: String): String { val i = u.lastIndexOf("https://"); return if (i > 0) u.substring(i) else u }
         val img = firstStr(imgKeys)?.takeIf { isHttp(it) }?.let { fixUrl(it) }
         val link = firstStr(linkKeys)?.takeIf { isHttp(it) }

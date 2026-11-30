@@ -366,10 +366,16 @@ private fun PhotosStep(vm: PosterViewModel) {
     val singlePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri -> if (uri != null) vm.addPhotos(listOf(uri)) }
+    val videoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) vm.addVideoCharacter(uri) }
     val single = vm.maxPhotos == 1
     fun launchPicker() {
         val req = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
         if (single) singlePicker.launch(req) else multiPicker.launch(req)
+    }
+    fun launchVideoPicker() {
+        videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
     }
 
     val loading = vm.photos.any { it.status == SlotStatus.LOADING }
@@ -383,13 +389,26 @@ private fun PhotosStep(vm: PosterViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            if (single) "Pilih 1 foto (bebas resolusi/rasio apa saja: potrait, persegi, maupun landscape). " +
-                "Karakter dan background akan dipisahkan menjadi 2 layer independen supaya kamu bisa menggerakkan " +
-                "karakternya saja atau background-nya saja."
+            if (single) "Pilih 1 foto atau video karakter. Latarnya akan dipotong secara otomatis, " +
+                "jadi kamu berdiri di depan kartu lagu yang melayang."
             else "Tambahkan minimal 1 foto (maksimal ${PosterMetrics.MAX_PHOTOS} foto untuk 3 kartu lagu). " +
                 "Karakter akan dipisahkan otomatis dari objek sekitar.",
             style = MaterialTheme.typography.bodyMedium,
         )
+        if (single) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = { launchPicker() },
+                    enabled = !loading,
+                    modifier = Modifier.weight(1f),
+                ) { Text("Pilih foto") }
+                Button(
+                    onClick = { launchVideoPicker() },
+                    enabled = !loading,
+                    modifier = Modifier.weight(1f),
+                ) { Text("Pilih video") }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             vm.photos.forEach { slot ->
                 Box(
@@ -398,12 +417,30 @@ private fun PhotosStep(vm: PosterViewModel) {
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
-                    AsyncImage(
-                        model = slot.uri,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    if (slot.original != null) {
+                        androidx.compose.foundation.Image(
+                            bitmap = slot.original!!.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        AsyncImage(
+                            model = slot.uri,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    if (slot.isVideo) {
+                        Surface(
+                            color = Color(0xCC000000),
+                            shape = RoundedCornerShape(6.dp),
+                            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
+                        ) {
+                            Text("VIDEO", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                        }
+                    }
                     when (slot.status) {
                         SlotStatus.LOADING -> Box(
                             Modifier
@@ -452,7 +489,7 @@ private fun PhotosStep(vm: PosterViewModel) {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         if (loading) {
-            Text("Memproses pemisahan karakter presisi tinggi... mohon tunggu sebentar.", style = MaterialTheme.typography.bodySmall)
+            Text(if (vm.photos.any { it.isVideo }) "Memproses video karakter & potong latar otomatis per frame... mohon tunggu sebentar." else "Memproses pemisahan karakter presisi tinggi... mohon tunggu sebentar.", style = MaterialTheme.typography.bodySmall)
         }
         Button(
             onClick = {
@@ -883,6 +920,17 @@ private fun EditorStep(vm: PosterViewModel) {
     var message by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(vm.hasVideoCharacter) {
+        if (!vm.hasVideoCharacter) return@LaunchedEffect
+        val start = System.nanoTime()
+        while (true) {
+            if (PosterVideoState.timeSec == null) {
+                vm.videoPreviewSec = (System.nanoTime() - start) / 1_000_000_000f
+            }
+            kotlinx.coroutines.delay(100L)
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val bmp = pending

@@ -491,14 +491,24 @@ object MotionExporter {
 
         try {
             val frames = (durMs * fps / 1000).toInt()
-            for (f in 0 until frames) {
-                val canvas = try { surface.lockCanvas(null) } catch (e: Exception) {
-                    if (Build.VERSION.SDK_INT >= 23) surface.lockHardwareCanvas() else throw e
+            val frameBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val softCanvas = Canvas(frameBmp)
+            val blitPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+            try {
+                for (f in 0 until frames) {
+                    softCanvas.drawColor(Color.BLACK, android.graphics.PorterDuff.Mode.CLEAR)
+                    painter.draw(softCanvas, w, h, f * 1000f / fps, durMs, startMs, totalMs, assets, params)
+                    val canvas = surface.lockCanvas(null)
+                    try {
+                        canvas.drawBitmap(frameBmp, 0f, 0f, blitPaint)
+                    } finally {
+                        surface.unlockCanvasAndPost(canvas)
+                    }
+                    drain(false)
+                    onProgress(f.toFloat() / frames)
                 }
-                painter.draw(canvas, w, h, f * 1000f / fps, durMs, startMs, totalMs, assets, params)
-                surface.unlockCanvasAndPost(canvas)
-                drain(false)
-                onProgress(f.toFloat() / frames)
+            } finally {
+                frameBmp.recycle()
             }
             drain(true)
             if (aEx != null && aTrack >= 0 && started) {

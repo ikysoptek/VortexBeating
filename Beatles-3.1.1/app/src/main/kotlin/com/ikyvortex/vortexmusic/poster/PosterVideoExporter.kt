@@ -5,12 +5,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.RadialGradient
 import android.graphics.RectF
-import android.graphics.Shader
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -23,30 +19,13 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import kotlin.math.PI
 import kotlin.math.max
-import kotlin.math.sin
 
 object PosterVideoState {
     var timeSec by mutableStateOf<Float?>(null)
 }
 
 object PosterVideoExporter {
-
-    private fun drawStar(c: Canvas, cx: Float, cy: Float, r: Float, p: Paint) {
-        val path = Path()
-        val inner = r * 0.28f
-        path.moveTo(cx, cy - r)
-        path.lineTo(cx + inner, cy - inner)
-        path.lineTo(cx + r, cy)
-        path.lineTo(cx + inner, cy + inner)
-        path.lineTo(cx, cy + r)
-        path.lineTo(cx - inner, cy + inner)
-        path.lineTo(cx - r, cy)
-        path.lineTo(cx - inner, cy - inner)
-        path.close()
-        c.drawPath(path, p)
-    }
 
     suspend fun exportFrames(
         context: Context,
@@ -71,7 +50,7 @@ object PosterVideoExporter {
         return try {
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-                setInteger(MediaFormat.KEY_BIT_RATE, 10_000_000)
+                setInteger(MediaFormat.KEY_BIT_RATE, 12_000_000)
                 setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
@@ -118,63 +97,16 @@ object PosterVideoExporter {
             }
 
             val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            val fxPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-            val starPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
             val dstRect = RectF(0f, 0f, width.toFloat(), height.toFloat())
-
-            // Posisi bintang pojok + sekitar atas karakter
-            val stars = listOf(
-                floatArrayOf(0.11f, 0.10f, 26f, 0.0f),
-                floatArrayOf(0.89f, 0.12f, 24f, 1.3f),
-                floatArrayOf(0.14f, 0.86f, 22f, 2.5f),
-                floatArrayOf(0.87f, 0.84f, 26f, 3.8f),
-                floatArrayOf(0.50f, 0.18f, 20f, 0.7f),
-                floatArrayOf(0.42f, 0.22f, 14f, 2.1f),
-                floatArrayOf(0.58f, 0.22f, 14f, 4.4f),
-            )
 
             for (frame in 0 until totalFrames) {
                 val tSec = frame.toFloat() / fps.toFloat()
                 val bmp = if (frame == 0) first else (captureFrame(tSec) ?: first)
                 withContext(Dispatchers.IO) {
-                    val canvas: Canvas = inputSurface.lockHardwareCanvas()
+                    val canvas: Canvas = inputSurface.lockCanvas(null)
                     try {
                         canvas.drawColor(Color.BLACK)
                         canvas.drawBitmap(bmp, null, dstRect, bmpPaint)
-
-                        // 1. Halo cahaya lembut di atas karakter
-                        val haloPulse = (0.55f + 0.45f * sin(tSec * 2.0 * PI / 2.5).toFloat())
-                        val hx = width * 0.50f
-                        val hy = height * 0.21f
-                        fxPaint.shader = RadialGradient(
-                            hx, hy, width * 0.26f,
-                            Color.argb((85 * haloPulse).toInt(), 255, 250, 225),
-                            Color.TRANSPARENT,
-                            Shader.TileMode.CLAMP,
-                        )
-                        canvas.drawCircle(hx, hy, width * 0.26f, fxPaint)
-
-                        // 2. Kilatan cahaya (shimmer sweep) lewat diagonal tiap 4 detik
-                        val sweep = ((tSec % 4f) / 4f) * 2.2f - 0.6f
-                        val sx = width * sweep
-                        fxPaint.shader = LinearGradient(
-                            sx - width * 0.22f, 0f, sx + width * 0.22f, height * 0.45f,
-                            intArrayOf(Color.TRANSPARENT, Color.argb(68, 255, 255, 255), Color.TRANSPARENT),
-                            floatArrayOf(0f, 0.5f, 1f),
-                            Shader.TileMode.CLAMP,
-                        )
-                        canvas.drawRect(dstRect, fxPaint)
-                        fxPaint.shader = null
-
-                        // 3. Stiker bintang kelap-kelip di pojok & atas kepala karakter
-                        for (st in stars) {
-                            val pulse = (0.35f + 0.65f * sin(tSec * 3.2 + st[3]).toFloat()).coerceIn(0f, 1f)
-                            val cx = width * st[0]
-                            val cy = height * st[1] + sin(tSec * 2.0 + st[3]).toFloat() * 8f
-                            val rad = st[2] * (0.72f + 0.45f * pulse)
-                            starPaint.color = Color.argb((pulse * 235).toInt(), 255, 252, 235)
-                            drawStar(canvas, cx, cy, rad, starPaint)
-                        }
                     } finally {
                         inputSurface.unlockCanvasAndPost(canvas)
                     }

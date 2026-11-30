@@ -47,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -238,11 +239,14 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
                     Spacer(Modifier.height(6.dp))
                     when (f.type) {
                         FieldType.IMAGE -> {
-                            val picked = files[f.key]
-                            VxCard(Modifier.fillMaxWidth(), onClick = { picking = f.key; picker.launch("image/*") }) {
-                                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(if (picked == null) "Pilih dari galeri" else "✓ ${picked.name}", color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                    Text(if (picked == null) "＋" else "ganti", color = vxSub(), fontFamily = SoftMonoFont, fontSize = 12.sp)
+                            val pMode = values["mode"] ?: "Download"
+                            if (tool.id != "pinterest" || pMode == "Lens") {
+                                val picked = files[f.key]
+                                VxCard(Modifier.fillMaxWidth(), onClick = { picking = f.key; picker.launch("image/*") }) {
+                                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(if (picked == null) "Pilih dari galeri" else "✓ ${picked.name}", color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                        Text(if (picked == null) "＋" else "ganti", color = vxSub(), fontFamily = SoftMonoFont, fontSize = 12.sp)
+                                    }
                                 }
                             }
                         }
@@ -250,7 +254,20 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
                             f.options.forEach { o -> VxChip(o, values[f.key] == o) { values[f.key] = o } }
                         }
                         FieldType.BOOL -> Row { VxChip(if (values[f.key] == "true") "Aktif" else "Nonaktif", values[f.key] == "true") { values[f.key] = (values[f.key] != "true").toString() } }
-                        else -> VxField(values[f.key].orEmpty(), f.hint, f.type == FieldType.MULTILINE, f.type == FieldType.NUMBER) { values[f.key] = it }
+                        else -> {
+                            val pMode = values["mode"] ?: "Download"
+                            val hidePinField = tool.id == "pinterest" && ((f.key == "limit" && pMode == "Download") || (f.key == "q" && pMode == "Lens"))
+                            if (!hidePinField) {
+                                val dynHint = if (tool.id == "pinterest" && f.key == "q") {
+                                    when (pMode) {
+                                        "Search" -> "Kata kunci (contoh: elaina wallpaper aesthetic)"
+                                        "Stalk" -> "Username Pinterest (tanpa @)"
+                                        else -> "Tempel link Pin (https://pin.it/...)"
+                                    }
+                                } else f.hint
+                                VxField(values[f.key].orEmpty(), dynHint, f.type == FieldType.MULTILINE, f.type == FieldType.NUMBER) { values[f.key] = it }
+                            }
+                        }
                     }
                 }
             }
@@ -344,6 +361,187 @@ internal fun BlockView(b: Block, allowSave: Boolean = false) {
                             scope.launch { saveImageToGallery(ctx, b.image) }
                         }
                     }
+                }
+            }
+        }
+        is Block.VideoPlayer -> InlineVideoCard(b.label, b.url, fg, sub)
+        is Block.QuizReveal -> QuizRevealCard(b, fg, sub)
+        is Block.QuizMultipleChoice -> QuizMcqCard(b, fg, sub)
+        is Block.QuranAudio -> QuranAudioCard(b, fg, sub)
+    }
+}
+
+@Composable
+private fun InlineVideoCard(label: String, url: String, fg: androidx.compose.ui.graphics.Color, sub: androidx.compose.ui.graphics.Color) {
+    var playing by remember(url) { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val clip = LocalClipboardManager.current
+    VxCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(label, color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            if (playing) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { context ->
+                        android.widget.VideoView(context).apply {
+                            val mc = android.widget.MediaController(context)
+                            mc.setAnchorView(this)
+                            setMediaController(mc)
+                            setVideoURI(android.net.Uri.parse(url))
+                            setOnPreparedListener { mp -> mp.isLooping = true; start() }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(14.dp)),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                VxChip(if (playing) "Tutup Video" else "▶ Putar Video", true) { playing = !playing }
+                VxChip("Salin Link", false) {
+                    clip.setText(AnnotatedString(url))
+                    Toast.makeText(ctx, "Link video disalin", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuizRevealCard(b: Block.QuizReveal, fg: androidx.compose.ui.graphics.Color, sub: androidx.compose.ui.graphics.Color) {
+    var revealed by remember(b.question) { mutableStateOf(false) }
+    VxCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(b.category, color = sub, fontFamily = SoftMonoFont, fontSize = 11.5.sp)
+            Text(b.question, color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 22.sp)
+            if (!revealed) {
+                VxChip("Lihat Jawaban", true) { revealed = true }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    b.answers.forEachIndexed { idx, ans ->
+                        val prefix = if (b.answers.size > 1) "${idx + 1}. " else "Jawaban: "
+                        Text(prefix + ans, color = androidx.compose.ui.graphics.Color(0xFF1B8A4B), fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                    }
+                    b.note?.let { Text(it, color = sub, fontFamily = SoftSansFont, fontSize = 12.5.sp) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuizMcqCard(b: Block.QuizMultipleChoice, fg: androidx.compose.ui.graphics.Color, sub: androidx.compose.ui.graphics.Color) {
+    var index by remember(b) { mutableIntStateOf(0) }
+    var picked by remember(b, index) { mutableStateOf<String?>(null) }
+    var score by remember(b) { mutableIntStateOf(0) }
+    val item = b.items.getOrNull(index) ?: return
+
+    VxCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Mapel: ${b.subject} • Soal ${index + 1}/${b.items.size}", color = sub, fontFamily = SoftMonoFont, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
+                Text("Skor: $score", color = fg, fontFamily = SoftMonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+            Text(item.question, color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, lineHeight = 22.sp)
+            item.options.forEach { (key, label) ->
+                val isPicked = picked == key
+                val isRight = key == item.correctKey
+                val bgColor = when {
+                    picked == null -> fg.copy(alpha = 0.06f)
+                    isRight -> androidx.compose.ui.graphics.Color(0xFF22C55E).copy(alpha = 0.25f)
+                    isPicked -> androidx.compose.ui.graphics.Color(0xFFEF4444).copy(alpha = 0.25f)
+                    else -> fg.copy(alpha = 0.04f)
+                }
+                val textColor = when {
+                    picked != null && isRight -> androidx.compose.ui.graphics.Color(0xFF15803D)
+                    picked != null && isPicked -> androidx.compose.ui.graphics.Color(0xFFB91C1C)
+                    else -> fg
+                }
+                val suffix = when {
+                    picked != null && isRight -> "  ✓ Benar"
+                    picked != null && isPicked -> "  ✗ Salah"
+                    else -> ""
+                }
+                Box(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(bgColor)
+                        .clickable(enabled = picked == null) {
+                            picked = key
+                            if (key == item.correctKey) score++
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    Text("${key.uppercase()}. $label$suffix", color = textColor, fontFamily = SoftSansFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
+            }
+            if (picked != null) {
+                if (index < b.items.lastIndex) {
+                    VxChip("Soal Selanjutnya ➔", true) { index++ }
+                } else {
+                    Text("Selesai! Skor akhir kamu: $score dari ${b.items.size}", color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuranAudioCard(b: Block.QuranAudio, fg: androidx.compose.ui.graphics.Color, sub: androidx.compose.ui.graphics.Color) {
+    var playingUrl by remember { mutableStateOf<String?>(null) }
+    var selectedQari by remember(b) { mutableIntStateOf(4.coerceAtMost((b.fullAudios.size - 1).coerceAtLeast(0))) }
+    val player = remember { android.media.MediaPlayer() }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { runCatching { player.stop(); player.release() } }
+    }
+
+    fun toggleAudio(url: String) {
+        if (url.isBlank()) return
+        if (playingUrl == url) {
+            runCatching { player.stop(); player.reset() }
+            playingUrl = null
+        } else {
+            runCatching {
+                player.reset()
+                player.setDataSource(url)
+                player.setOnPreparedListener { it.start() }
+                player.setOnCompletionListener { playingUrl = null }
+                player.prepareAsync()
+                playingUrl = url
+            }
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        VxCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${b.latinName} (${b.surahName})", color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(b.info, color = sub, fontFamily = SoftSansFont, fontSize = 12.5.sp)
+                if (b.fullAudios.isNotEmpty()) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        b.fullAudios.forEachIndexed { idx, (qName, _) ->
+                            VxChip(qName, selectedQari == idx) { selectedQari = idx }
+                        }
+                    }
+                    val curFull = b.fullAudios.getOrNull(selectedQari)?.second.orEmpty()
+                    VxChip(if (playingUrl == curFull) "⏹ Hentikan Murottal Full" else "▶ Putar Murottal Full Surah", true) {
+                        toggleAudio(curFull)
+                    }
+                }
+            }
+        }
+        b.ayatList.forEach { ay ->
+            VxCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Ayat ${ay.num}", color = sub, fontFamily = SoftMonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        if (ay.audioUrl.isNotBlank()) {
+                            VxChip(if (playingUrl == ay.audioUrl) "⏹ Stop" else "▶ Putar", playingUrl == ay.audioUrl) {
+                                toggleAudio(ay.audioUrl)
+                            }
+                        }
+                    }
+                    Text(ay.arab, color = fg, fontSize = 21.sp, fontWeight = FontWeight.Bold, lineHeight = 34.sp, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                    Text(ay.latin, color = sub, fontFamily = SoftSansFont, fontSize = 12.5.sp)
+                    Text(ay.indo, color = fg, fontFamily = SoftSansFont, fontSize = 13.5.sp)
                 }
             }
         }

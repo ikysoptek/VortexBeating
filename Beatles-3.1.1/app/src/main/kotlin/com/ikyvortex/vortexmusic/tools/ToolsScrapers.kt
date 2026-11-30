@@ -102,6 +102,7 @@ object TikTokScraper {
                 else -> "Foto ${i + 1}"
             }.replace("  ", " ").trim()
             if (type == "image") out += Block.Img(finalUrl, label)
+            if (type == "video") out += Block.VideoPlayer(label, finalUrl)
             out += Block.Link(label, finalUrl)
         }
         if (out.none { it is Block.Link }) throw ToolException("Tidak ada media yang ditemukan.")
@@ -193,7 +194,9 @@ object PinterestScraper {
         val j = Net.json(Net.get(url, hdr("www/pin/[id].js", "$BASE/pin/$id/"), 20_000))
         val p = j.optJSONObject("resource_response")?.optJSONObject("data") ?: throw ToolException("Pin $id tidak ditemukan.")
         val out = ArrayList<Block>()
-        out += Block.Heading(p.optString("title").ifBlank { p.optString("grid_title") }.ifBlank { "Pin $id" })
+        val rawPinTitle = p.optString("title").ifBlank { p.optString("grid_title") }.trim()
+        val cleanTitle = if (rawPinTitle.isNotEmpty() && !rawPinTitle.startsWith("e1_") && !(rawPinTitle.length >= 18 && !rawPinTitle.contains(' '))) rawPinTitle else "Pin Pinterest"
+        out += Block.Heading(cleanTitle)
         p.optString("description").takeIf { it.isNotBlank() }?.let { out += Block.Para(it.take(400)) }
         p.optJSONObject("pinner")?.let { out += Block.Para("Oleh @${it.optString("username")}") }
 
@@ -225,7 +228,11 @@ object PinterestScraper {
         if (vlist != null && out.none { it is Block.Link }) {
             val v = pickVideo(vlist)
             val u = v?.optString("url").orEmpty()
-            if (u.isNotBlank()) out += Block.Link("Video ${v?.optInt("width")}x${v?.optInt("height")}", directVideo(u))
+            if (u.isNotBlank()) {
+                val dv = directVideo(u)
+                out += Block.VideoPlayer("Video Pinterest", dv)
+                out += Block.Link("Unduh Video ${v?.optInt("width")}x${v?.optInt("height")}", dv)
+            }
         }
         val orig = p.optJSONObject("images")?.let { it.optJSONObject("orig")?.optString("url") ?: it.optJSONObject("736x")?.optString("url") }
         if (!orig.isNullOrBlank() && out.none { it is Block.Link }) { out += Block.Img(orig); out += Block.Link("Unduh gambar asli", orig) }
@@ -247,8 +254,10 @@ object PinterestScraper {
             val im = p.optJSONObject("images") ?: continue
             val img = im.optJSONObject("orig")?.optString("url") ?: im.optJSONObject("736x")?.optString("url")
             val thumb = im.optJSONObject("236x")?.optString("url") ?: img
+            val rt = p.optString("title").ifBlank { p.optString("grid_title") }.trim()
+            val ct = if (rt.isNotEmpty() && !rt.startsWith("e1_") && !(rt.length >= 18 && !rt.contains(' '))) rt else (p.optString("description").trim().take(50).ifEmpty { "Pin #${i + 1}" })
             out += Block.Card(
-                p.optString("title").ifBlank { p.optString("grid_title") }.ifBlank { "Pin ${p.optString("id")}" },
+                ct,
                 listOfNotNull(p.optString("description").takeIf { it.isNotBlank() }?.take(120)),
                 thumb, "$BASE/pin/${p.optString("id")}/",
             )
@@ -287,6 +296,7 @@ object FacebookScraper {
         val out = ArrayList<Block>()
         out += Block.Heading(title.take(140))
         thumb?.let { out += Block.Img(it) }
+        (hd ?: sd)?.let { out += Block.VideoPlayer("Video Facebook", it) }
         hd?.let { out += Block.Link("Unduh HD", it) }
         sd?.let { out += Block.Link("Unduh SD", it) }
         return ToolResult(out)
@@ -638,7 +648,11 @@ object InstagramScraper {
             val title = strip(a.groupValues[2]).ifBlank { "Download Media" }
             val video = title.contains("video", true) || direct.contains(".mp4")
             n++
-            thumb?.takeIf { it.startsWith("http") }?.let { out += Block.Img(it) }
+            if (video) {
+                out += Block.VideoPlayer("Video Instagram $n", direct)
+            } else {
+                thumb?.takeIf { it.startsWith("http") }?.let { out += Block.Img(it) }
+            }
             out += Block.Link((if (video) "Unduh video $n" else "Unduh foto $n"), direct)
         }
         if (n == 0) throw ToolException("Tidak ada tautan media yang berhasil diekstrak.")

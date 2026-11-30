@@ -52,7 +52,8 @@ object ToolsRegistry {
                 val j = Net.json(r)
                 if (j.has("success") && !j.optBoolean("success", true) || j.has("status") && j.opt("status") == false)
                     throw ToolException(j.optString("message").ifBlank { j.optString("error") }.ifBlank { "API menolak permintaan (HTTP ${r.code})." })
-                ToolResult(JsonRender.toBlocks(j))
+                val customBlocks = parseInteractiveTool(id, j)
+                ToolResult(customBlocks ?: JsonRender.toBlocks(j))
             }
             else -> throw ToolException("Respons tidak dikenali (HTTP ${r.code}).")
         }
@@ -62,6 +63,93 @@ object ToolsRegistry {
         id: String, title: String, desc: String, group: ToolGroup, fields: List<ToolField>,
         run: suspend (ToolEnv, ToolInput) -> ToolResult,
     ) = ToolDef(id, title, desc, group, ToolSource.SCRAPER, fields, run)
+
+
+    private fun parseInteractiveTool(id: String, j: org.json.JSONObject): List<Block>? {
+        return when (id) {
+            "j_asahotak", "j_caklontong" -> {
+                val res = j.optJSONObject("result") ?: return null
+                val soal = res.optString("soal").ifBlank { return null }
+                val jwb = res.optString("jawaban").ifBlank { return null }
+                val desc = res.optString("deskripsi").takeIf { it.isNotBlank() }
+                listOf(Block.QuizReveal(if (id == "j_caklontong") "Cak Lontong" else "Asah Otak", soal, listOf(jwb), desc))
+            }
+            "j_family100" -> {
+                val res = j.optJSONObject("result") ?: return null
+                val soal = res.optString("soal").ifBlank { return null }
+                val arr = res.optJSONArray("jawaban") ?: return null
+                val ans = (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
+                if (ans.isEmpty()) return null
+                listOf(Block.QuizReveal("Family 100", soal, ans))
+            }
+            "j_ccsd" -> {
+                val res = j.optJSONObject("result") ?: return null
+                val mapel = res.optString("matapelajaran", "Umum").replaceFirstChar { it.uppercase() }
+                val arr = res.optJSONArray("soal") ?: return null
+                val items = ArrayList<McqItem>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val q = o.optString("pertanyaan").ifBlank { continue }
+                    val benar = o.optString("jawaban_benar").trim().lowercase()
+                    val optsArr = o.optJSONArray("semua_jawaban") ?: continue
+                    val opts = ArrayList<Pair<String, String>>()
+                    for (k in 0 until optsArr.length()) {
+                        val optObj = optsArr.optJSONObject(k) ?: continue
+                        for (key in optObj.keys()) {
+                            val txt = optObj.optString(key).trim()
+                            if (txt.isNotEmpty()) opts.add(key.lowercase() to txt)
+                        }
+                    }
+                    if (opts.isNotEmpty()) items.add(McqItem(q, opts, benar))
+                }
+                if (items.isEmpty()) null else listOf(Block.QuizMultipleChoice(mapel, items))
+            }
+            "j_quran" -> {
+                val d = j.optJSONObject("data") ?: return null
+                val nama = d.optString("nama")
+                val latin = d.optString("namaLatin")
+                val info = "${d.optString("arti")} • ${d.optInt("jumlahAyat")} Ayat • ${d.optString("tempatTurun")}"
+                val qariNames = mapOf(
+                    "01" to "Abdullah Al-Juhany",
+                    "02" to "Abdul Muhsin Al-Qasim",
+                    "03" to "Abdurrahman As-Sudais",
+                    "04" to "Ibrahim Al-Dossari",
+                    "05" to "Misyari Rasyid Al-Afasi",
+                    "06" to "Yasser Al-Dosari",
+                )
+                val fullObj = d.optJSONObject("audioFull")
+                val fullList = ArrayList<Pair<String, String>>()
+                if (fullObj != null) {
+                    for (k in fullObj.keys().asSequence().toList().sorted()) {
+                        val u = fullObj.optString(k)
+                        if (u.startsWith("http")) fullList.add((qariNames[k] ?: "Qari $k") to u)
+                    }
+                }
+                val ayatArr = d.optJSONArray("ayat")
+                val ayatList = ArrayList<QuranAyat>()
+                if (ayatArr != null) {
+                    for (i in 0 until ayatArr.length()) {
+                        val ao = ayatArr.optJSONObject(i) ?: continue
+                        val aud = ao.optJSONObject("audio")
+                        val u = aud?.optString("05")?.takeIf { it.startsWith("http") }
+                            ?: aud?.keys()?.asSequence()?.mapNotNull { aud.optString(it).takeIf { s -> s.startsWith("http") } }?.firstOrNull()
+                            ?: ""
+                        ayatList.add(
+                            QuranAyat(
+                                ao.optInt("nomorAyat", i + 1),
+                                ao.optString("teksArab"),
+                                ao.optString("teksLatin"),
+                                ao.optString("teksIndonesia"),
+                                u,
+                            )
+                        )
+                    }
+                }
+                listOf(Block.QuranAudio(nama, latin, info, fullList, ayatList))
+            }
+            else -> null
+        }
+    }
 
     val all: List<ToolDef> = listOf(
         // ---------------- DOWNLOADER ----------------
@@ -101,17 +189,15 @@ object ToolsRegistry {
         scraper("faceswap", "AI Face Swap", "Tukar wajah dari dua foto galeri.", ToolGroup.AI,
             listOf(img("face", "Foto wajah"), img("target", "Foto target"), choice("mode", "Kualitas", listOf("hd", "free"))),
         ) { _, i -> FaceSwapScraper.run(i.file("face"), i.file("target"), i.str("mode", "hd") == "hd") },
-        scraper("editimg", "AI Edit Foto", "Edit foto dengan prompt (1 gambar, atau 2 gambar untuk fusion).", ToolGroup.AI,
+        scraper("editimg", "AI Edit Foto", "Edit foto dengan prompt dari 1 foto galeri.", ToolGroup.AI,
             listOf(
-                img("img1", "Foto utama"), img("img2", "Foto kedua (opsional, fusion)", required = false),
+                img("img1", "Foto utama"),
                 choice("model", "Model", listOf("flux_kontext", "nano_banana")),
                 ToolField("prompt", "Prompt", FieldType.MULTILINE, "ganti latar jadi pantai saat sunset", required = true),
                 choice("ratio", "Rasio", listOf("match_input_image", "1:1", "3:2", "2:3", "9:16", "16:9", "3:4", "4:3")),
             ),
         ) { _, i ->
-            val files = listOfNotNull(i.file("img1"), i.files["img2"])
-            val model = if (files.size > 1) "nano_banana" else i.str("model", "flux_kontext")
-            EditImageScraper.run(files, model, i.str("prompt").take(1000), i.str("ratio", "match_input_image"))
+            EditImageScraper.run(listOf(i.file("img1")), i.str("model", "flux_kontext"), i.str("prompt").take(1000), i.str("ratio", "match_input_image"))
         },
 
         // ---------------- UTILITAS ----------------

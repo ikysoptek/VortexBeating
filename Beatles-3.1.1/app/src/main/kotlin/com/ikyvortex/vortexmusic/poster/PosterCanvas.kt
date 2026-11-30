@@ -1188,8 +1188,8 @@ fun PosterContent(
                         }
                         ElementKind.CARD -> cards.getOrNull(el.refIndex)?.let {
                             val vt = PosterVideoState.timeSec
+                            val phase = el.refIndex * 1.45f
                             val cardFloatMod = if (vt != null) {
-                                val phase = el.refIndex * 1.45f
                                 val dy = kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 3.0) + phase).toFloat() * 14f
                                 val sc = 1f + 0.018f * kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 2.2) + phase).toFloat()
                                 Modifier.graphicsLayer {
@@ -1198,7 +1198,26 @@ fun PosterContent(
                                     scaleY = sc
                                 }
                             } else Modifier
-                            Box(modifier = cardFloatMod) {
+                            val cardGlowMod = Modifier.drawWithContent {
+                                drawContent()
+                                val tGlow = vt ?: 0.8f
+                                val pulse = (0.45f + 0.55f * kotlin.math.sin(tGlow * 2.4 + phase).toFloat()).coerceIn(0f, 1f)
+                                drawRoundRect(
+                                    color = Color.White.copy(alpha = 0.24f * pulse),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.5f),
+                                )
+                                val sweep = (((tGlow + el.refIndex * 0.7f) % 3.2f) / 3.2f) * 2.4f - 0.7f
+                                drawRoundRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.22f), Color.Transparent),
+                                        start = Offset(size.width * (sweep - 0.35f), 0f),
+                                        end = Offset(size.width * (sweep + 0.35f), size.height * 0.7f),
+                                    ),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f),
+                                )
+                            }
+                            Box(modifier = cardFloatMod.then(cardGlowMod)) {
                             if (mode == PosterMode.PHOTO3D) {
                                 PosterCardVertical(
                                     card = it,
@@ -1252,9 +1271,9 @@ fun PosterContent(
 @Composable
 private fun BoxScope.WatermarkMode2(cw: Float, ch: Float) {
     val density = LocalDensity.current
-    val badge = with(density) { (cw * 0.050f).toDp() }
+    val badge = with(density) { (cw * 0.036f).toDp() }
     val padBottom = with(density) { (ch * 0.020f).toDp() }
-    val textSp = with(density) { (cw * 0.036f).toSp() }
+    val textSp = with(density) { (cw * 0.026f).toSp() }
     val badgeShape = RoundedCornerShape(with(density) { (cw * 0.016f).toDp() })
     val borderW = with(density) { (cw * 0.003f).toDp() }
 

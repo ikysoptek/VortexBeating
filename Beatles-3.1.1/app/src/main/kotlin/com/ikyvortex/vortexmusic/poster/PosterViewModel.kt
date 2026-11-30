@@ -8,6 +8,16 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.media.MediaMetadataRetriever
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.segmentation.Segmentation
+import com.google.mlkit.vision.segmentation.SegmentationMask
+import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
+import java.nio.ByteOrder
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.math.min
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -313,7 +323,50 @@ class PosterViewModel @Inject constructor(
         if (currentPhoto >= photos.size) currentPhoto = (photos.size - 1).coerceAtLeast(0)
     }
 
-    fun retry(slot: PhotoSlot) = process(slot)
+    fun retry(slot: PhotoSlot) = if (slot.isVideo) processVideo(slot) else process(slot)
+
+    fun addVideoCharacter(uri: Uri) {
+        photoValidationMessage = null
+        if (mode == PosterMode.PHOTO3D) {
+            photos.clear()
+        }
+        val room = maxPhotos - photos.size
+        if (room <= 0) return
+        val slot = PhotoSlot(UUID.randomUUID().toString(), uri, isVideo = true)
+        photos.add(slot)
+        processVideo(slot)
+    }
+
+    private fun processVideo(slot: PhotoSlot) {
+        slot.status = SlotStatus.LOADING
+        slot.error = null
+        viewModelScope.launch {
+            processMutex.withLock {
+                try {
+                    val extracted = VideoCharacterExtractor.extract(context, slot.uri)
+                    slot.original = extracted.firstFrame
+                    slot.videoFrames = extracted.frames
+                    slot.videoFps = extracted.fps
+                    slot.finalBitmap = extracted.frames.firstOrNull()
+                    slot.cutoutBoundsInOriginal = extracted.bounds
+                    try {
+                        slot.editor = CutoutEditor.create(extracted.firstFrame, remover)
+                        slot.keepOriginal = false
+                    } catch (_: Throwable) {
+                        slot.editor = null
+                        slot.keepOriginal = false
+                    }
+                    slot.status = SlotStatus.DONE
+                } catch (e: OutOfMemoryError) {
+                    slot.status = SlotStatus.ERROR
+                    slot.error = "Memori penuh saat memproses video. Coba video yang lebih pendek."
+                } catch (e: Exception) {
+                    slot.status = SlotStatus.ERROR
+                    slot.error = e.message ?: "Video gagal diproses"
+                }
+            }
+        }
+    }
 
     private fun process(slot: PhotoSlot) {
         slot.status = SlotStatus.LOADING
@@ -363,6 +416,14 @@ class PosterViewModel @Inject constructor(
                             slot.finalBitmap = if (isMode2) null else slot.original
                             slot.cleanBackground = slot.original
                             slot.cutoutBoundsInOriginal = null
+                        }
+                        slot.isVideo && slot.videoFrames.isNotEmpty() -> {
+                            slot.finalBitmap = slot.videoFrames.first()
+                            slot.cleanBackground = if (isMode2 && editor != null) {
+                                editor.buildCleanBackground()
+                            } else {
+                                slot.original
+                            }
                         }
                         else -> {
                             val (cropped, bounds) = editor.finalCroppedWithBounds()
@@ -499,16 +560,29 @@ class PosterViewModel @Inject constructor(
         selectedId = id
     }
 
-    /** Aspek (tinggi/lebar) bitmap cutout untuk foto ke-[index]; 1.5 jika tidak ada. */
+    var videoPreviewSec by mutableFloatStateOf(0f)
+    val hasVideoCharacter: Boolean
+        get() = readyPhotos.any { it.isVideo && it.videoFrames.isNotEmpty() && !it.keepOriginal }
+
+    /** Aspek (tinggi/lebar) bitmap cutout untuk foto/video ke-[index]; 1.5 jika tidak ada. */
     fun cutoutAspect(index: Int): Float {
-        val b = readyPhotos.getOrNull(index)?.finalBitmap ?: return 1.5f
+        val b = cutoutBitmap(index) ?: return 1.5f
         return b.height.toFloat() / b.width.toFloat()
     }
 
-    fun cutoutBitmap(index: Int): Bitmap? = readyPhotos.getOrNull(index)?.finalBitmap
+    fun cutoutBitmap(index: Int): Bitmap? {
+        val slot = readyPhotos.getOrNull(index) ?: return null
+        if (slot.videoFrames.isNotEmpty() && !slot.keepOriginal) {
+            val t = PosterVideoState.timeSec ?: videoPreviewSec
+            val idx = ((t * slot.videoFps).toInt()) % slot.videoFrames.size
+            return slot.videoFrames[idx.coerceIn(0, slot.videoFrames.lastIndex)]
+        }
+        return slot.finalBitmap
+    }
 
-    /** Daftar bitmap cutout per indeks foto. */
-    val cutoutBitmaps: List<Bitmap?> get() = readyPhotos.map { it.finalBitmap }
+    /** Daftar bitmap cutout per indeks foto/video. */
+    val cutoutBitmaps: List<Bitmap?>
+        get() = readyPhotos.indices.map { cutoutBitmap(it) }
 
     /**
      * Hitung posisi tengah default karakter (cx, cy) di kanvas Mode 2 agar pada awal dibuka
@@ -1004,5 +1078,124 @@ class PosterViewModel @Inject constructor(
     override fun onCleared() {
         remover.close()
         super.onCleared()
+    }
+}
+
+private data class ExtractedVideoCharacter(
+    val firstFrame: Bitmap,
+    val frames: List<Bitmap>,
+    val fps: Int,
+    val bounds: FloatArray,
+)
+
+private object VideoCharacterExtractor {
+    suspend fun extract(context: Context, uri: Uri): ExtractedVideoCharacter = withContext(Dispatchers.Default) {
+        val retriever = MediaMetadataRetriever()
+        val segmenter = Segmentation.getClient(
+            SelfieSegmenterOptions.Builder()
+                .setDetectorMode(SelfieSegmenterOptions.STREAM_MODE)
+                .build()
+        )
+        try {
+            retriever.setDataSource(context, uri)
+            val durMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 4000L
+            val clipMs = durMs.coerceIn(500L, 8000L)
+            val fps = 10
+            val stepMs = 1000L / fps
+            val count = (clipMs / stepMs).toInt().coerceIn(1, 80)
+
+            var firstFrame: Bitmap? = null
+            val rawCuts = ArrayList<Bitmap>(count)
+            var uMinX = Int.MAX_VALUE
+            var uMinY = Int.MAX_VALUE
+            var uMaxX = 0
+            var uMaxY = 0
+            var w = 0
+            var h = 0
+
+            for (i in 0 until count) {
+                val timeUs = i * stepMs * 1000L
+                val raw0 = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+                    ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    ?: continue
+                val maxSide = 640
+                val scale = min(1f, maxSide.toFloat() / max(raw0.width, raw0.height))
+                val fw = max(1, (raw0.width * scale).toInt())
+                val fh = max(1, (raw0.height * scale).toInt())
+                val frame = if (fw == raw0.width && fh == raw0.height) {
+                    raw0.copy(Bitmap.Config.ARGB_8888, false)
+                } else {
+                    Bitmap.createScaledBitmap(raw0, fw, fh, true)
+                }
+                if (raw0 !== frame) raw0.recycle()
+
+                if (firstFrame == null) {
+                    firstFrame = frame
+                    w = fw
+                    h = fh
+                }
+
+                val mask = suspendCancellableCoroutine<SegmentationMask> { cont ->
+                    segmenter.process(InputImage.fromBitmap(frame, 0))
+                        .addOnSuccessListener { cont.resume(it) }
+                        .addOnFailureListener { cont.resumeWithException(it) }
+                }
+                val mw = mask.width
+                val mh = mask.height
+                val buf = mask.buffer.order(ByteOrder.nativeOrder())
+                buf.rewind()
+                val confRaw = FloatArray(mw * mh)
+                buf.asFloatBuffer().get(confRaw)
+                val conf = if (mw == fw && mh == fh) confRaw else MaskRefiner.resample(confRaw, mw, mh, fw, fh)
+
+                val px = IntArray(fw * fh)
+                frame.getPixels(px, 0, fw, 0, 0, fw, fh)
+                for (pIdx in px.indices) {
+                    val a = (MaskRefiner.smoothstep(0.32f, 0.72f, conf[pIdx]) * 255f).toInt().coerceIn(0, 255)
+                    px[pIdx] = (a shl 24) or (px[pIdx] and 0x00FFFFFF)
+                    if (a > 24) {
+                        val x = pIdx % fw
+                        val y = pIdx / fw
+                        if (x < uMinX) uMinX = x
+                        if (y < uMinY) uMinY = y
+                        if (x > uMaxX) uMaxX = x
+                        if (y > uMaxY) uMaxY = y
+                    }
+                }
+                val cut = Bitmap.createBitmap(fw, fh, Bitmap.Config.ARGB_8888)
+                cut.setPixels(px, 0, fw, 0, 0, fw, fh)
+                rawCuts.add(cut)
+                if (frame !== firstFrame) frame.recycle()
+            }
+
+            val base = firstFrame ?: throw IllegalStateException("Frame video tidak dapat dibaca")
+            if (rawCuts.isEmpty()) throw IllegalStateException("Tidak ada frame valid pada video")
+
+            if (uMaxX <= uMinX || uMaxY <= uMinY) {
+                uMinX = 0; uMinY = 0; uMaxX = w - 1; uMaxY = h - 1
+            } else {
+                uMinX = (uMinX - 8).coerceAtLeast(0)
+                uMinY = (uMinY - 8).coerceAtLeast(0)
+                uMaxX = (uMaxX + 8).coerceAtMost(w - 1)
+                uMaxY = (uMaxY + 8).coerceAtMost(h - 1)
+            }
+            val cw = (uMaxX - uMinX + 1).coerceAtLeast(1)
+            val ch = (uMaxY - uMinY + 1).coerceAtLeast(1)
+            val croppedFrames = rawCuts.map { bmp ->
+                val sub = Bitmap.createBitmap(bmp, uMinX, uMinY, cw, ch)
+                if (sub !== bmp) bmp.recycle()
+                sub
+            }
+            val bounds = floatArrayOf(
+                (uMinX + cw / 2f) / w.toFloat(),
+                (uMinY + ch / 2f) / h.toFloat(),
+                cw.toFloat() / w.toFloat(),
+                ch.toFloat() / h.toFloat(),
+            )
+            ExtractedVideoCharacter(base, croppedFrames, fps, bounds)
+        } finally {
+            runCatching { retriever.release() }
+            runCatching { segmenter.close() }
+        }
     }
 }

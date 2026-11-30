@@ -152,7 +152,6 @@ fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
         }
         Spacer(Modifier.height(10.dp))
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            }
             items(ToolsRegistry.inGroup(group), key = { it.id }) { t ->
                 VxCard(Modifier.fillMaxWidth(), onClick = { navController.navigate("tools/${t.id}") }) {
                     Column(Modifier.padding(16.dp)) {

@@ -50,34 +50,36 @@ object PosterVideoExporter {
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
 
-            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            val inputSurface = codec.createInputSurface()
-            codec.start()
+            val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            codec = enc
+            enc.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            val inputSurface = enc.createInputSurface()
+            enc.start()
 
-            muxer = MediaMuxer(tmpFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val mux = MediaMuxer(tmpFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = mux
             var trackIndex = -1
             val bufferInfo = MediaCodec.BufferInfo()
 
             fun drain(endOfStream: Boolean) {
-                if (endOfStream) codec.signalEndOfInputStream()
+                if (endOfStream) enc.signalEndOfInputStream()
                 while (true) {
-                    val outIdx = codec.dequeueOutputBuffer(bufferInfo, 10_000)
+                    val outIdx = enc.dequeueOutputBuffer(bufferInfo, 10_000)
                     when {
                         outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> if (!endOfStream) break
                         outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                            trackIndex = muxer.addTrack(codec.outputFormat)
-                            muxer.start()
+                            trackIndex = mux.addTrack(enc.outputFormat)
+                            mux.start()
                             muxerStarted = true
                         }
                         outIdx >= 0 -> {
-                            val encoded = codec.getOutputBuffer(outIdx)
+                            val encoded = enc.getOutputBuffer(outIdx)
                             if (encoded != null && bufferInfo.size > 0 && muxerStarted) {
                                 encoded.position(bufferInfo.offset)
                                 encoded.limit(bufferInfo.offset + bufferInfo.size)
-                                muxer.writeSampleData(trackIndex, encoded, bufferInfo)
+                                mux.writeSampleData(trackIndex, encoded, bufferInfo)
                             }
-                            codec.releaseOutputBuffer(outIdx, false)
+                            enc.releaseOutputBuffer(outIdx, false)
                             if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
                         }
                     }
@@ -141,9 +143,9 @@ object PosterVideoExporter {
             }
 
             drain(true)
-            codec.stop(); codec.release(); codec = null
-            if (muxerStarted) muxer.stop()
-            muxer.release(); muxer = null
+            enc.stop(); enc.release(); codec = null
+            if (muxerStarted) mux.stop()
+            mux.release(); muxer = null
 
             // Simpan ke Galeri (Movies/VortexMusic)
             val name = "VortexPoster_${System.currentTimeMillis()}.mp4"

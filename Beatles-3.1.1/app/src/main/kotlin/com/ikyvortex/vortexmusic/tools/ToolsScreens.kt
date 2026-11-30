@@ -7,6 +7,14 @@
 package com.ikyvortex.vortexmusic.tools
 
 import android.widget.Toast
+import java.net.URL
+import java.io.File
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import android.provider.MediaStore
+import android.os.Build
+import android.content.Context
+import android.content.ContentValues
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -305,14 +313,21 @@ internal fun BlockView(b: Block) {
     val uri = LocalUriHandler.current
     val clip = LocalClipboardManager.current
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     when (b) {
         is Block.Heading -> Text(b.text, color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(top = 6.dp))
         is Block.Para -> Text(b.text, color = fg, fontFamily = SoftSansFont, fontSize = 13.5.sp, lineHeight = 20.sp)
         is Block.Mono -> VxCard(Modifier.fillMaxWidth()) { Text(b.text, color = fg, fontFamily = SoftMonoFont, fontSize = 11.5.sp, modifier = Modifier.padding(12.dp)) }
-        is Block.Img -> Column {
+        is Block.Img -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AsyncImage(model = b.url, contentDescription = b.caption, contentScale = ContentScale.FillWidth,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(fg.copy(alpha = 0.06f)))
-            b.caption?.let { Text(it, color = sub, fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)) }
+            b.caption?.let { Text(it, color = sub, fontFamily = SoftMonoFont, fontSize = 11.sp) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                VxChip("Simpan ke Galeri", true) {
+                    scope.launch { saveImageToGallery(ctx, b.url) }
+                }
+            }
         }
         is Block.Link -> VxCard(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -326,11 +341,61 @@ internal fun BlockView(b: Block) {
             Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (b.image != null) AsyncImage(model = b.image, contentDescription = null, contentScale = ContentScale.Crop,
                     modifier = Modifier.size(78.dp).clip(RoundedCornerShape(14.dp)).background(fg.copy(alpha = 0.06f)))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(b.title, color = fg, fontFamily = SoftSansFont, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 3)
                     b.lines.forEach { Text(it, color = sub, fontFamily = SoftSansFont, fontSize = 11.5.sp, maxLines = 3) }
+                    if (b.image != null) {
+                        Spacer(Modifier.height(4.dp))
+                        VxChip("Simpan ke Galeri", false) {
+                            scope.launch { saveImageToGallery(ctx, b.image) }
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+private suspend fun saveImageToGallery(ctx: Context, url: String) {
+    withContext(Dispatchers.Main) {
+        Toast.makeText(ctx, "Menyimpan gambar...", Toast.LENGTH_SHORT).show()
+    }
+    val ok = withContext(Dispatchers.IO) {
+        runCatching {
+            val bytes = if (url.startsWith("file://")) {
+                File(url.removePrefix("file://")).readBytes()
+            } else {
+                val conn = URL(url).openConnection()
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+                conn.connectTimeout = 15000
+                conn.readTimeout = 20000
+                conn.getInputStream().use { it.readBytes() }
+            }
+            val name = "VortexMusic_${System.currentTimeMillis()}.jpg"
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/VortexMusic")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+            }
+            val resolver = ctx.contentResolver
+            val itemUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching false
+            resolver.openOutputStream(itemUri)?.use { it.write(bytes) } ?: return@runCatching false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(itemUri, values, null, null)
+            }
+            true
+        }.getOrDefault(false)
+    }
+    withContext(Dispatchers.Main) {
+        Toast.makeText(
+            ctx,
+            if (ok) "Tersimpan di Galeri (Pictures/VortexMusic)" else "Gagal menyimpan gambar",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 }

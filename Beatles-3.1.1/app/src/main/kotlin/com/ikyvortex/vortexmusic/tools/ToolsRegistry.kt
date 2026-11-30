@@ -68,44 +68,25 @@ object ToolsRegistry {
         scraper("tiktok", "TikTok Downloader", "Video tanpa watermark, audio & foto slide.", ToolGroup.DOWNLOADER,
             listOf(txt("url", "Link TikTok", "https://vt.tiktok.com/...")),
         ) { _, i -> TikTokScraper.run(i.str("url")) },
-        scraper("pinterest_dl", "Pinterest Downloader", "Gambar, GIF, video & carousel dari link pin.", ToolGroup.DOWNLOADER,
-            listOf(txt("url", "Link / ID Pin", "https://pin.it/...")),
-        ) { _, i -> PinterestScraper.download(i.str("url")) },
-        scraper("pinterest_search", "Pinterest Search", "Cari inspirasi gambar di Pinterest.", ToolGroup.DOWNLOADER,
-            listOf(txt("q", "Kata kunci", "aesthetic wallpaper"), num("limit", "Jumlah (1-30)", def = "12")),
-        ) { _, i -> PinterestScraper.search(i.str("q"), i.str("limit", "12").toIntOrNull()?.coerceIn(1, 30) ?: 12) },
-        scraper("facebook", "Facebook Downloader", "Video / Reels publik HD & SD.", ToolGroup.DOWNLOADER,
-            listOf(txt("url", "Link Facebook", "https://fb.watch/...")),
-        ) { _, i -> FacebookScraper.run(i.str("url")) },
-        scraper("instagram", "Instagram Downloader", "Reels, video, foto & carousel (SaveInta).", ToolGroup.DOWNLOADER,
-            listOf(txt("url", "Link Instagram", "https://www.instagram.com/reel/...")),
-        ) { env, i -> InstagramScraper.run(env.ctx, i.str("url")) },
-        scraper("pinterest_stalk", "Pinterest Stalk", "Profil & pin terbaru sebuah akun.", ToolGroup.DOWNLOADER,
-            listOf(txt("u", "Username / link profil", "username"), num("limit", "Jumlah pin (1-20)", def = "10")),
-        ) { _, i -> PinterestExtra.stalk(i.str("u"), i.str("limit", "10").toIntOrNull()?.coerceIn(1, 20) ?: 10) },
-        scraper("pinterest_lens", "Pinterest Lens", "Cari pin serupa dari foto galeri.", ToolGroup.DOWNLOADER,
-            listOf(img("img", "Foto"), num("limit", "Jumlah hasil (1-30)", def = "12")),
-        ) { _, i -> PinterestExtra.lens(i.url("img"), i.str("limit", "12").toIntOrNull()?.coerceIn(1, 30) ?: 12) },
-        scraper("apk", "APK Downloader", "Cari & unduh APK (nama app / package / link Play Store).", ToolGroup.DOWNLOADER,
-            listOf(txt("q", "Nama / package / link", "com.whatsapp")),
-        ) { _, i -> ApkScraper.run(i.str("q")) },
-
-        // ---------------- AI ----------------
-        scraper("faceswap", "AI Face Swap", "Tukar wajah dari dua foto galeri.", ToolGroup.AI,
-            listOf(img("face", "Foto wajah"), img("target", "Foto target"), choice("mode", "Kualitas", listOf("hd", "free"))),
-        ) { _, i -> FaceSwapScraper.run(i.file("face"), i.file("target"), i.str("mode", "hd") == "hd") },
-        scraper("editimg", "AI Edit Foto", "Edit foto dengan prompt (1 gambar, atau 2 gambar untuk fusion).", ToolGroup.AI,
+        scraper("pinterest", "Pinterest All-in-One", "Download, Search, Stalk & Lens dalam satu tempat.", ToolGroup.DOWNLOADER,
             listOf(
-                img("img1", "Foto utama"), img("img2", "Foto kedua (opsional, fusion)", required = false),
-                choice("model", "Model", listOf("flux_kontext", "nano_banana")),
-                ToolField("prompt", "Prompt", FieldType.MULTILINE, "ganti latar jadi pantai saat sunset", required = true),
-                choice("ratio", "Rasio", listOf("match_input_image", "1:1", "3:2", "2:3", "9:16", "16:9", "3:4", "4:3")),
+                choice("mode", "Mode", listOf("Download", "Search", "Stalk", "Lens")),
+                txt("q", "Link Pin / Kata Kunci / Username", "https://pin.it/... atau aesthetic", required = false),
+                img("img", "Foto Galeri (khusus mode Lens)", required = false),
+                num("limit", "Jumlah hasil (1-30)", def = "12"),
             ),
         ) { _, i ->
-            val files = listOfNotNull(i.file("img1"), i.files["img2"])
-            val model = if (files.size > 1) "nano_banana" else i.str("model", "flux_kontext")
-            EditImageScraper.run(files, model, i.str("prompt").take(1000), i.str("ratio", "match_input_image"))
+            when (i.str("mode", "Download")) {
+                "Search" -> PinterestScraper.search(i.str("q"), i.str("limit", "12").toIntOrNull()?.coerceIn(1, 30) ?: 12)
+                "Stalk" -> PinterestExtra.stalk(i.str("q"), i.str("limit", "10").toIntOrNull()?.coerceIn(1, 20) ?: 10)
+                "Lens" -> PinterestExtra.lens(
+                    if (i.files.containsKey("img")) i.url("img") else i.str("q"),
+                    i.str("limit", "12").toIntOrNull()?.coerceIn(1, 30) ?: 12
+                )
+                else -> PinterestScraper.download(i.str("q"))
+            }
         },
+
 
         // ---------------- UTILITAS ----------------
         scraper("cekresi", "Cek Resi", "Lacak paket semua ekspedisi.", ToolGroup.UTILITAS,

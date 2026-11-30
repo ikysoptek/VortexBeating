@@ -177,13 +177,18 @@ fun LyricsMenu(
             onDismissRequest = { showMotionPosterDialog = false },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            com.ikyvortex.vortexmusic.tools.MotionPosterScreen(
-                initialTitle = meta.title,
-                initialArtist = meta.artists.joinToString(", ") { it.name },
-                initialThumbnailUrl = meta.thumbnailUrl,
-                initialLyrics = posterLyrics,
-                onDismiss = { showMotionPosterDialog = false },
-            )
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                com.ikyvortex.vortexmusic.tools.MotionPosterScreen(
+                    initialTitle = meta.title,
+                    initialArtist = meta.artists.joinToString(", ") { it.name },
+                    initialThumbnailUrl = meta.thumbnailUrl,
+                    initialLyrics = posterLyrics,
+                    onDismiss = { showMotionPosterDialog = false },
+                )
+            }
         }
     }
 

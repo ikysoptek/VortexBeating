@@ -23,6 +23,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -115,11 +116,11 @@ internal fun VxChip(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun VxScreen(solid: Boolean = false, asTab: Boolean = false, content: @Composable () -> Unit) {
+internal fun VxScreen(solid: Boolean = false, asTab: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val soft = LocalSoftTheme.current
     Box(Modifier.fillMaxSize().then(if (solid && !soft) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)) {
         if (soft) SoftNotebookBackground(isDark = vxDark(), modifier = Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize().then(if (asTab) Modifier else Modifier.statusBarsPadding())) { content() }
+        Column(Modifier.fillMaxSize().statusBarsPadding().then(if (asTab) Modifier.padding(top = 64.dp) else Modifier)) { content() }
     }
 }
 

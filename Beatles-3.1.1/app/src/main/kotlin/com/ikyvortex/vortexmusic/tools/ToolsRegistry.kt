@@ -87,6 +87,32 @@ object ToolsRegistry {
             }
         },
 
+        scraper("facebook", "Facebook Downloader", "Video / Reels publik HD & SD.", ToolGroup.DOWNLOADER,
+            listOf(txt("url", "Link Facebook", "https://fb.watch/...")),
+        ) { _, i -> FacebookScraper.run(i.str("url")) },
+        scraper("instagram", "Instagram Downloader", "Reels, video, foto & carousel (SaveInta).", ToolGroup.DOWNLOADER,
+            listOf(txt("url", "Link Instagram", "https://www.instagram.com/reel/...")),
+        ) { env, i -> InstagramScraper.run(env.ctx, i.str("url")) },
+        scraper("apk", "APK Downloader", "Cari & unduh APK (nama app / package / link Play Store).", ToolGroup.DOWNLOADER,
+            listOf(txt("q", "Nama / package / link", "com.whatsapp")),
+        ) { _, i -> ApkScraper.run(i.str("q")) },
+
+        // ---------------- AI ----------------
+        scraper("faceswap", "AI Face Swap", "Tukar wajah dari dua foto galeri.", ToolGroup.AI,
+            listOf(img("face", "Foto wajah"), img("target", "Foto target"), choice("mode", "Kualitas", listOf("hd", "free"))),
+        ) { _, i -> FaceSwapScraper.run(i.file("face"), i.file("target"), i.str("mode", "hd") == "hd") },
+        scraper("editimg", "AI Edit Foto", "Edit foto dengan prompt (1 gambar, atau 2 gambar untuk fusion).", ToolGroup.AI,
+            listOf(
+                img("img1", "Foto utama"), img("img2", "Foto kedua (opsional, fusion)", required = false),
+                choice("model", "Model", listOf("flux_kontext", "nano_banana")),
+                ToolField("prompt", "Prompt", FieldType.MULTILINE, "ganti latar jadi pantai saat sunset", required = true),
+                choice("ratio", "Rasio", listOf("match_input_image", "1:1", "3:2", "2:3", "9:16", "16:9", "3:4", "4:3")),
+            ),
+        ) { _, i ->
+            val files = listOfNotNull(i.file("img1"), i.files["img2"])
+            val model = if (files.size > 1) "nano_banana" else i.str("model", "flux_kontext")
+            EditImageScraper.run(files, model, i.str("prompt").take(1000), i.str("ratio", "match_input_image"))
+        },
 
         // ---------------- UTILITAS ----------------
         scraper("cekresi", "Cek Resi", "Lacak paket semua ekspedisi.", ToolGroup.UTILITAS,

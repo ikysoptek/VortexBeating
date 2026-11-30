@@ -174,6 +174,14 @@ object ToolsRegistry {
         api("r_lahelu", "Lahelu Random", "Meme acak dari Lahelu.", ToolGroup.RANDOM, "random/lahelu"),
         api("r_quotesanime", "Quotes Anime", "Kutipan anime acak.", ToolGroup.RANDOM, "random/quotesanime"),
 
+                // ---------------- TAMBAHAN (JEREXD) ----------------
+        api("j_quran", "Al-Qur'an", "Baca & dengarkan surah Al-Qur'an.", ToolGroup.INFO, "https://api.jerexd.my.id/api/islami/quran?apikey=KFxU6rIILHcnsWKE", listOf(num("surah", "Nomor surah (1-114)", "1"))),
+        api("j_asahotak", "Asah Otak", "Tebak-tebakan asah otak.", ToolGroup.GAME, "https://api.jerexd.my.id/api/game/asahotak?apikey=KFxU6rIILHcnsWKE"),
+        api("j_caklontong", "Cak Lontong", "Teka-teki kocak ala Cak Lontong.", ToolGroup.GAME, "https://api.jerexd.my.id/api/game/caklontong?apikey=KFxU6rIILHcnsWKE"),
+        api("j_ccsd", "Cerdas Cermat SD", "Kuis pelajaran SD.", ToolGroup.GAME, "https://api.jerexd.my.id/api/game/cc-sd?apikey=KFxU6rIILHcnsWKE"),
+        api("j_family100", "Family 100", "Kuis survei Family 100.", ToolGroup.GAME, "https://api.jerexd.my.id/api/game/family100?apikey=KFxU6rIILHcnsWKE"),
+        api("j_drakememe", "Drake Meme", "Buat meme Drake 2 teks.", ToolGroup.MEME, "https://api.jerexd.my.id/api/maker/drakememe?apikey=KFxU6rIILHcnsWKE", listOf(txt("text1", "Teks atas", "hai"), txt("text2", "Teks bawah", "hoi"))),
+
         // ---------------- STALKER (API) ----------------
         api("s_roblox", "Stalk Roblox", "Profil publik Roblox.", ToolGroup.STALKER, "stalker/roblox", listOf(txt("query", "Username", "dallassalsm"))),
         api("s_tiktok", "Stalk TikTok", "Profil publik TikTok.", ToolGroup.STALKER, "stalker/tiktok", listOf(txt("username", "Username", "ikysoptek_"))),

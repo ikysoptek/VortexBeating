@@ -198,15 +198,14 @@ fun SearchScreen(
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(searchPillBg, CircleShape)
-                                .border(BorderStroke(if (isSoftSearch) 2.dp else 1.dp, searchPillBorder), CircleShape)
+                                .background(MaterialTheme.colorScheme.primary, CircleShape)
                                 .clickable { showLibrary = true }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
                         ) {
                             Text(
                                 text = "Perpustakaan",
-                                color = searchTextColor,
-                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }

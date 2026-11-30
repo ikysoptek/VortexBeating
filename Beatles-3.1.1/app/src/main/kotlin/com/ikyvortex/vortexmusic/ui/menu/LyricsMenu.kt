@@ -10,6 +10,7 @@ import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -186,6 +187,7 @@ fun LyricsMenu(
                     initialArtist = meta.artists.joinToString(", ") { it.name },
                     initialThumbnailUrl = meta.thumbnailUrl,
                     initialLyrics = posterLyrics,
+                    initialAudioUri = LocalPlayerConnection.current?.player?.currentMediaItem?.localConfiguration?.uri,
                     onDismiss = { showMotionPosterDialog = false },
                 )
             }

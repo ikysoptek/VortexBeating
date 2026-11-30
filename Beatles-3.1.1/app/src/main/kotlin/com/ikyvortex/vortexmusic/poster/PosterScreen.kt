@@ -929,15 +929,17 @@ private fun EditorStep(vm: PosterViewModel) {
         if (busy) return
         busy = true
         scope.launch {
-            val bmp = capture()
-            if (bmp == null) {
-                busy = false
-                message = "Gagal menyiapkan poster untuk video"
-                return@launch
+            val ok = try {
+                PosterVideoExporter.exportFrames(context, durationSec = 8f, fps = 24) { tSec ->
+                    PosterVideoState.timeSec = tSec
+                    androidx.compose.runtime.withFrameNanos { }
+                    capture()
+                }
+            } finally {
+                PosterVideoState.timeSec = null
             }
-            val ok = PosterVideoExporter.export(context, bmp)
             busy = false
-            message = if (ok) "Video poster tersimpan di Galeri (Movies/VortexMusic)" else "Gagal mengekspor video poster"
+            message = if (ok) "Video poster (8 dtk) tersimpan di Galeri (Movies/VortexMusic)" else "Gagal mengekspor video poster"
         }
     }
 

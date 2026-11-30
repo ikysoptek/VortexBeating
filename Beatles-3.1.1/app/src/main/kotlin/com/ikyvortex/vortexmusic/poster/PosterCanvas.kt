@@ -1187,6 +1187,18 @@ fun PosterContent(
                             )
                         }
                         ElementKind.CARD -> cards.getOrNull(el.refIndex)?.let {
+                            val vt = PosterVideoState.timeSec
+                            val cardFloatMod = if (vt != null) {
+                                val phase = el.refIndex * 1.45f
+                                val dy = kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 3.0) + phase).toFloat() * 14f
+                                val sc = 1f + 0.018f * kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 2.2) + phase).toFloat()
+                                Modifier.graphicsLayer {
+                                    translationY = dy
+                                    scaleX = sc
+                                    scaleY = sc
+                                }
+                            } else Modifier
+                            Box(modifier = cardFloatMod) {
                             if (mode == PosterMode.PHOTO3D) {
                                 PosterCardVertical(
                                     card = it,
@@ -1202,7 +1214,8 @@ fun PosterContent(
                                     sparkle = sparkle,
                                 )
                             }
-                        }
+                                                    }
+}
                         ElementKind.CUTOUT -> cutouts.getOrNull(el.refIndex)?.let {
                             Image(
                                 bitmap = it.asImageBitmap(),

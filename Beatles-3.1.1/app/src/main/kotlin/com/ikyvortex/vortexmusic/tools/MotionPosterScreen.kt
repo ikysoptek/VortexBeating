@@ -88,6 +88,7 @@ fun MotionPosterScreen(
     initialArtist: String? = null,
     initialThumbnailUrl: String? = null,
     initialLyrics: List<Pair<Long, String>> = emptyList(),
+    initialAudioUri: Uri? = null,
     onDismiss: (() -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
@@ -106,7 +107,7 @@ fun MotionPosterScreen(
     var bpm by remember { mutableFloatStateOf(params.bpm) }
     var cover by remember { mutableStateOf<Bitmap?>(null) }
     var background by remember { mutableStateOf<Bitmap?>(null) }
-    var audioUri by remember { mutableStateOf<Uri?>(null) }
+    var audioUri by remember { mutableStateOf<Uri?>(initialAudioUri) }
     var totalMs by remember { mutableLongStateOf(180_000L) }
     var startSec by remember { mutableFloatStateOf(0f) }
     var durSec by remember { mutableFloatStateOf(10f) }

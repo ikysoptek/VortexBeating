@@ -213,7 +213,7 @@ fun VmcAiChatScreen(navController: NavController) {
             }
         }
 
-        Box(Modifier.weight(1f).fillMaxWidth().then(if (soft) Modifier.softPaperLines() else Modifier)) {
+        Box(Modifier.fillMaxWidth().then(if (soft) Modifier.softPaperLines() else Modifier)) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item { Spacer(Modifier.height(4.dp)) }
                 item { Bubble(false, "Halo! Aku VMC dari Vortex Music Corporation. Mau cari lagu, tanya lirik, atau ngobrol apa hari ini?", soft, dark) }

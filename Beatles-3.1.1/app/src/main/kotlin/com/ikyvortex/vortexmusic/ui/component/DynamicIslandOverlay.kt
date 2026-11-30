@@ -1675,6 +1675,7 @@ private fun Modifier.islandDlgSurface(
     return this.frostedGlassSurface(shape = shape, isHighlighted = isHighlighted, baseTint = fill)
 }
 
+@Composable
 fun DynamicIslandSettingsDialog(
     onDismiss: () -> Unit,
 ) {

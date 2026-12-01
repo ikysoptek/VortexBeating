@@ -1185,6 +1185,28 @@ private fun EditorPanel(
             }
         }
 
+        if (vm.mode == PosterMode.PHOTO3D) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterChip(
+                    selected = vm.cardsBehindCharacter,
+                    onClick = { vm.setCardsBehindCharacter(true) },
+                    label = { Text("Kartu di Belakang Karakter") },
+                )
+                FilterChip(
+                    selected = !vm.cardsBehindCharacter,
+                    onClick = { vm.setCardsBehindCharacter(false) },
+                    label = { Text("Kartu di Depan Karakter") },
+                )
+            }
+        }
+
         TabRow(
             selectedTabIndex = selectedTab.ordinal,
             modifier = Modifier.fillMaxWidth(),

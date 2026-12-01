@@ -533,12 +533,37 @@ class PosterViewModel @Inject constructor(
         bgMode != BackgroundMode.PHOTO || bgRaw.isNotEmpty()
 
     fun enterEditor() {
-        val sig = "$mode|$bgMode|${bgBlurred.size}|${readyPhotos.size}|${readyPhotos.joinToString(",") { it.keepOriginal.toString() }}|${cards.joinToString(",") { it.song.id }}"
-        if (elements.isEmpty() || sig != layoutSignature) {
+        val hasCutout = readyPhotos.firstOrNull()?.finalBitmap != null
+        val sig = "$mode|$bgMode|${bgBlurred.size}|${readyPhotos.size}|$hasCutout|${readyPhotos.joinToString(",") { it.keepOriginal.toString() }}|${cards.joinToString(",") { it.song.id }}"
+        val missingCutout = mode == PosterMode.PHOTO3D && hasCutout && elements.none { it.kind == ElementKind.CUTOUT }
+        if (elements.isEmpty() || sig != layoutSignature || missingCutout) {
             buildDefaultLayout()
             layoutSignature = sig
         }
         step = PosterStep.EDITOR
+    }
+
+    val cardsBehindCharacter: Boolean
+        get() {
+            val lastCard = elements.indexOfLast { it.kind == ElementKind.CARD }
+            val firstCutout = elements.indexOfFirst { it.kind == ElementKind.CUTOUT }
+            return firstCutout >= 0 && lastCard < firstCutout
+        }
+
+    fun setCardsBehindCharacter(behind: Boolean) {
+        if (elements.isEmpty()) return
+        pushHistory()
+        val bgs = elements.filter { it.kind == ElementKind.BACKGROUND }
+        val cardsList = elements.filter { it.kind == ElementKind.CARD }
+        val cutouts = elements.filter { it.kind == ElementKind.CUTOUT }
+        val others = elements.filter {
+            it.kind != ElementKind.BACKGROUND && it.kind != ElementKind.CARD && it.kind != ElementKind.CUTOUT
+        }
+        elements = if (behind) {
+            bgs + cardsList + cutouts + others
+        } else {
+            bgs + cutouts + cardsList + others
+        }
     }
 
     // ------------------------------------------------------------------ editor: elemen & layer

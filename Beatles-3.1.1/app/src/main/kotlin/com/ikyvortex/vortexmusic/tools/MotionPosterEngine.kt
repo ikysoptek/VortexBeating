@@ -60,6 +60,8 @@ class MotionParams(
     var bpm: Float = 120f,
     var watermark: String = "Vortex Music",
     var lyrics: List<Pair<Long, String>> = emptyList(),
+    /** Envelope bass per frame (30 fps, 0..1) hasil analisis audio; null = pakai denyut BPM. */
+    var bass: FloatArray? = null,
 )
 
 class MotionAssets(val cover: Bitmap?, val background: Bitmap?)
@@ -117,13 +119,17 @@ class MotionPainter(private val ctx: Context) {
         val soft = m.style == MotionStyle.PASTEL
         val prog = (tMs / durMs).coerceIn(0f, 1f)
         val beatPhase = ((tMs / 60000f) * m.bpm) % 1f
-        val pulse = 0.5f + 0.5f * cos(2f * PI.toFloat() * beatPhase)   // halus (tidak menghentak)
+        val bz = m.bass
+        val hasBass = bz != null && bz.isNotEmpty()
+        // Dentuman: ikut bass lagu (kick) bila ada hasil analisis; kalau tidak, denyut BPM halus.
+        val pulse = if (hasBass) bz!![(tMs * 30f / 1000f).toInt().coerceIn(0, bz.size - 1)]
+        else 0.5f + 0.5f * cos(2f * PI.toFloat() * beatPhase)
 
         // ---------- latar ----------
         if (soft) paper(c, w, h, u) else {
             c.drawColor(Color.rgb(14, 14, 18))
             bg?.let {
-                c.save(); val z = 1f + 0.07f * prog; c.scale(z, z, w / 2f, h / 2f); c.drawBitmap(it, 0f, 0f, null); c.restore()
+                c.save(); val z = 1f + 0.07f * prog + (if (hasBass) 0.025f * pulse else 0f); c.scale(z, z, w / 2f, h / 2f); c.drawBitmap(it, 0f, 0f, null); c.restore()
             }
             p.reset(); p.color = Color.argb((m.dim * 255).toInt(), 0, 0, 0); c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
             p.reset(); p.shader = RadialGradient(w / 2f, h / 2f, h * 0.75f, Color.TRANSPARENT, Color.argb(150, 0, 0, 0), Shader.TileMode.CLAMP)
@@ -136,7 +142,7 @@ class MotionPainter(private val ctx: Context) {
         val cx = w / 2f
         val cy = h * 0.47f + sin(2 * PI * tMs / 3200.0).toFloat() * h * 0.009f
         val rot = sin(2 * PI * tMs / 4200.0).toFloat() * 2.4f
-        val sc = 1f + 0.012f * pulse
+        val sc = 1f + (if (hasBass) 0.055f else 0.012f) * pulse
         val cr = cardW * m.corner
 
         c.save()
@@ -496,6 +502,15 @@ object MotionExporter {
             audioFile = try { AudioSegment.prepare(ctx, audioUri, startMs, durMs).also { ownsAudio = true } }
             catch (e: Throwable) { throw ToolException("Audio lagu gagal diproses: ${e.message ?: e.javaClass.simpleName}") }
         }
+        // Analisis bass dari audio -> dentuman di visual (gagal = lanjut tanpa, pakai denyut BPM)
+        val af: File? = audioFile
+        if (af != null) {
+            onProgress(0.005f)
+            params.bass = runCatching {
+                val raw = com.ikyvortex.vortexmusic.lyricvideo.AudioAmplitudeAnalyzer.analyzeAmplitudes(af, 30, durMs)
+                bassEnvelope(raw)
+            }.getOrNull()
+        }
         val tmp = File(ctx.cacheDir, "vmc_motion_${System.currentTimeMillis()}.mp4")
         var err: Throwable? = null
         try {
@@ -511,6 +526,21 @@ object MotionExporter {
         } finally {
             if (ownsAudio) audioFile?.delete()
         }
+    }
+
+    /** Normalisasi + attack cepat / decay lambat supaya tiap kick terasa "ndut" lalu mereda halus. */
+    private fun bassEnvelope(raw: FloatArray): FloatArray {
+        if (raw.isEmpty()) return raw
+        val sorted = raw.copyOf().also { it.sort() }
+        val ref = sorted[(sorted.size * 0.95f).toInt().coerceAtMost(sorted.size - 1)].coerceAtLeast(1e-4f)
+        val out = FloatArray(raw.size)
+        var prev = 0f
+        for (i in raw.indices) {
+            val v = (raw[i] / ref).coerceIn(0f, 1f)
+            prev = maxOf(v * v, prev * 0.78f)
+            out[i] = prev
+        }
+        return out
     }
 
     private fun encode(
@@ -621,13 +651,16 @@ object MotionExporter {
         val yB = yP.buffer; val uB = uP.buffer; val vB = vP.buffer
         val yRow = yP.rowStride; val uRow = uP.rowStride; val vRow = vP.rowStride
         val uPix = uP.pixelStride; val vPix = vP.pixelStride
+        val yRowBuf = ByteArray(w)
         for (y in 0 until h) {
             val base = y * w; val yo = y * yRow
             for (x in 0 until w) {
                 val c = px[base + x]
                 val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
-                yB.put(yo + x, (((66 * r + 129 * g + 25 * b + 128) shr 8) + 16).coerceIn(0, 255).toByte())
+                val yy = ((66 * r + 129 * g + 25 * b + 128) shr 8) + 16
+                yRowBuf[x] = (if (yy > 255) 255 else if (yy < 0) 0 else yy).toByte()
             }
+            yB.position(yo); yB.put(yRowBuf, 0, w)
             if (y and 1 == 0) {
                 val cy = y shr 1
                 var x = 0

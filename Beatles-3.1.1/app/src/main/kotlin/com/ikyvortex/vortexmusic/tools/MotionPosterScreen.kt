@@ -116,6 +116,7 @@ fun MotionPosterScreen(
     var durSec by remember { mutableFloatStateOf(10f) }
     var exporting by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
+    var hd by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(initialThumbnailUrl) {
@@ -197,6 +198,18 @@ fun MotionPosterScreen(
             item { SliderRow("Gelap latar", dim, 0f, 0.8f, "${(dim * 100).toInt()}%") { dim = it } }
             item { SliderRow("BPM visualizer", bpm, 70f, 170f, "${bpm.toInt()}") { bpm = it } }
             item {
+                Text("Kualitas render", color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VxChip("Cepat 720p", !hd) { if (!exporting) hd = false }
+                    VxChip("HD 1080p", hd) { if (!exporting) hd = true }
+                }
+                Text(
+                    if (hd) "HD: lebih tajam, kira-kira 2–4 menit (tergantung HP). Jangan tutup aplikasi."
+                    else "Cepat: kira-kira 1–2 menit. Jangan tutup aplikasi saat merender.",
+                    color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                )
+            }
+            item {
                 Box(
                     Modifier.fillMaxWidth().crystalLiquidGlassPill(isSelected = !exporting, shape = RoundedCornerShape(50))
                         .clickable(enabled = !exporting) {
@@ -205,7 +218,7 @@ fun MotionPosterScreen(
                                 try {
                                     // Lagu dari pemutar (streaming) -> klip audio lewat resolver yang sama dengan Video Lirik
                                     val clip = if (audioUri == null && initialMediaId != null) {
-                                        status = "Menyiapkan audio lagu…"
+                                        status = "Menyiapkan audio lagu… (bisa 10–60 dtk kalau lagu belum tersimpan)"
                                         runCatching {
                                             com.ikyvortex.vortexmusic.lyricvideo.LyricVideoShareUtils.resolveAudioClip(
                                                 context = ctx, mediaId = initialMediaId, startTimeMs = startMs, durationMs = durMs,
@@ -215,7 +228,17 @@ fun MotionPosterScreen(
                                         }.getOrElse { throw ToolException("Audio lagu belum bisa diambil (${it.message ?: "cek koneksi"}). Putar lagunya sebentar lalu coba lagi, atau pilih file lagu.") }
                                     } else null
                                     status = null
-                                    val uri = MotionExporter.export(ctx, MotionPainter(ctx), assets, params, audioUri, startMs, durMs, totalMs, audioClip = clip) { progress = it }
+                                    val t0 = System.currentTimeMillis()
+                                    val uri = MotionExporter.export(
+                                        ctx, MotionPainter(ctx), assets, params, audioUri, startMs, durMs, totalMs,
+                                        w = if (hd) 1080 else 720, h = if (hd) 1920 else 1280, audioClip = clip,
+                                    ) { p ->
+                                        progress = p
+                                        if (p > 0.06f && p < 0.99f) {
+                                            val rem = ((System.currentTimeMillis() - t0) / 1000f * (1f - p) / p).toInt()
+                                            status = "Perkiraan sisa ± " + (if (rem >= 60) "${rem / 60} mnt ${rem % 60} dtk" else "$rem dtk")
+                                        }
+                                    }
                                     status = "Tersimpan di galeri (Movies/Vortex)"
                                     ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                                         type = "video/mp4"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

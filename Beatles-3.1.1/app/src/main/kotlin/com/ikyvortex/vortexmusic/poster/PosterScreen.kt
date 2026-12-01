@@ -45,6 +45,8 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -917,6 +919,7 @@ private fun EditorStep(vm: PosterViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val layer = rememberGraphicsLayer()
+    val hdLayer = rememberGraphicsLayer()
     var message by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -943,10 +946,17 @@ private fun EditorStep(vm: PosterViewModel) {
         }
     }
 
-    suspend fun capture(): Bitmap? = try {
-        layer.toImageBitmap().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
-    } catch (_: Exception) {
-        null
+    suspend fun capture(): Bitmap? {
+        androidx.compose.runtime.withFrameNanos { }
+        return try {
+            hdLayer.toImageBitmap().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        } catch (_: Exception) {
+            try {
+                layer.toImageBitmap().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     fun doSave() {
@@ -1019,7 +1029,27 @@ private fun EditorStep(vm: PosterViewModel) {
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
+        if (busy) {
+            val density = LocalDensity.current
+            val hdWidthDp = with(density) { 1080f.toDp() }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .wrapContentSize(unbounded = true),
+            ) {
+                PosterEditorSurface(
+                    vm = vm,
+                    captureLayer = hdLayer,
+                    modifier = Modifier.requiredWidth(hdWidthDp),
+                )
+            }
+        }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
         BoxWithConstraints(
             Modifier
                 .weight(1f)
@@ -1082,6 +1112,7 @@ private fun EditorStep(vm: PosterViewModel) {
                     }
                 }
             }
+        }
         }
     }
 

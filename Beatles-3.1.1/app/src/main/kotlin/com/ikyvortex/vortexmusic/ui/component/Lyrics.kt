@@ -25,6 +25,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -1951,10 +1953,14 @@ fun OriginalLyrics(
             exit = slideOutVertically { it } + fadeOut()
         ) {
             Row(
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FilledTonalButton(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     onClick = {
                         isSelectionModeActive = false
                         selectedIndices.clear()
@@ -1994,7 +2000,7 @@ fun OriginalLyrics(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = stringResource(R.string.share))
+                    Text(text = stringResource(R.string.share), maxLines = 1, softWrap = false)
                 }
                 FilledTonalButton(
                     onClick = {
@@ -2015,7 +2021,7 @@ fun OriginalLyrics(
                     },
                     enabled = selectedIndices.isNotEmpty()
                 ) {
-                    Text(text = "Video Lirik")
+                    Text(text = "Video Lirik", maxLines = 1, softWrap = false)
                 }
                 FilledTonalButton(
                     onClick = {
@@ -2036,7 +2042,7 @@ fun OriginalLyrics(
                     },
                     enabled = selectedIndices.isNotEmpty()
                 ) {
-                    Text(text = "Poster")
+                    Text(text = "Poster", maxLines = 1, softWrap = false)
                 }
             }
         }

@@ -1136,12 +1136,21 @@ private object VideoCharacterExtractor {
                     h = fh
                 }
 
-                val conf = runCatching { remover.confidence(frame) }.getOrElse {
-                    MaskRefiner.fallbackColorSegmentation(frame)
-                }
-
                 val px = IntArray(fw * fh)
                 frame.getPixels(px, 0, fw, 0, 0, fw, fh)
+                val mlConf = runCatching { remover.confidence(frame) }.getOrNull()
+                var mlHits = 0
+                if (mlConf != null) {
+                    for (cVal in mlConf) if (cVal > 0.55f) mlHits++
+                }
+                val ratioMl = mlHits.toFloat() / (fw * fh).coerceAtLeast(1)
+                // Pakai ML Kit hanya jika mendeteksi subjek manusia wajar (3%..88% frame),
+                // selain itu (anime/siluet/latar terang) pakai penghapus latar flood-fill dari tepi.
+                val conf = if (mlConf != null && ratioMl in 0.03f..0.88f) {
+                    mlConf
+                } else {
+                    removeBorderBackgroundMask(px, fw, fh)
+                }
                 for (pIdx in px.indices) {
                     val a = (MaskRefiner.smoothstep(0.32f, 0.72f, conf[pIdx]) * 255f).toInt().coerceIn(0, 255)
                     px[pIdx] = (a shl 24) or (px[pIdx] and 0x00FFFFFF)
@@ -1188,5 +1197,58 @@ private object VideoCharacterExtractor {
         } finally {
             runCatching { retriever.release() }
         }
+    }
+
+    /** Hapus background berbasis flood-fill dari tepi frame (efektif untuk video anime/siluet/objek non-manusia). */
+    private fun removeBorderBackgroundMask(px: IntArray, w: Int, h: Int): FloatArray {
+        val n = w * h
+        val bg = BooleanArray(n)
+        val q = IntArray(n)
+        var head = 0
+        var tail = 0
+
+        // Hitung rata-rata warna tepi (perimeter) sebagai referensi background
+        var sr = 0L; var sg = 0L; var sb = 0L; var sc = 0L
+        for (x in 0 until w) {
+            val c1 = px[x]; val c2 = px[(h - 1) * w + x]
+            sr += ((c1 shr 16) and 255) + ((c2 shr 16) and 255)
+            sg += ((c1 shr 8) and 255) + ((c2 shr 8) and 255)
+            sb += (c1 and 255) + (c2 and 255)
+            sc += 2
+        }
+        val refR = (sr / sc.coerceAtLeast(1)).toInt()
+        val refG = (sg / sc.coerceAtLeast(1)).toInt()
+        val refB = (sb / sc.coerceAtLeast(1)).toInt()
+
+        fun isBgColor(c: Int, prevC: Int): Boolean {
+            val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
+            val pr = (prevC shr 16) and 255; val pg = (prevC shr 8) and 255; val pb = prevC and 255
+            val dRef = kotlin.math.abs(r - refR) + kotlin.math.abs(g - refG) + kotlin.math.abs(b - refB)
+            val dPrev = kotlin.math.abs(r - pr) + kotlin.math.abs(g - pg) + kotlin.math.abs(b - pb)
+            return dRef < 135 || dPrev < 28
+        }
+
+        fun push(idx: Int) {
+            if (!bg[idx]) {
+                bg[idx] = true
+                q[tail++] = idx
+            }
+        }
+        for (x in 0 until w) { push(x); push((h - 1) * w + x) }
+        for (y in 0 until h) { push(y * w); push(y * w + (w - 1)) }
+
+        while (head < tail) {
+            val cur = q[head++]
+            val cx = cur % w
+            val cy = cur / w
+            val curC = px[cur]
+            if (cx > 0) { val ni = cur - 1; if (!bg[ni] && isBgColor(px[ni], curC)) push(ni) }
+            if (cx + 1 < w) { val ni = cur + 1; if (!bg[ni] && isBgColor(px[ni], curC)) push(ni) }
+            if (cy > 0) { val ni = cur - w; if (!bg[ni] && isBgColor(px[ni], curC)) push(ni) }
+            if (cy + 1 < h) { val ni = cur + w; if (!bg[ni] && isBgColor(px[ni], curC)) push(ni) }
+        }
+
+        val mask = FloatArray(n) { if (bg[it]) 0f else 1f }
+        return MaskRefiner.boxFilter(mask, w, h, 1)
     }
 }

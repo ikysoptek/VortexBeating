@@ -230,10 +230,10 @@ fun PosterCard(
                             Spacer(Modifier.width(dp(0.012f)))
                             Text(
                                 text = "VORTEX MUSIC",
-                                color = textColor.copy(alpha = 0.58f),
-                                fontSize = sp(0.029f),
-                                fontFamily = Outfit,
-                                fontWeight = FontWeight.Light,
+                                color = textColor.copy(alpha = 0.72f),
+                                fontSize = sp(0.032f),
+                                fontFamily = com.ikyvortex.vortexmusic.ui.theme.SoftDisplayFont,
+                                fontWeight = FontWeight.Bold,
                                 letterSpacing = sp(0.004f),
                             )
                         }
@@ -630,11 +630,11 @@ fun PosterCardVertical(
                                 Spacer(Modifier.width(dp(0.014f)))
                                 Text(
                                     text = "VORTEX MUSIC",
-                                    color = textColor.copy(alpha = 0.58f),
-                                    fontSize = sp(0.032f),
-                                    lineHeight = sp(0.038f),
-                                    fontFamily = Outfit,
-                                    fontWeight = FontWeight.Light,
+                                    color = textColor.copy(alpha = 0.74f),
+                                    fontSize = sp(0.036f),
+                                    lineHeight = sp(0.042f),
+                                    fontFamily = com.ikyvortex.vortexmusic.ui.theme.SoftDisplayFont,
+                                    fontWeight = FontWeight.Bold,
                                     letterSpacing = sp(0.0045f),
                                 )
                             }
@@ -1291,11 +1291,11 @@ fun PosterContent(
 @Composable
 private fun BoxScope.WatermarkMode2(cw: Float, ch: Float) {
     val density = LocalDensity.current
-    val badge = with(density) { (cw * 0.064f).toDp() }
-    val padBottom = with(density) { (ch * 0.024f).toDp() }
-    val textSp = with(density) { (cw * 0.046f).toSp() }
-    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.020f).toDp() })
-    val borderW = with(density) { (cw * 0.0045f).toDp() }
+    val badge = with(density) { (cw * 0.088f).toDp() }
+    val padBottom = with(density) { (ch * 0.026f).toDp() }
+    val textSp = with(density) { (cw * 0.064f).toSp() }
+    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.024f).toDp() })
+    val borderW = with(density) { (cw * 0.0055f).toDp() }
 
     Row(
         modifier = Modifier

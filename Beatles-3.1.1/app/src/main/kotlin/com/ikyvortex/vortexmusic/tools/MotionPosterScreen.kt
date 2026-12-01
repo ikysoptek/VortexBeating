@@ -115,7 +115,7 @@ fun MotionPosterScreen(
     var totalMs by remember { mutableLongStateOf(initialDurationMs.takeIf { it > 0 } ?: 180_000L) }
     val playerConnection = com.ikyvortex.vortexmusic.LocalPlayerConnection.current
     var startSec by remember { mutableFloatStateOf(initialStartSec.coerceAtLeast(0f)) }
-    var durSec by remember { mutableFloatStateOf(initialDurSec.coerceIn(8f, 15f)) }
+    var durSec by remember { mutableFloatStateOf(initialDurSec.coerceAtLeast(3f)) }
     var exporting by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var hd by remember { mutableStateOf(true) }
@@ -192,7 +192,7 @@ fun MotionPosterScreen(
             item { MField("Judul", title) { title = it } }
             item { MField("Artis", artist) { artist = it } }
             item { SliderRow("Mulai", startSec.coerceAtMost(maxStart), 0f, maxOf(maxStart, 0.1f), "${startSec.toInt()} dtk") { startSec = it } }
-            item { SliderRow("Durasi", durSec, 8f, 15f, "${durSec.toInt()} dtk") { durSec = it } }
+            item { val maxDur = (totalMs / 1000f).coerceAtLeast(60f); SliderRow("Durasi", durSec.coerceIn(3f, maxDur), 3f, maxDur, "${durSec.toInt()} dtk") { durSec = it } }
             item { SliderRow("Lebar kartu", cardW, 0.45f, 0.82f, "${(cardW * 100).toInt()}%") { cardW = it } }
             item { SliderRow("Sudut kartu", corner, 0.03f, 0.15f, "${(corner * 100).toInt()}") { corner = it } }
             item { SliderRow("Cahaya kartu", glow, 0f, 1f, "${(glow * 100).toInt()}%") { glow = it } }

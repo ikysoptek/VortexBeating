@@ -346,6 +346,7 @@ class PosterViewModel @Inject constructor(
                     val extracted = VideoCharacterExtractor.extract(context, slot.uri, remover)
                     slot.original = extracted.firstFrame
                     slot.videoFrames = extracted.frames
+                    slot.videoRawFrames = extracted.rawFrames
                     slot.videoFps = extracted.fps
                     slot.finalBitmap = extracted.frames.firstOrNull()
                     slot.cutoutBoundsInOriginal = extracted.bounds
@@ -413,17 +414,43 @@ class PosterViewModel @Inject constructor(
                             slot.cutoutBoundsInOriginal = null
                         }
                         slot.keepOriginal || editor == null -> {
-                            slot.finalBitmap = if (isMode2) null else slot.original
+                            slot.finalBitmap = slot.original
                             slot.cleanBackground = slot.original
-                            slot.cutoutBoundsInOriginal = null
+                            slot.cutoutBoundsInOriginal = floatArrayOf(0.5f, 0.5f, 1f, 1f)
                         }
-                        slot.isVideo && slot.videoFrames.isNotEmpty() -> {
-                            slot.finalBitmap = slot.videoFrames.first()
-                            slot.cleanBackground = if (isMode2 && editor != null) {
-                                editor.buildCleanBackground()
-                            } else {
-                                slot.original
+                        slot.isVideo && slot.videoRawFrames.isNotEmpty() -> {
+                            val (croppedFirst, bounds) = editor.finalCroppedWithBounds()
+                            val refMaskBmp = editor.bitmap
+                            val mw = refMaskBmp.width
+                            val mh = refMaskBmp.height
+                            val refAlpha = IntArray(mw * mh)
+                            refMaskBmp.getPixels(refAlpha, 0, mw, 0, 0, mw, mh)
+                            for (k in refAlpha.indices) refAlpha[k] = (refAlpha[k] ushr 24) and 255
+
+                            val ux0 = ((bounds[0] - bounds[2] / 2f) * mw).toInt().coerceIn(0, mw - 1)
+                            val uy0 = ((bounds[1] - bounds[3] / 2f) * mh).toInt().coerceIn(0, mh - 1)
+                            val cw = (bounds[2] * mw).toInt().coerceIn(1, mw - ux0)
+                            val ch = (bounds[3] * mh).toInt().coerceIn(1, mh - uy0)
+
+                            val cleanFrames = slot.videoRawFrames.map { rawFrame ->
+                                val scaled = if (rawFrame.width == mw && rawFrame.height == mh) rawFrame
+                                    else Bitmap.createScaledBitmap(rawFrame, mw, mh, true)
+                                val fpx = IntArray(mw * mh)
+                                scaled.getPixels(fpx, 0, mw, 0, 0, mw, mh)
+                                for (k in fpx.indices) {
+                                    fpx[k] = (refAlpha[k] shl 24) or (fpx[k] and 0x00FFFFFF)
+                                }
+                                val fullCut = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888)
+                                fullCut.setPixels(fpx, 0, mw, 0, 0, mw, mh)
+                                val sub = Bitmap.createBitmap(fullCut, ux0, uy0, cw, ch)
+                                if (sub !== fullCut) fullCut.recycle()
+                                if (scaled !== rawFrame) scaled.recycle()
+                                sub
                             }
+                            slot.videoFrames = cleanFrames
+                            slot.finalBitmap = cleanFrames.firstOrNull() ?: croppedFirst
+                            slot.cutoutBoundsInOriginal = bounds
+                            slot.cleanBackground = if (isMode2) editor.buildCleanBackground() else slot.original
                         }
                         else -> {
                             val (cropped, bounds) = editor.finalCroppedWithBounds()
@@ -506,7 +533,7 @@ class PosterViewModel @Inject constructor(
         bgMode != BackgroundMode.PHOTO || bgRaw.isNotEmpty()
 
     fun enterEditor() {
-        val sig = "$mode|$bgMode|${bgBlurred.size}|${readyPhotos.size}|${cards.joinToString(",") { it.song.id }}"
+        val sig = "$mode|$bgMode|${bgBlurred.size}|${readyPhotos.size}|${readyPhotos.joinToString(",") { it.keepOriginal.toString() }}|${cards.joinToString(",") { it.song.id }}"
         if (elements.isEmpty() || sig != layoutSignature) {
             buildDefaultLayout()
             layoutSignature = sig
@@ -572,12 +599,16 @@ class PosterViewModel @Inject constructor(
 
     fun cutoutBitmap(index: Int): Bitmap? {
         val slot = readyPhotos.getOrNull(index) ?: return null
+        val t = PosterVideoState.timeSec ?: videoPreviewSec
+        if (slot.isVideo && slot.keepOriginal && slot.videoRawFrames.isNotEmpty()) {
+            val idx = ((t * slot.videoFps).toInt()) % slot.videoRawFrames.size
+            return slot.videoRawFrames[idx.coerceIn(0, slot.videoRawFrames.lastIndex)]
+        }
         if (slot.videoFrames.isNotEmpty() && !slot.keepOriginal) {
-            val t = PosterVideoState.timeSec ?: videoPreviewSec
             val idx = ((t * slot.videoFps).toInt()) % slot.videoFrames.size
             return slot.videoFrames[idx.coerceIn(0, slot.videoFrames.lastIndex)]
         }
-        return slot.finalBitmap
+        return slot.finalBitmap ?: slot.original
     }
 
     /** Daftar bitmap cutout per indeks foto/video. */
@@ -1084,6 +1115,7 @@ class PosterViewModel @Inject constructor(
 private data class ExtractedVideoCharacter(
     val firstFrame: Bitmap,
     val frames: List<Bitmap>,
+    val rawFrames: List<Bitmap>,
     val fps: Int,
     val bounds: FloatArray,
 )
@@ -1099,15 +1131,7 @@ private object VideoCharacterExtractor {
             val stepMs = 1000L / fps
             val count = (clipMs / stepMs).toInt().coerceIn(1, 80)
 
-            var firstFrame: Bitmap? = null
-            val rawCuts = ArrayList<Bitmap>(count)
-            var uMinX = Int.MAX_VALUE
-            var uMinY = Int.MAX_VALUE
-            var uMaxX = 0
-            var uMaxY = 0
-            var w = 0
-            var h = 0
-
+            val rawFrames = ArrayList<Bitmap>(count)
             for (i in 0 until count) {
                 val timeUs = i * stepMs * 1000L
                 val raw0 = runCatching {
@@ -1129,126 +1153,14 @@ private object VideoCharacterExtractor {
                     android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
                 )
                 runCatching { raw0.recycle() }
-
-                if (firstFrame == null) {
-                    firstFrame = frame
-                    w = fw
-                    h = fh
-                }
-
-                val px = IntArray(fw * fh)
-                frame.getPixels(px, 0, fw, 0, 0, fw, fh)
-                val mlConf = runCatching { remover.confidence(frame) }.getOrNull()
-                var mlHits = 0
-                if (mlConf != null) {
-                    for (cVal in mlConf) if (cVal > 0.55f) mlHits++
-                }
-                val ratioMl = mlHits.toFloat() / (fw * fh).coerceAtLeast(1)
-                // Pakai ML Kit hanya jika mendeteksi subjek manusia wajar (3%..88% frame),
-                // selain itu (anime/siluet/latar terang) pakai penghapus latar flood-fill dari tepi.
-                val conf = if (mlConf != null && ratioMl in 0.03f..0.88f) {
-                    mlConf
-                } else {
-                    removeBorderBackgroundMask(px, fw, fh)
-                }
-                for (pIdx in px.indices) {
-                    val a = (MaskRefiner.smoothstep(0.32f, 0.72f, conf[pIdx]) * 255f).toInt().coerceIn(0, 255)
-                    px[pIdx] = (a shl 24) or (px[pIdx] and 0x00FFFFFF)
-                    if (a > 24) {
-                        val x = pIdx % fw
-                        val y = pIdx / fw
-                        if (x < uMinX) uMinX = x
-                        if (y < uMinY) uMinY = y
-                        if (x > uMaxX) uMaxX = x
-                        if (y > uMaxY) uMaxY = y
-                    }
-                }
-                val cut = Bitmap.createBitmap(fw, fh, Bitmap.Config.ARGB_8888)
-                cut.setPixels(px, 0, fw, 0, 0, fw, fh)
-                rawCuts.add(cut)
-                if (frame !== firstFrame) frame.recycle()
+                rawFrames.add(frame)
             }
 
-            val base = firstFrame ?: throw IllegalStateException("Frame video tidak dapat dibaca")
-            if (rawCuts.isEmpty()) throw IllegalStateException("Tidak ada frame valid pada video")
-
-            if (uMaxX <= uMinX || uMaxY <= uMinY) {
-                uMinX = 0; uMinY = 0; uMaxX = w - 1; uMaxY = h - 1
-            } else {
-                uMinX = (uMinX - 8).coerceAtLeast(0)
-                uMinY = (uMinY - 8).coerceAtLeast(0)
-                uMaxX = (uMaxX + 8).coerceAtMost(w - 1)
-                uMaxY = (uMaxY + 8).coerceAtMost(h - 1)
-            }
-            val cw = (uMaxX - uMinX + 1).coerceAtLeast(1)
-            val ch = (uMaxY - uMinY + 1).coerceAtLeast(1)
-            val croppedFrames = rawCuts.map { bmp ->
-                val sub = Bitmap.createBitmap(bmp, uMinX, uMinY, cw, ch)
-                if (sub !== bmp) bmp.recycle()
-                sub
-            }
-            val bounds = floatArrayOf(
-                (uMinX + cw / 2f) / w.toFloat(),
-                (uMinY + ch / 2f) / h.toFloat(),
-                cw.toFloat() / w.toFloat(),
-                ch.toFloat() / h.toFloat(),
-            )
-            ExtractedVideoCharacter(base, croppedFrames, fps, bounds)
+            val base = rawFrames.firstOrNull() ?: throw IllegalStateException("Frame video tidak dapat dibaca")
+            val bounds = floatArrayOf(0.5f, 0.5f, 1f, 1f)
+            ExtractedVideoCharacter(base, rawFrames, rawFrames, fps, bounds)
         } finally {
             runCatching { retriever.release() }
         }
-    }
-
-    /** Hapus background berbasis flood-fill dari tepi frame (efektif untuk video anime/siluet/objek non-manusia). */
-    private fun removeBorderBackgroundMask(px: IntArray, w: Int, h: Int): FloatArray {
-        val n = w * h
-        val bg = BooleanArray(n)
-        val q = IntArray(n)
-        var head = 0
-        var tail = 0
-
-        // Hitung rata-rata warna tepi (perimeter) sebagai referensi background
-        var sr = 0L; var sg = 0L; var sb = 0L; var sc = 0L
-        for (x in 0 until w) {
-            val c1 = px[x]; val c2 = px[(h - 1) * w + x]
-            sr += ((c1 shr 16) and 255) + ((c2 shr 16) and 255)
-            sg += ((c1 shr 8) and 255) + ((c2 shr 8) and 255)
-            sb += (c1 and 255) + (c2 and 255)
-            sc += 2
-        }
-        val refR = (sr / sc.coerceAtLeast(1)).toInt()
-        val refG = (sg / sc.coerceAtLeast(1)).toInt()
-        val refB = (sb / sc.coerceAtLeast(1)).toInt()
-
-        fun isBgColor(c: Int, prevC: Int): Boolean {
-            val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
-            val pr = (prevC shr 16) and 255; val pg = (prevC shr 8) and 255; val pb = prevC and 255
-            val dRef = kotlin.math.abs(r - refR) + kotlin.math.abs(g - refG) + kotlin.math.abs(b - refB)
-            val dPrev = kotlin.math.abs(r - pr) + kotlin.math.abs(g - pg) + kotlin.math.abs(b - pb)
-            return dRef < 135 || dPrev < 28
-        }
-
-        fun push(idx: Int) {
-            if (!bg[idx]) {
-                bg[idx] = true
-                q[tail++] = idx
-            }
-        }
-        for (x in 0 until w) { push(x); push((h - 1) * w + x) }
-        for (y in 0 until h) { push(y * w); push(y * w + (w - 1)) }
-
-        while (head < tail) {
-            val cur = q[head++]
-            val cx = cur % w
-            val cy = cur / w
-            val curC = px[cur]
-            if (cx > 0) { val ni = cur - 1; if (!bg[ni] && isBgColor(px[ni], curC)) push(ni) }
-            if (cx + 1 < w) { val ni = cur + 1; if (!bg[ni] && isBgColor(px[ni], curC)) push(ni) }
-            if (cy > 0) { val ni = cur - w; if (!bg[ni] && isBgColor(px[ni], curC)) push(ni) }
-            if (cy + 1 < h) { val ni = cur + w; if (!bg[ni] && isBgColor(px[ni], curC)) push(ni) }
-        }
-
-        val mask = FloatArray(n) { if (bg[it]) 0f else 1f }
-        return MaskRefiner.boxFilter(mask, w, h, 1)
     }
 }

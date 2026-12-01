@@ -176,6 +176,7 @@ class PhotoSlot(val id: String, val uri: android.net.Uri, val isVideo: Boolean =
     var cutoutBoundsInOriginal: FloatArray? = null
     /** Frame cutout jika karakter berasal dari video. */
     var videoFrames: List<Bitmap> = emptyList()
+    var videoRawFrames: List<Bitmap> = emptyList()
     var videoFps: Int = 10
 }
 

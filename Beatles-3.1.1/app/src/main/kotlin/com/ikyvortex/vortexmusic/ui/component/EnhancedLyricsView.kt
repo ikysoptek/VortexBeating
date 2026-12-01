@@ -372,7 +372,7 @@ fun EnhancedLyricsView(
         selectedIndices.clear()
     }
 
-    val maxSelectionLimit = 5
+    val maxSelectionLimit = Int.MAX_VALUE
     LaunchedEffect(showMaxSelectionToast) {
         if (showMaxSelectionToast) {
             Toast.makeText(context, context.getString(R.string.max_selection_limit), Toast.LENGTH_SHORT).show()
@@ -976,7 +976,7 @@ fun EnhancedLyricsView(
                             val nextEntry = lines.getOrNull(lastIdx + 1)
                             val startS = (firstEntry.time / 1000f).coerceAtLeast(0f)
                             val rawEndS = ((nextEntry?.time ?: (lastEntry.time + 4500L)) / 1000f)
-                            val durS = (rawEndS - startS).coerceIn(8f, 15f)
+                            val durS = (rawEndS - startS).coerceAtLeast(3f)
                             selectedClipRangeSec = startS to (startS + durS)
                             showSelectedMotionPosterDialog = true
                             isSelectionModeActive = false
@@ -1019,7 +1019,7 @@ fun EnhancedLyricsView(
     if (showSelectedMotionPosterDialog && mediaMetadata != null) {
         val range = selectedClipRangeSec
         val startS = range?.first ?: 0f
-        val durS = if (range != null) (range.second - range.first).coerceIn(8f, 15f) else 10f
+        val durS = if (range != null) (range.second - range.first).coerceAtLeast(3f) else 10f
         val parsedLyr = remember(lines) {
             lines.filter { it.text.isNotBlank() && !it.isInstrumental }.map { it.time to it.text }
         }

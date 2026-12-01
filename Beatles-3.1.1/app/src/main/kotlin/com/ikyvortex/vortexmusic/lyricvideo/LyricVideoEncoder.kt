@@ -35,7 +35,7 @@ object LyricVideoEncoder {
     private const val VIDEO_WIDTH = 1280
     private const val VIDEO_HEIGHT = 720
     private const val VIDEO_FPS = 30
-    private const val VIDEO_BITRATE = 8_000_000 // 8 Mbps: tajam, tanpa blok pada teks
+    private const val VIDEO_BITRATE = 14_000_000 // 14 Mbps HD: super tajam + HD Enhancer
     private const val I_FRAME_INTERVAL = 1 // Keyframe every second
     private const val TIMEOUT_US = 10_000L
 
@@ -155,6 +155,7 @@ object LyricVideoEncoder {
                 frameBitmap = localBitmap
                 val frameCanvas = Canvas(localBitmap)
                 val argbPixels = IntArray(VIDEO_WIDTH * VIDEO_HEIGHT)
+            val tmpPixels = IntArray(VIDEO_WIDTH * VIDEO_HEIGHT)
 
                 var encoderOutputFormat: MediaFormat? = null
                 var videoSamplesWritten = 0
@@ -208,6 +209,7 @@ object LyricVideoEncoder {
                                 // Copy Bitmap to Image YUV or InputBuffer NV12
                                 val inputImage = try { encoder.getInputImage(inputBufferIndex) } catch (e: Exception) { null }
                                 localBitmap.getPixels(argbPixels, 0, VIDEO_WIDTH, 0, 0, VIDEO_WIDTH, VIDEO_HEIGHT)
+                                com.ikyvortex.vortexmusic.tools.MotionExporter.enhanceHdPublic(argbPixels, tmpPixels, VIDEO_WIDTH, VIDEO_HEIGHT)
                                 if (inputImage != null) {
                                     try {
                                         copyArgbToImageYuv(argbPixels, inputImage, VIDEO_WIDTH, VIDEO_HEIGHT)

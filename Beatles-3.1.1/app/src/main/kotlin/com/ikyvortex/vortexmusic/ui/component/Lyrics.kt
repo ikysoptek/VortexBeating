@@ -772,6 +772,9 @@ fun OriginalLyrics(
     var shareDialogData by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 
     var showColorPickerDialog by remember { mutableStateOf(false) }
+    var showSelectedLyricVideoDialog by remember { mutableStateOf(false) }
+    var showSelectedMotionPosterDialog by remember { mutableStateOf(false) }
+    var selectedClipRangeSec by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     var previewBackgroundColor by remember { mutableStateOf(Color(0xFF242424)) }
     var previewTextColor by remember { mutableStateOf(Color.White) }
     var previewSecondaryTextColor by remember { mutableStateOf(Color.White.copy(alpha = 0.7f)) }
@@ -1993,6 +1996,90 @@ fun OriginalLyrics(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = stringResource(R.string.share))
                 }
+                FilledTonalButton(
+                    onClick = {
+                        val sorted = selectedIndices.sorted()
+                        val firstEntry = sorted.firstOrNull()?.let { displayLines.getOrNull(it) }
+                        val lastIdx = sorted.lastOrNull()
+                        val lastEntry = lastIdx?.let { displayLines.getOrNull(it) }
+                        if (firstEntry != null && lastEntry != null) {
+                            val nextEntry = displayLines.getOrNull(lastIdx + 1)
+                            val startS = (firstEntry.time / 1000f).coerceAtLeast(0f)
+                            val rawEndS = ((nextEntry?.time ?: (lastEntry.time + 4500L)) / 1000f)
+                            val endS = maxOf(startS + 5f, rawEndS)
+                            selectedClipRangeSec = startS to endS
+                            showSelectedLyricVideoDialog = true
+                            isSelectionModeActive = false
+                            selectedIndices.clear()
+                        }
+                    },
+                    enabled = selectedIndices.isNotEmpty()
+                ) {
+                    Text(text = "Video Lirik")
+                }
+                FilledTonalButton(
+                    onClick = {
+                        val sorted = selectedIndices.sorted()
+                        val firstEntry = sorted.firstOrNull()?.let { displayLines.getOrNull(it) }
+                        val lastIdx = sorted.lastOrNull()
+                        val lastEntry = lastIdx?.let { displayLines.getOrNull(it) }
+                        if (firstEntry != null && lastEntry != null) {
+                            val nextEntry = displayLines.getOrNull(lastIdx + 1)
+                            val startS = (firstEntry.time / 1000f).coerceAtLeast(0f)
+                            val rawEndS = ((nextEntry?.time ?: (lastEntry.time + 4500L)) / 1000f)
+                            val durS = (rawEndS - startS).coerceIn(8f, 15f)
+                            selectedClipRangeSec = startS to (startS + durS)
+                            showSelectedMotionPosterDialog = true
+                            isSelectionModeActive = false
+                            selectedIndices.clear()
+                        }
+                    },
+                    enabled = selectedIndices.isNotEmpty()
+                ) {
+                    Text(text = "Poster")
+                }
+            }
+        }
+    }
+
+    if (showSelectedLyricVideoDialog && mediaMetadata != null) {
+        val range = selectedClipRangeSec
+        LyricVideoCreationDialog(
+            mediaMetadata = mediaMetadata!!,
+            lyrics = lines,
+            currentPlaybackPositionMs = ((range?.first ?: 0f) * 1000f).toLong(),
+            initialStartTimeSec = range?.first,
+            initialEndTimeSec = range?.second,
+            onDismiss = { showSelectedLyricVideoDialog = false }
+        )
+    }
+
+    if (showSelectedMotionPosterDialog && mediaMetadata != null) {
+        val range = selectedClipRangeSec
+        val startS = range?.first ?: 0f
+        val durS = if (range != null) (range.second - range.first).coerceIn(8f, 15f) else 10f
+        val parsedLyr = remember(lines) {
+            lines.filter { it.text.isNotBlank() && !it.isInstrumental }.map { it.time to it.text }
+        }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showSelectedMotionPosterDialog = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                com.ikyvortex.vortexmusic.tools.MotionPosterScreen(
+                    initialTitle = mediaMetadata!!.title,
+                    initialArtist = mediaMetadata!!.artists.joinToString { it.name },
+                    initialThumbnailUrl = mediaMetadata!!.thumbnailUrl,
+                    initialLyrics = parsedLyr,
+                    initialMediaId = mediaMetadata!!.id,
+                    initialDurationMs = (mediaMetadata!!.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
+                    initialStartSec = startS,
+                    initialDurSec = durS,
+                    onDismiss = { showSelectedMotionPosterDialog = false },
+                )
             }
         }
     }

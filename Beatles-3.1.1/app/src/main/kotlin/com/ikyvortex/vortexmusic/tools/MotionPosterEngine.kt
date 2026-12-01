@@ -612,6 +612,7 @@ object MotionExporter {
             val frames = (durMs * fps / 1000).toInt().coerceAtLeast(1)
             val canvas = Canvas(bmp)
             val px = IntArray(w * h)
+            val tmpPx = IntArray(w * h)
             painter.prepare(w, h, assets, params.blur)
             var f = 0
             while (f < frames) {
@@ -620,6 +621,7 @@ object MotionExporter {
                 bmp.eraseColor(Color.BLACK)
                 painter.draw(canvas, w, h, f * 1000f / fps, durMs, startMs, totalMs, assets, params)
                 bmp.getPixels(px, 0, w, 0, 0, w, h)
+                enhanceHdPublic(px, tmpPx, w, h)
                 val img = enc.getInputImage(ii) ?: throw IllegalStateException("Encoder tidak mendukung Image")
                 fillYuv(img, px, w, h)
                 enc.queueInputBuffer(ii, 0, w * h * 3 / 2, f * frameUs, 0)
@@ -640,6 +642,37 @@ object MotionExporter {
         } finally {
             runCatching { enc.stop() }; runCatching { enc.release() }
             runCatching { muxer.release() }; runCatching { aEx?.release() }; runCatching { bmp.recycle() }
+        }
+    }
+
+    /**
+     * Native HD Enhancer (adaptasi filter Remini: convolution unsharp [[0,-0.4,0],[-0.4,2.6,-0.4],[0,-0.4,0]]
+     * + contrast 1.06 + saturation 1.10 + brightness +0.02) langsung di ARGB pixel array.
+     */
+    fun enhanceHdPublic(px: IntArray, tmp: IntArray, w: Int, h: Int) {
+        System.arraycopy(px, 0, tmp, 0, px.size)
+        val k = 0.40f
+        val centerW = 1f + 4f * k // 2.6f
+        val contrast = 1.06f
+        val sat = 1.10f
+        val bright = 5.1f // +0.02 * 255
+        for (y in 1 until h - 1) {
+            var i = y * w + 1
+            for (x in 1 until w - 1) {
+                val c = tmp[i]; val l = tmp[i - 1]; val r = tmp[i + 1]; val u = tmp[i - w]; val d = tmp[i + w]
+                var rf = ((c shr 16) and 255) * centerW - k * (((l shr 16) and 255) + ((r shr 16) and 255) + ((u shr 16) and 255) + ((d shr 16) and 255))
+                var gf = ((c shr 8) and 255) * centerW - k * (((l shr 8) and 255) + ((r shr 8) and 255) + ((u shr 8) and 255) + ((d shr 8) and 255))
+                var bf = (c and 255) * centerW - k * ((l and 255) + (r and 255) + (u and 255) + (d and 255))
+                rf = (rf - 128f) * contrast + 128f + bright
+                gf = (gf - 128f) * contrast + 128f + bright
+                bf = (bf - 128f) * contrast + 128f + bright
+                val luma = 0.299f * rf + 0.587f * gf + 0.114f * bf
+                val ri = (luma + (rf - luma) * sat).toInt().coerceIn(0, 255)
+                val gi = (luma + (gf - luma) * sat).toInt().coerceIn(0, 255)
+                val bi = (luma + (bf - luma) * sat).toInt().coerceIn(0, 255)
+                px[i] = (0xFF shl 24) or (ri shl 16) or (gi shl 8) or bi
+                i++
+            }
         }
     }
 

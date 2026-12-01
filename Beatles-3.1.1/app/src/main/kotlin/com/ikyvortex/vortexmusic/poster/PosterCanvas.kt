@@ -1191,48 +1191,56 @@ fun PosterContent(
                             val vt = PosterVideoState.timeSec
                             val phase = el.refIndex * 1.45f
                             val cardFloatMod = if (vt != null) {
-                                val dy = kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 3.0) + phase).toFloat() * 14f
-                                val sc = 1f + 0.018f * kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 2.2) + phase).toFloat()
+                                // Gerak melayang pelan & halus (tidak liar/terlalu cepat)
+                                val dy = kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 5.6) + phase).toFloat() * 5.2f
+                                val sc = 1f + 0.006f * kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 6.2) + phase).toFloat()
                                 Modifier.graphicsLayer {
                                     translationY = dy
                                     scaleX = sc
                                     scaleY = sc
                                 }
                             } else Modifier
-                            // Cahaya halus & kontinu: pinggiran kartu selalu menyala lembut + kilau menyapu yang
-                            // memudar masuk/keluar (tanpa lompatan), dan hanya tergambar di dalam kartu.
+                            // Cahaya gerak tajam & kontras di dalam kartu saja (pinggiran menyala tegas + berkas kilau tajam)
                             val glowClock: androidx.compose.runtime.State<Float>? = if (vt == null) {
                                 val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "cardGlow")
                                 inf.animateFloat(
                                     initialValue = 0f,
-                                    targetValue = 3.6f,
+                                    targetValue = 4.2f,
                                     animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                                        androidx.compose.animation.core.tween(3600, easing = androidx.compose.animation.core.LinearEasing),
+                                        androidx.compose.animation.core.tween(4200, easing = androidx.compose.animation.core.LinearEasing),
                                     ),
                                     label = "cardGlowT",
                                 )
                             } else null
                             val cardGlowMod = Modifier.drawWithContent {
                                 drawContent()
-                                val period = 3.6f
+                                val period = 4.2f
                                 val tGlow = vt ?: glowClock?.value ?: 0f
                                 val rad = size.width * 0.075f
                                 val cr = androidx.compose.ui.geometry.CornerRadius(rad, rad)
                                 val breathe = 0.5f + 0.5f * kotlin.math.sin(tGlow * 2f * Math.PI.toFloat() / period + phase)
+                                // Garis tepi cahaya luar yang lebih tegas & tajam
                                 drawRoundRect(
-                                    color = Color.White.copy(alpha = 0.28f + 0.22f * breathe),
+                                    color = Color.White.copy(alpha = 0.42f + 0.38f * breathe),
                                     cornerRadius = cr,
-                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = size.width * 0.012f),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = size.width * 0.015f),
                                 )
                                 val ph = ((tGlow / period) + el.refIndex * 0.31f) % 1f
                                 val s0 = kotlin.math.sin(Math.PI.toFloat() * ph)
                                 val env = s0 * s0
-                                val pos = -0.5f + 2.0f * ph
+                                val pos = -0.35f + 1.70f * ph
+                                // Berkas kilau sempit & tajam menyapu diagonal di permukaan kartu
                                 drawRoundRect(
                                     brush = Brush.linearGradient(
-                                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.34f * env), Color.Transparent),
-                                        start = Offset(size.width * (pos - 0.45f), 0f),
-                                        end = Offset(size.width * (pos + 0.45f), size.height * 0.75f),
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color.White.copy(alpha = 0.22f * env),
+                                            Color.White.copy(alpha = 0.78f * env),
+                                            Color.White.copy(alpha = 0.22f * env),
+                                            Color.Transparent,
+                                        ),
+                                        start = Offset(size.width * (pos - 0.22f), 0f),
+                                        end = Offset(size.width * (pos + 0.22f), size.height * 0.65f),
                                     ),
                                     cornerRadius = cr,
                                 )
@@ -1283,11 +1291,11 @@ fun PosterContent(
 @Composable
 private fun BoxScope.WatermarkMode2(cw: Float, ch: Float) {
     val density = LocalDensity.current
-    val badge = with(density) { (cw * 0.036f).toDp() }
-    val padBottom = with(density) { (ch * 0.020f).toDp() }
-    val textSp = with(density) { (cw * 0.026f).toSp() }
-    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.016f).toDp() })
-    val borderW = with(density) { (cw * 0.003f).toDp() }
+    val badge = with(density) { (cw * 0.064f).toDp() }
+    val padBottom = with(density) { (ch * 0.024f).toDp() }
+    val textSp = with(density) { (cw * 0.046f).toSp() }
+    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.020f).toDp() })
+    val borderW = with(density) { (cw * 0.0045f).toDp() }
 
     Row(
         modifier = Modifier

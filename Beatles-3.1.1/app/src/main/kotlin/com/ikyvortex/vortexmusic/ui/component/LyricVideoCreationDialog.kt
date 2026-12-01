@@ -135,6 +135,8 @@ fun LyricVideoCreationDialog(
     mediaMetadata: MediaMetadata,
     lyrics: List<LyricsEntry>?,
     currentPlaybackPositionMs: Long = 0L,
+    initialStartTimeSec: Float? = null,
+    initialEndTimeSec: Float? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -174,9 +176,10 @@ fun LyricVideoCreationDialog(
         }
     }
 
-    val initialStartSec = (currentPlaybackPositionMs / 1000f)
-        .coerceIn(0f, maxOf(0f, songDurationSec.toFloat() - 30f))
-    val initialEndSec = minOf(songDurationSec.toFloat(), initialStartSec + 30f)
+    val initialStartSec = (initialStartTimeSec ?: (currentPlaybackPositionMs / 1000f))
+        .coerceIn(0f, maxOf(0f, songDurationSec.toFloat() - 5f))
+    val initialEndSec = (initialEndTimeSec ?: minOf(songDurationSec.toFloat(), initialStartSec + 30f))
+        .coerceIn(minOf(songDurationSec.toFloat(), initialStartSec + 5f), songDurationSec.toFloat())
 
     var startTimeSec by remember { mutableFloatStateOf(initialStartSec) }
     var endTimeSec by remember { mutableFloatStateOf(initialEndSec) }

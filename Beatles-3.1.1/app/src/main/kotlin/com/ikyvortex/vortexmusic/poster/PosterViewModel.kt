@@ -343,7 +343,7 @@ class PosterViewModel @Inject constructor(
         viewModelScope.launch {
             processMutex.withLock {
                 try {
-                    val extracted = VideoCharacterExtractor.extract(context, slot.uri)
+                    val extracted = VideoCharacterExtractor.extract(context, slot.uri, remover)
                     slot.original = extracted.firstFrame
                     slot.videoFrames = extracted.frames
                     slot.videoFps = extracted.fps
@@ -1089,13 +1089,8 @@ private data class ExtractedVideoCharacter(
 )
 
 private object VideoCharacterExtractor {
-    suspend fun extract(context: Context, uri: Uri): ExtractedVideoCharacter = withContext(Dispatchers.Default) {
+    suspend fun extract(context: Context, uri: Uri, remover: BackgroundRemover): ExtractedVideoCharacter = withContext(Dispatchers.Default) {
         val retriever = MediaMetadataRetriever()
-        val segmenter = Segmentation.getClient(
-            SelfieSegmenterOptions.Builder()
-                .setDetectorMode(SelfieSegmenterOptions.STREAM_MODE)
-                .build()
-        )
         try {
             retriever.setDataSource(context, uri)
             val durMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 4000L
@@ -1115,19 +1110,25 @@ private object VideoCharacterExtractor {
 
             for (i in 0 until count) {
                 val timeUs = i * stepMs * 1000L
-                val raw0 = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
-                    ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    ?: continue
+                val raw0 = runCatching {
+                    retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+                        ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                }.getOrNull() ?: continue
+
                 val maxSide = 640
-                val scale = min(1f, maxSide.toFloat() / max(raw0.width, raw0.height))
+                val scale = min(1f, maxSide.toFloat() / max(raw0.width, raw0.height).coerceAtLeast(1))
                 val fw = max(1, (raw0.width * scale).toInt())
                 val fh = max(1, (raw0.height * scale).toInt())
-                val frame = if (fw == raw0.width && fh == raw0.height) {
-                    raw0.copy(Bitmap.Config.ARGB_8888, false)
-                } else {
-                    Bitmap.createScaledBitmap(raw0, fw, fh, true)
-                }
-                if (raw0 !== frame) raw0.recycle()
+
+                val frame = Bitmap.createBitmap(fw, fh, Bitmap.Config.ARGB_8888)
+                val c = android.graphics.Canvas(frame)
+                c.drawBitmap(
+                    raw0,
+                    android.graphics.Rect(0, 0, raw0.width, raw0.height),
+                    android.graphics.Rect(0, 0, fw, fh),
+                    android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+                )
+                runCatching { raw0.recycle() }
 
                 if (firstFrame == null) {
                     firstFrame = frame
@@ -1135,18 +1136,9 @@ private object VideoCharacterExtractor {
                     h = fh
                 }
 
-                val mask = suspendCancellableCoroutine<SegmentationMask> { cont ->
-                    segmenter.process(InputImage.fromBitmap(frame, 0))
-                        .addOnSuccessListener { cont.resume(it) }
-                        .addOnFailureListener { cont.resumeWithException(it) }
+                val conf = runCatching { remover.confidence(frame) }.getOrElse {
+                    MaskRefiner.fallbackColorSegmentation(frame)
                 }
-                val mw = mask.width
-                val mh = mask.height
-                val buf = mask.buffer.order(ByteOrder.nativeOrder())
-                buf.rewind()
-                val confRaw = FloatArray(mw * mh)
-                buf.asFloatBuffer().get(confRaw)
-                val conf = if (mw == fw && mh == fh) confRaw else MaskRefiner.resample(confRaw, mw, mh, fw, fh)
 
                 val px = IntArray(fw * fh)
                 frame.getPixels(px, 0, fw, 0, 0, fw, fh)
@@ -1195,7 +1187,6 @@ private object VideoCharacterExtractor {
             ExtractedVideoCharacter(base, croppedFrames, fps, bounds)
         } finally {
             runCatching { retriever.release() }
-            runCatching { segmenter.close() }
         }
     }
 }

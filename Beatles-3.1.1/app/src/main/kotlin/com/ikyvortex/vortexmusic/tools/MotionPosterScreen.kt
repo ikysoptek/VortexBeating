@@ -91,6 +91,8 @@ fun MotionPosterScreen(
     initialAudioUri: Uri? = null,
     initialMediaId: String? = null,
     initialDurationMs: Long = 0L,
+    initialStartSec: Float = 0f,
+    initialDurSec: Float = 10f,
     onDismiss: (() -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
@@ -112,11 +114,11 @@ fun MotionPosterScreen(
     var audioUri by remember { mutableStateOf<Uri?>(initialAudioUri) }
     var totalMs by remember { mutableLongStateOf(initialDurationMs.takeIf { it > 0 } ?: 180_000L) }
     val playerConnection = com.ikyvortex.vortexmusic.LocalPlayerConnection.current
-    var startSec by remember { mutableFloatStateOf(0f) }
-    var durSec by remember { mutableFloatStateOf(10f) }
+    var startSec by remember { mutableFloatStateOf(initialStartSec.coerceAtLeast(0f)) }
+    var durSec by remember { mutableFloatStateOf(initialDurSec.coerceIn(8f, 15f)) }
     var exporting by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
-    var hd by remember { mutableStateOf(false) }
+    var hd by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(initialThumbnailUrl) {

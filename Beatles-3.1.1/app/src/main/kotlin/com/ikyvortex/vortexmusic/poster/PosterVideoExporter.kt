@@ -105,7 +105,7 @@ object PosterVideoExporter {
                     outCanvas.drawBitmap(bmp, null, dstRect, bmpPaint)
                     outBmp.getPixels(px, 0, width, 0, 0, width, height)
                     // "HD": sharpen ringan setelah diperbesar ke 1080p (teks & tepi kartu lebih tegas)
-                    sharpen(px, tmp, width, height)
+                    com.ikyvortex.vortexmusic.tools.MotionExporter.enhanceHdPublic(px, tmp, width, height)
                     var idx = enc.dequeueInputBuffer(10_000)
                     while (idx < 0) { drain(false); idx = enc.dequeueInputBuffer(10_000) }
                     val img = enc.getInputImage(idx) ?: throw IllegalStateException("Encoder tanpa Image")

@@ -5,6 +5,7 @@
 package com.ikyvortex.vortexmusic.poster
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -1200,7 +1201,7 @@ fun PosterContent(
                             } else Modifier
                             // Cahaya halus & kontinu: pinggiran kartu selalu menyala lembut + kilau menyapu yang
                             // memudar masuk/keluar (tanpa lompatan), dan hanya tergambar di dalam kartu.
-                            val glowClock = if (vt == null) {
+                            val glowClock: androidx.compose.runtime.State<Float>? = if (vt == null) {
                                 val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "cardGlow")
                                 inf.animateFloat(
                                     initialValue = 0f,
@@ -1282,10 +1283,10 @@ fun PosterContent(
 @Composable
 private fun BoxScope.WatermarkMode2(cw: Float, ch: Float) {
     val density = LocalDensity.current
-    val badge = with(density) { (cw * 0.022f).toDp() }
-    val padBottom = with(density) { (ch * 0.013f).toDp() }
-    val textSp = with(density) { (cw * 0.016f).toSp() }
-    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.010f).toDp() })
+    val badge = with(density) { (cw * 0.030f).toDp() }
+    val padBottom = with(density) { (ch * 0.016f).toDp() }
+    val textSp = with(density) { (cw * 0.022f).toSp() }
+    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.014f).toDp() })
     val borderW = with(density) { (cw * 0.003f).toDp() }
 
     Row(
@@ -1304,7 +1305,7 @@ private fun BoxScope.WatermarkMode2(cw: Float, ch: Float) {
                 .clip(badgeShape)
                 .border(borderW, Color.White.copy(alpha = 0.95f), badgeShape),
         )
-        Spacer(Modifier.width(with(density) { (cw * 0.012f).toDp() }))
+        Spacer(Modifier.width(with(density) { (cw * 0.016f).toDp() }))
         Text(
             text = "Vortex Music",
             color = Color.White,

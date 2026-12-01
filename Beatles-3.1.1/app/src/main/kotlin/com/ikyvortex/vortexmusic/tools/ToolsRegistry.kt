@@ -31,6 +31,7 @@ object ToolsRegistry {
     private fun api(
         id: String, title: String, desc: String, group: ToolGroup, path: String, fields: List<ToolField> = emptyList(),
     ) = ToolDef(id, title, desc, group, ToolSource.API, fields) { env, input ->
+      try {
         val q = StringBuilder("apikey=${Net.enc(ToolsConfig.API_KEY)}")
         for (f in fields) {
             val v = when (f.type) {
@@ -40,7 +41,11 @@ object ToolsRegistry {
             if (v.isNotEmpty()) q.append("&${f.key}=${Net.enc(v)}")
         }
         val url = "${ToolsConfig.API_BASE}/api/$path?$q"
-        val r = Net.get(url, mapOf("x-api-key" to ToolsConfig.API_KEY, "Accept" to "application/json, image/*"))
+        val hdr = mapOf("x-api-key" to ToolsConfig.API_KEY, "Accept" to "application/json, image/*")
+        var r = Net.get(url, hdr)
+        var tries = 1
+        while (r.code >= 500 && tries < 3) { kotlinx.coroutines.delay(900L * tries); r = Net.get(url, hdr); tries++ }
+        if (r.code >= 500) throw ToolException("Server API sedang error (HTTP ${r.code}).")
         when {
             r.contentType.startsWith("image/") -> {
                 val ext = if (r.contentType.contains("png")) "png" else if (r.contentType.contains("webp")) "webp" else "jpg"
@@ -57,6 +62,29 @@ object ToolsRegistry {
             }
             else -> throw ToolException("Respons tidak dikenali (HTTP ${r.code}).")
         }
+      } catch (e: ToolException) {
+        if (id == "r_quotesanime") quotesFallback() else throw e
+      }
+    }
+
+    /** Cadangan bila API utama Quotes Anime error: sumber publik lain (kutipan berbahasa Inggris). */
+    private suspend fun quotesFallback(): ToolResult {
+        val out = ArrayList<Block>()
+        repeat(3) {
+            runCatching {
+                val j = Net.json(Net.get("https://api.animechan.io/v1/quotes/random", mapOf("Accept" to "application/json")))
+                val d = j.optJSONObject("data") ?: return@runCatching
+                val q = d.optString("content")
+                if (q.isNotBlank()) out += Block.QuoteCard(
+                    quote = q,
+                    character = d.optJSONObject("character")?.optString("name").orEmpty(),
+                    anime = d.optJSONObject("anime")?.optString("name").orEmpty(),
+                    episode = "", image = null,
+                )
+            }
+        }
+        if (out.isEmpty()) throw ToolException("Server Quotes Anime sedang error. Coba lagi sebentar lagi.")
+        return ToolResult(out)
     }
 
     private fun scraper(
@@ -74,7 +102,6 @@ object ToolsRegistry {
                 val desc = res.optString("deskripsi").takeIf { it.isNotBlank() }
                 listOf(Block.QuizReveal(if (id == "j_caklontong") "Cak Lontong" else "Asah Otak", soal, listOf(jwb), desc))
             }
-            "r_lahelu" -> FeedParse.posts(j)
             "r_quotesanime" -> FeedParse.quotes(j)
             "j_family100" -> {
                 val res = j.optJSONObject("result") ?: return null
@@ -258,7 +285,6 @@ object ToolsRegistry {
         api("i_jadwaltv", "Jadwal TV", "Jadwal acara TV per channel.", ToolGroup.INFO, "info/jadwaltv", listOf(txt("channel", "Channel", "rcti"))),
 
         // ---------------- RANDOM (API) ----------------
-        api("r_lahelu", "Lahelu Random", "Meme acak dari Lahelu.", ToolGroup.RANDOM, "random/lahelu"),
         api("r_quotesanime", "Quotes Anime", "Kutipan anime acak.", ToolGroup.RANDOM, "random/quotesanime"),
 
                 // ---------------- TAMBAHAN (JEREXD) ----------------

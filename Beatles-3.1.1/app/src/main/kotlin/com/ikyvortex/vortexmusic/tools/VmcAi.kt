@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,10 +79,13 @@ object VmcAi {
     const val FULL_NAME = "Vortex Music Corporation"
 
     private const val PERSONA =
-        "Kamu adalah VMC (Vortex Music Corporation), asisten AI resmi aplikasi Vortex Music. " +
-        "Jawab dalam bahasa Indonesia yang santai, ramah, ringkas dan jelas. " +
-        "Kamu membantu soal musik, lirik, rekomendasi lagu, fitur aplikasi, dan pertanyaan umum. " +
-        "Jangan mengaku sebagai model/perusahaan lain; jika ditanya, kamu adalah VMC dari Vortex Music Corporation."
+        "Kamu adalah VMC (Vortex Music Corporation), asisten AI resmi aplikasi pemutar musik Vortex Music. " +
+        "ATURAN: (1) Fokus dan jawab LANGSUNG pesan terakhir pengguna, jangan ngelantur atau mengulang sapaan. " +
+        "(2) Balas dengan bahasa Indonesia santai, singkat (maks 4 kalimat) kecuali diminta panjang. " +
+        "(3) Kalau pengguna menyapa/menulis dalam bahasa lain (mis. Jepang 'ohayou gozaimasu', Inggris, Korea), balas sapaannya dengan bahasa itu lalu beri arti singkat dalam bahasa Indonesia. " +
+        "(4) Kalau ditanya soal lagu/lirik/artis, jawab berdasarkan lagu yang sedang diputar bila relevan; jangan mengarang fakta, katakan 'aku kurang yakin' jika tidak tahu. " +
+        "(5) Fitur aplikasi yang kamu tahu: pemutar musik + lirik (terjemahan, romanisasi), Video Lirik, Poster Bergerak, Poster Playlist, Perpustakaan (Playlists, Disukai, Offline, Artis), Import Playlist Spotify, dan tab Tools (downloader TikTok/IG/FB/Pinterest, AI Edit Foto, kuis, Al-Qur'an, dll). " +
+        "(6) Jangan mengaku sebagai model/perusahaan lain; kamu adalah VMC dari Vortex Music Corporation."
 
     /** MD5 hex lalu dibalik — pola yang dipakai klien web DeepAI untuk api-key "tryit". */
     private fun md5Rev(s: String): String =
@@ -97,11 +101,18 @@ object VmcAi {
 
     class Msg(val fromUser: Boolean, val text: String)
 
-    suspend fun chat(history: List<Msg>): String {
+    /** [nowPlaying] = "Judul — Artis" lagu yang sedang diputar (konteks agar jawaban nyambung). */
+    suspend fun chat(history: List<Msg>, nowPlaying: String? = null): String {
         val arr = JSONArray()
+        // Jendela 8 pesan terakhir; aturan persona SELALU ikut di pesan pertama jendela supaya tidak hilang/ngelantur.
+        val window = history.takeLast(8).dropWhile { !it.fromUser }
+        val ctx = buildString {
+            append(PERSONA)
+            if (!nowPlaying.isNullOrBlank()) append("\n\nKonteks: pengguna sedang memutar lagu \"$nowPlaying\".")
+        }
         var personaDone = false
-        for (m in history) {
-            val content = if (m.fromUser && !personaDone) { personaDone = true; "$PERSONA\n\nPertanyaan pengguna: ${m.text}" } else m.text
+        for (m in window) {
+            val content = if (m.fromUser && !personaDone) { personaDone = true; "$ctx\n\nPesan pengguna: ${m.text}" } else m.text
             arr.put(JSONObject().put("role", if (m.fromUser) "user" else "assistant").put("content", content))
         }
         val ua = ToolsConfig.UA
@@ -182,6 +193,9 @@ fun VmcAiChatScreen(navController: NavController) {
     val fg = vxFg()
     val scope = rememberCoroutineScope()
     val msgs = VmcChatState.msgs
+    val pc = com.ikyvortex.vortexmusic.LocalPlayerConnection.current
+    val meta = pc?.mediaMetadata?.collectAsState()?.value
+    val nowPlaying = meta?.let { m -> "${m.title} — ${m.artists.joinToString(", ") { it.name }}" }
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
@@ -191,7 +205,7 @@ fun VmcAiChatScreen(navController: NavController) {
         msgs += VmcAi.Msg(true, q)
         VmcChatState.loading = true
         scope.launch {
-            val reply = try { VmcAi.chat(msgs.toList()) } catch (e: Exception) { "⚠ ${e.message ?: "Gagal menghubungi VMC."}" }
+            val reply = try { VmcAi.chat(msgs.toList(), nowPlaying) } catch (e: Exception) { "⚠ ${e.message ?: "Gagal menghubungi VMC."}" }
             msgs += VmcAi.Msg(false, reply)
             VmcChatState.loading = false
         }

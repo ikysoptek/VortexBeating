@@ -342,14 +342,30 @@ object SoftMap {
     @Volatile
     var active: Boolean = false
 
-    val white: Color get() = if (active) SoftPalette.Ink else Color.White
-    val black: Color get() = if (active) SoftPalette.Cream else Color.Black
+    /** Mode terang (tema aplikasi terang, bukan Pastel Notebook): layar gelap dibalik jadi terang. */
+    @Volatile
+    var light: Boolean = false
+
+    private val LightInk = Color(0xFF14161C)
+    private val LightBg = Color(0xFFF2F3F8)
+
+    val white: Color get() = if (active) SoftPalette.Ink else if (light) LightInk else Color.White
+    val black: Color get() = if (active) SoftPalette.Cream else if (light) Color(0xFFF4F5FA) else Color.Black
 
     /** Latar layar penuh: transparan agar kertas bergaris terlihat. */
-    fun screenBg(value: Long): Color = if (active) Color.Transparent else Color(value)
+    fun screenBg(value: Long): Color = if (active) Color.Transparent else if (light) LightBg else Color(value)
 
     fun c(value: Long): Color {
         val base = Color(value)
+        if (!active && light) {
+            val l = (0.2126f * base.red + 0.7152f * base.green + 0.0722f * base.blue)
+            return when {
+                l >= 0.62f -> LightInk
+                l >= 0.28f -> LightInk.copy(alpha = 0.72f)
+                l <= 0.14f -> Color.White
+                else -> base
+            }
+        }
         if (!active) return base
         val lum = (0.2126f * base.red + 0.7152f * base.green + 0.0722f * base.blue)
         return when {

@@ -167,7 +167,7 @@ private fun looksSyllableSplit(lines: List<LiveLine>): Boolean {
         }
     }
     if (tokens < 20) return false
-    return chars.toFloat() / tokens.toFloat() < 3.4f
+    return chars.toFloat() / tokens.toFloat() < 2.6f
 }
 
 private fun parseLineLevel(raw: String): List<Pair<Long, String>> =

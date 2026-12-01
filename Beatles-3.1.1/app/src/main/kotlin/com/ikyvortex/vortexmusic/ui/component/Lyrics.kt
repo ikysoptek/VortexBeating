@@ -220,7 +220,11 @@ private fun normalizeSyllableWords(
     if (nonEmpty.isEmpty()) return words
 
     val avgLen = nonEmpty.map { it.text.trim().length }.average()
-    val isSyllableSplit = nonEmpty.size >= 4 && avgLen < 3.4
+    // Kata pendek umum ("me", "you", "I", "to"...) = lirik Inggris biasa, BUKAN suku kata terpotong.
+    val commonShort = setOf("a", "i", "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is", "it", "me", "my", "no", "of", "oh", "on", "or", "so", "to", "up", "us", "we", "you", "and", "the", "but", "not", "can", "for", "all", "now", "got", "get", "let", "say", "see", "she", "her", "him", "his", "our", "out", "too", "yeah", "ooh", "hey", "was", "are", "you're", "i'm", "it's", "don't", "can't")
+    val commonRatio = nonEmpty.count { it.text.trim().trim(',', '.', '!', '?', ';', ':', '"', '(', ')').lowercase() in commonShort }.toDouble() / nonEmpty.size
+    val spacedRatio = nonEmpty.count { it.text.isNotEmpty() && (it.text.last().isWhitespace() || it.text.first().isWhitespace()) }.toDouble() / nonEmpty.size
+    val isSyllableSplit = nonEmpty.size >= 4 && avgLen < 2.6 && commonRatio < 0.35 && spacedRatio < 0.3
 
     val merged = if (isSyllableSplit) {
         val grouped = mutableListOf<WordTimestamp>()
@@ -365,7 +369,7 @@ fun OriginalLyrics(
     val openRouterApiKey by rememberPreference(OpenRouterApiKey, "")
     val openRouterBaseUrl by rememberPreference(OpenRouterBaseUrlKey, "https://openrouter.ai/api/v1/chat/completions")
     val openRouterModel by rememberPreference(OpenRouterModelKey, "mistralai/mistral-small-3.1-24b-instruct:free")
-    val autoTranslateLyrics by rememberPreference(AutoTranslateLyricsKey, true)
+    val autoTranslateLyrics by rememberPreference(AutoTranslateLyricsKey, false)
     val autoTranslateLyricsMismatch by rememberPreference(AutoTranslateLyricsMismatchKey, false)
     val translateLanguage by rememberPreference(TranslateLanguageKey, "id")
     val translateMode by rememberPreference(TranslateModeKey, "Literal")

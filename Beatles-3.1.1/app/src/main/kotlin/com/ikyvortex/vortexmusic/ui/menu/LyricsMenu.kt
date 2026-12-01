@@ -94,7 +94,7 @@ fun LyricsMenu(
     val context = LocalContext.current
     val database = LocalDatabase.current
     
-    var autoTranslateLyrics by rememberPreference(AutoTranslateLyricsKey, true)
+    var autoTranslateLyrics by rememberPreference(AutoTranslateLyricsKey, false)
     val openRouterApiKey by rememberPreference(OpenRouterApiKey, "")
     var lyricsTranslationProvider by rememberPreference(LyricsTranslationProviderKey, "Auto")
 

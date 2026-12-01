@@ -231,7 +231,7 @@ class MotionPainter(private val ctx: Context) {
 
         // ---------- kilau ----------
         val rnd = java.util.Random(7)
-        for (i in 0 until 14) {
+        for (i in 0 until 0) { // kilau dimatikan: bikin kedip tidak beraturan
             val sx = rnd.nextFloat() * w; val sy = rnd.nextFloat() * h; val ph = rnd.nextFloat() * 6.28f; val sz = (6 + rnd.nextFloat() * 12) * u
             val al = (0.5f + 0.5f * sin(tMs * 0.003f + ph)).coerceIn(0f, 1f)
             p.reset(); p.color = if (soft) Color.argb((al * 230).toInt(), 232, 104, 74) else Color.argb((al * 230).toInt(), 255, 255, 255)

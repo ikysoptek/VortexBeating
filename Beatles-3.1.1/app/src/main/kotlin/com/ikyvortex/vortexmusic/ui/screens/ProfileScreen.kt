@@ -192,6 +192,8 @@ fun ProfileScreen(
     navController: NavController,
 ) {
     com.ikyvortex.vortexmusic.ui.theme.SoftMap.active = com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current
+    com.ikyvortex.vortexmusic.ui.theme.SoftMap.light = !com.ikyvortex.vortexmusic.ui.theme.SoftMap.active &&
+        androidx.compose.material3.MaterialTheme.colorScheme.surface.let { 0.2126f * it.red + 0.7152f * it.green + 0.0722f * it.blue } > 0.5f
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current

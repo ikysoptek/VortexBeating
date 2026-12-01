@@ -215,7 +215,7 @@ fun MotionPosterScreen(
                                         }.getOrElse { throw ToolException("Audio lagu belum bisa diambil (${it.message ?: "cek koneksi"}). Putar lagunya sebentar lalu coba lagi, atau pilih file lagu.") }
                                     } else null
                                     status = null
-                                    val uri = MotionExporter.export(ctx, painter, assets, params, audioUri, startMs, durMs, totalMs, audioClip = clip) { progress = it }
+                                    val uri = MotionExporter.export(ctx, MotionPainter(ctx), assets, params, audioUri, startMs, durMs, totalMs, audioClip = clip) { progress = it }
                                     status = "Tersimpan di galeri (Movies/Vortex)"
                                     ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                                         type = "video/mp4"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

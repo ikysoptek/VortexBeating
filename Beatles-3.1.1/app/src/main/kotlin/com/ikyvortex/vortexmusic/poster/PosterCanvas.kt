@@ -1283,10 +1283,10 @@ fun PosterContent(
 @Composable
 private fun BoxScope.WatermarkMode2(cw: Float, ch: Float) {
     val density = LocalDensity.current
-    val badge = with(density) { (cw * 0.030f).toDp() }
-    val padBottom = with(density) { (ch * 0.016f).toDp() }
-    val textSp = with(density) { (cw * 0.022f).toSp() }
-    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.014f).toDp() })
+    val badge = with(density) { (cw * 0.036f).toDp() }
+    val padBottom = with(density) { (ch * 0.020f).toDp() }
+    val textSp = with(density) { (cw * 0.026f).toSp() }
+    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.016f).toDp() })
     val borderW = with(density) { (cw * 0.003f).toDp() }
 
     Row(
@@ -1305,7 +1305,7 @@ private fun BoxScope.WatermarkMode2(cw: Float, ch: Float) {
                 .clip(badgeShape)
                 .border(borderW, Color.White.copy(alpha = 0.95f), badgeShape),
         )
-        Spacer(Modifier.width(with(density) { (cw * 0.016f).toDp() }))
+        Spacer(Modifier.width(with(density) { (cw * 0.020f).toDp() }))
         Text(
             text = "Vortex Music",
             color = Color.White,

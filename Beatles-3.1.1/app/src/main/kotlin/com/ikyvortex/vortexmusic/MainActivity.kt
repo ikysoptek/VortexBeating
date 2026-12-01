@@ -687,7 +687,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val navigationItems = remember {
-                    listOf(Screens.Home, Screens.Search, Screens.Library, Screens.Profile)
+                    listOf(Screens.Home, Screens.Search, Screens.Library, Screens.Tools, Screens.Profile)
                 }
                 
                 val (useNewMiniPlayerDesign) = rememberPreference(UseNewMiniPlayerDesignKey, defaultValue = true)
@@ -707,6 +707,7 @@ class MainActivity : ComponentActivity() {
                         Screens.Home.route,
                         Screens.Search.route,
                         Screens.Library.route,
+                        Screens.Tools.route,
                         Screens.Profile.route,
                         "listen_together",
                         "settings",
@@ -917,6 +918,7 @@ class MainActivity : ComponentActivity() {
                         Screens.Home.route -> R.string.home
                         Screens.Search.route -> R.string.search
                         Screens.Library.route -> R.string.filter_library
+                        Screens.Tools.route -> R.string.tools_tab
                         "listen_together" -> R.string.together
                         else -> null
                     }

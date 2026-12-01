@@ -86,7 +86,8 @@ object TikTokScraper {
         val title = res.optString("description").ifBlank { res.optString("title") }
         out += Block.Heading(title.ifBlank { "Hasil TikTok" }.take(140))
         user?.let { out += Block.Para("@${it.optString("username")}  •  ${it.optString("name")}") }
-        res.optString("thumbnail").takeIf { it.startsWith("http") }?.let { out += Block.Img(it) }
+        val thumb = res.optString("thumbnail").takeIf { it.startsWith("http") }
+        var thumbShown = false
 
         val items = res.optJSONArray("mediaItems") ?: JSONArray()
         for (i in 0 until items.length()) {
@@ -101,10 +102,15 @@ object TikTokScraper {
                 "audio" -> "Audio ${it.optString("quality")} (${it.optString("fileSize")})"
                 else -> "Foto ${i + 1}"
             }.replace("  ", " ").trim()
-            if (type == "image") out += Block.Img(finalUrl, label)
-            if (type == "video") out += Block.VideoPlayer(label, finalUrl)
-            out += Block.Link(label, finalUrl)
+            if (type == "image") { out += Block.Img(finalUrl, label); out += Block.Link("Unduh $label", finalUrl) }
+            if (type == "video") {
+                // Pemutar langsung di layar; tombol unduh di bawahnya.
+                if (out.none { it is Block.VideoPlayer }) out += Block.VideoPlayer(label, finalUrl)
+                out += Block.Link("Unduh $label", finalUrl)
+            }
+            if (type == "audio") out += Block.Link("Unduh $label", finalUrl)
         }
+        if (thumb != null && out.none { it is Block.VideoPlayer || it is Block.Img }) { out += Block.Img(thumb); thumbShown = true }
         if (out.none { it is Block.Link }) throw ToolException("Tidak ada media yang ditemukan.")
         return ToolResult(out)
     }
@@ -536,7 +542,6 @@ object EditImageScraper {
 
     class Model(val id: String, val path: String, val fusion: Boolean)
     val models = mapOf(
-        "flux_kontext" to Model("flux_kontext", "photo-editor-flux-kontext", false),
         "nano_banana" to Model("nano_banana", "photo-editor-nano-banana", true),
     )
 

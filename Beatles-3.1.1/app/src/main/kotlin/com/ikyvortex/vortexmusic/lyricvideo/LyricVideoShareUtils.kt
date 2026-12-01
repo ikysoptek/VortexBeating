@@ -787,7 +787,7 @@ object LyricVideoShareUtils {
             }
             val showUpcoming = prefs[VideoLyricsShowUpcomingKey] ?: true
             val hideInactive = prefs[VideoLyricsHideInactiveKey] ?: (!showUpcoming)
-            val effectiveJedagJedug = jedagJedugEnabled ?: (prefs[VideoLyricsJedagJedugKey] ?: true)
+            val effectiveJedagJedug = jedagJedugEnabled ?: (prefs[VideoLyricsJedagJedugKey] ?: false)
             val effectiveSnow = snowEnabled ?: (prefs[VideoLyricsSnowKey] ?: false)
             val effectiveWaveAmp = waveAmplitudeScale ?: ((prefs[VideoLyricsWaveAmplitudePercentKey] ?: 100) / 100f)
             val effectiveWaveSpeed = waveSpeedScale ?: ((prefs[VideoLyricsWaveSpeedPercentKey] ?: 100) / 100f)

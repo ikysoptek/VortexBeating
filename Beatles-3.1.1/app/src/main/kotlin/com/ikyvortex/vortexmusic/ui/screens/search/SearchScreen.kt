@@ -106,7 +106,6 @@ fun SearchScreen(
         mutableStateOf(TextFieldValue())
     }
     val pauseSearchHistory by rememberPreference(PauseSearchHistoryKey, defaultValue = false)
-    var showLibrary by rememberSaveable { mutableStateOf(false) }
     var showSpotifyImport by rememberSaveable { mutableStateOf(false) }
 
     val onSearch: (String) -> Unit = { searchQuery ->
@@ -195,21 +194,6 @@ fun SearchScreen(
                             ),
                             color = searchTextColor
                         )
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                .border(1.5.dp, Color.White.copy(alpha = 0.45f), CircleShape)
-                                .clickable { showLibrary = true }
-                                .padding(horizontal = 18.dp, vertical = 10.dp)
-                        ) {
-                            Text(
-                                text = "📚 Perpustakaan & Import",
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
                     }
 
                     // Segmented Online / Library 3D Liquid Glass Pill
@@ -408,33 +392,6 @@ fun SearchScreen(
         SpotifyImportDialog(
             onDismiss = { showSpotifyImport = false }
         )
-    }
-
-    if (showLibrary) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-            com.ikyvortex.vortexmusic.ui.screens.library.LibraryScreen(navController = navController)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(top = 64.dp, end = 16.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
-                    .clickable { showLibrary = false }
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    text = "← Cari",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
     }
 
     // Hide keyboard when player is expanded

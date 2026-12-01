@@ -45,6 +45,11 @@ sealed class Block {
     data class Link(val label: String, val url: String) : Block()
     data class Card(val title: String, val lines: List<String>, val image: String?, val link: String?) : Block()
     data class VideoPlayer(val label: String, val url: String) : Block()
+    /** Pemutar video langsung (tanpa tombol "putar" tambahan), dengan info + tombol unduh opsional. */
+    data class MediaPost(val title: String, val author: String?, val likes: Int?, val comments: Int?, val mediaUrl: String?, val isVideo: Boolean) : Block()
+    data class QuoteCard(val quote: String, val character: String, val anime: String, val episode: String, val image: String?) : Block()
+    data class Family100(val question: String, val answers: List<String>) : Block()
+    data class Download(val label: String, val url: String, val fileName: String) : Block()
     data class QuizReveal(val category: String, val question: String, val answers: List<String>, val note: String? = null) : Block()
     data class QuizMultipleChoice(val subject: String, val items: List<McqItem>) : Block()
     data class QuranAudio(val surahName: String, val latinName: String, val info: String, val fullAudios: List<Pair<String, String>>, val ayatList: List<QuranAyat>) : Block()
@@ -162,5 +167,107 @@ object JsonRender {
             if (lines.size >= 8) break
         }
         return Block.Card(title, lines, img, link)
+    }
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// Parser longgar untuk feed (Lahelu) & kutipan (Quotes Anime): nama field API tidak dijamin
+// ---------------------------------------------------------------------------------------------
+
+object FeedParse {
+    private val videoExt = Regex("\\.(mp4|webm|mov|m4v|mkv)(\\?|$)", RegexOption.IGNORE_CASE)
+    private val imageExt = Regex("\\.(jpe?g|png|webp|gif|avif)(\\?|$)", RegexOption.IGNORE_CASE)
+    private val skipMediaKeys = listOf("avatar", "profile", "icon", "logo")
+
+    /** Cari array of object pertama (depth-first) di respons. */
+    fun firstObjectArray(o: Any?, depth: Int = 0): JSONArray? {
+        if (depth > 5) return null
+        when (o) {
+            is JSONArray -> {
+                if (o.length() > 0 && o.opt(0) is JSONObject) return o
+                for (i in 0 until o.length()) firstObjectArray(o.opt(i), depth + 1)?.let { return it }
+            }
+            is JSONObject -> {
+                for (k in listOf("result", "results", "data", "posts", "items", "list")) {
+                    if (o.has(k)) firstObjectArray(o.opt(k), depth + 1)?.let { return it }
+                }
+                for (k in o.keys()) firstObjectArray(o.opt(k), depth + 1)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    /** Kumpulkan semua string http di object (maks 3 level), beserta nama key-nya. */
+    private fun collectUrls(o: Any?, key: String, out: MutableList<Pair<String, String>>, depth: Int = 0) {
+        if (depth > 3) return
+        when (o) {
+            is String -> if (o.startsWith("http")) out += key to o
+            is JSONObject -> for (k in o.keys()) collectUrls(o.opt(k), k, out, depth + 1)
+            is JSONArray -> for (i in 0 until o.length()) collectUrls(o.opt(i), key, out, depth + 1)
+        }
+    }
+
+    fun media(post: JSONObject): Pair<String?, Boolean> {
+        val urls = ArrayList<Pair<String, String>>()
+        collectUrls(post, "", urls)
+        val usable = urls.filter { (k, _) -> skipMediaKeys.none { k.lowercase().contains(it) } }
+        usable.firstOrNull { (k, u) -> videoExt.containsMatchIn(u) || k.lowercase().contains("video") }?.let { return it.second to true }
+        usable.firstOrNull { (_, u) -> imageExt.containsMatchIn(u) }?.let { return it.second to false }
+        usable.firstOrNull { (k, _) -> k.lowercase() in setOf("media", "image", "img", "thumbnail", "thumb", "cover", "gambar", "url") }
+            ?.let { return it.second to false }
+        return null to false
+    }
+
+    private fun str(o: JSONObject, vararg keys: String): String? {
+        for (k in keys) {
+            val v = o.opt(k)
+            if (v is String && v.isNotBlank()) return v.trim()
+        }
+        return null
+    }
+
+    private fun intOf(o: JSONObject, vararg keys: String): Int? {
+        for (k in keys) if (o.has(k) && !o.isNull(k)) return o.optInt(k)
+        return null
+    }
+
+    fun posts(root: JSONObject): List<Block>? {
+        val arr = firstObjectArray(root) ?: return null
+        val out = ArrayList<Block>()
+        for (i in 0 until arr.length()) {
+            val p = arr.optJSONObject(i) ?: continue
+            val (url, video) = media(p)
+            val title = str(p, "title", "judul", "caption", "text", "description").orEmpty()
+            val author = str(p, "username", "userName", "author", "creator", "createdBy", "user")
+                ?: p.optJSONObject("user")?.let { str(it, "username", "userName", "name", "displayName") }
+            out += Block.MediaPost(
+                title = title,
+                author = author,
+                likes = intOf(p, "totalUpvotes", "upvotes", "likes", "like"),
+                comments = intOf(p, "totalComments", "comments", "comment"),
+                mediaUrl = url,
+                isVideo = video,
+            )
+        }
+        return out.ifEmpty { null }
+    }
+
+    fun quotes(root: JSONObject): List<Block>? {
+        val arr = firstObjectArray(root) ?: return null
+        val out = ArrayList<Block>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val quote = str(o, "quotes", "quote", "kutipan", "text") ?: continue
+            val img = ArrayList<Pair<String, String>>().also { collectUrls(o, "", it) }.firstOrNull()?.second
+            out += Block.QuoteCard(
+                quote = quote,
+                character = str(o, "character", "karakter", "name", "nama", "title").orEmpty(),
+                anime = str(o, "anime", "judul_anime", "series").orEmpty(),
+                episode = str(o, "episode", "eps").orEmpty(),
+                image = img,
+            )
+        }
+        return out.ifEmpty { null }
     }
 }

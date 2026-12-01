@@ -41,6 +41,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -340,7 +345,9 @@ internal fun BlockView(b: Block, allowSave: Boolean = false) {
                 }
             }
         }
-        is Block.Link -> VxCard(Modifier.fillMaxWidth()) {
+        is Block.Link -> if (allowSave && b.label.startsWith("Unduh") && !b.url.startsWith("file://")) {
+            DownloadButton(b.label, b.url, guessFileName(b.label, b.url))
+        } else VxCard(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(b.label, color = fg, fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, modifier = Modifier.weight(1f).clickable { runCatching { uri.openUri(b.url) } })
                 Text("Salin", color = sub, fontFamily = SoftMonoFont, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp).clickable {
@@ -364,41 +371,250 @@ internal fun BlockView(b: Block, allowSave: Boolean = false) {
                 }
             }
         }
-        is Block.VideoPlayer -> InlineVideoCard(b.label, b.url, fg, sub)
+        is Block.VideoPlayer -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            InlineVideoPlayer(b.url)
+            if (b.label.isNotBlank()) Text(b.label, color = sub, fontFamily = SoftMonoFont, fontSize = 11.sp)
+        }
+        is Block.MediaPost -> MediaPostCard(b, fg, sub)
+        is Block.QuoteCard -> QuoteCardView(b, fg, sub)
+        is Block.Family100 -> Family100Card(b, fg, sub)
+        is Block.Download -> DownloadButton(b.label, b.url, b.fileName)
         is Block.QuizReveal -> QuizRevealCard(b, fg, sub)
         is Block.QuizMultipleChoice -> QuizMcqCard(b, fg, sub)
         is Block.QuranAudio -> QuranAudioCard(b, fg, sub)
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Pemutar video inline: langsung tampil di layar tool (tanpa tombol "lihat video"), tap = play/pause
+// ---------------------------------------------------------------------------------------------
+
+private fun fmtClock(ms: Int): String {
+    val t = (ms / 1000).coerceAtLeast(0)
+    return "%d:%02d".format(t / 60, t % 60)
+}
+
 @Composable
-private fun InlineVideoCard(label: String, url: String, fg: androidx.compose.ui.graphics.Color, sub: androidx.compose.ui.graphics.Color) {
+internal fun InlineVideoPlayer(url: String, modifier: Modifier = Modifier) {
+    val fg = vxFg()
+    var ratio by remember(url) { mutableStateOf(9f / 16f) }
     var playing by remember(url) { mutableStateOf(false) }
-    val ctx = LocalContext.current
-    val clip = LocalClipboardManager.current
-    VxCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(label, color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            if (playing) {
+    var posMs by remember(url) { mutableIntStateOf(0) }
+    var durMs by remember(url) { mutableIntStateOf(0) }
+    var muted by remember(url) { mutableStateOf(false) }
+    var failed by remember(url) { mutableStateOf(false) }
+    var ready by remember(url) { mutableStateOf(false) }
+    var view by remember(url) { mutableStateOf<android.widget.VideoView?>(null) }
+    var player by remember(url) { mutableStateOf<android.media.MediaPlayer?>(null) }
+    var seeking by remember(url) { mutableStateOf(false) }
+
+    LaunchedEffect(playing, view) {
+        while (playing) {
+            if (!seeking) posMs = view?.currentPosition ?: 0
+            delay(250)
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(url) {
+        onDispose { runCatching { view?.stopPlayback() } }
+    }
+
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .heightIn(max = 520.dp)
+                    .aspectRatio(ratio.coerceIn(0.4f, 2.2f), matchHeightConstraintsFirst = true)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.Black),
+            ) {
                 androidx.compose.ui.viewinterop.AndroidView(
                     factory = { context ->
                         android.widget.VideoView(context).apply {
-                            val mc = android.widget.MediaController(context)
-                            mc.setAnchorView(this)
-                            setMediaController(mc)
-                            setVideoURI(android.net.Uri.parse(url))
-                            setOnPreparedListener { mp -> mp.isLooping = true; start() }
+                            view = this
+                            val referer = runCatching { "https://${java.net.URI(url).host}/" }.getOrDefault("https://www.google.com/")
+                            setVideoURI(android.net.Uri.parse(url), mapOf("User-Agent" to ToolsConfig.UA, "Referer" to referer))
+                            setOnPreparedListener { mp ->
+                                player = mp
+                                mp.isLooping = true
+                                durMs = mp.duration
+                                if (mp.videoWidth > 0 && mp.videoHeight > 0) ratio = mp.videoWidth.toFloat() / mp.videoHeight
+                                ready = true
+                                seekTo(1) // tampilkan frame pertama sebagai poster
+                            }
+                            setOnErrorListener { _, _, _ -> failed = true; true }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(14.dp)),
+                    modifier = Modifier.fillMaxSize(),
+                )
+                // Lapisan sentuh: tap = putar/jeda
+                Box(
+                    Modifier.fillMaxSize().clickable {
+                        val v = view ?: return@clickable
+                        if (failed) return@clickable
+                        if (playing) { v.pause(); playing = false } else { v.start(); playing = true }
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when {
+                        failed -> Text("Video tidak bisa diputar di sini.\nGunakan tombol simpan di bawah.", color = Color.White, fontFamily = SoftSansFont, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
+                        !ready -> Text("Memuat video…", color = Color.White.copy(alpha = 0.8f), fontFamily = SoftMonoFont, fontSize = 12.sp)
+                        !playing -> Box(Modifier.size(62.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.92f)), contentAlignment = Alignment.Center) {
+                            Text("▶", color = Color.Black, fontSize = 24.sp)
+                        }
+                    }
+                }
+            }
+        }
+        if (ready && !failed) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${fmtClock(posMs)} / ${fmtClock(durMs)}", color = fg, fontFamily = SoftMonoFont, fontSize = 11.sp)
+                Slider(
+                    value = posMs.toFloat().coerceIn(0f, durMs.coerceAtLeast(1).toFloat()),
+                    onValueChange = { seeking = true; posMs = it.toInt() },
+                    onValueChangeFinished = { view?.seekTo(posMs); seeking = false },
+                    valueRange = 0f..durMs.coerceAtLeast(1).toFloat(),
+                    colors = SliderDefaults.colors(thumbColor = fg, activeTrackColor = fg, inactiveTrackColor = fg.copy(alpha = 0.2f)),
+                    modifier = Modifier.weight(1f).height(28.dp).padding(horizontal = 8.dp),
+                )
+                Text(if (muted) "🔇" else "🔊", fontSize = 16.sp, modifier = Modifier.clickable {
+                    muted = !muted
+                    player?.setVolume(if (muted) 0f else 1f, if (muted) 0f else 1f)
+                })
+            }
+        }
+    }
+}
+
+internal fun guessFileName(label: String, url: String): String {
+    val path = runCatching { java.net.URI(url).path.orEmpty() }.getOrDefault("")
+    val urlExt = path.substringAfterLast('.', "").lowercase().takeIf { it.length in 2..4 && it.all { c -> c.isLetterOrDigit() } }
+    val l = label.lowercase()
+    val ext = when {
+        l.contains("audio") || l.contains("mp3") -> "mp3"
+        l.contains("apk") -> "apk"
+        l.contains("video") || l.contains("hd") || l.contains("sd") -> urlExt?.takeIf { it in setOf("mp4", "webm", "mov", "mkv") } ?: "mp4"
+        else -> urlExt ?: "jpg"
+    }
+    val base = label.replace(Regex("[^A-Za-z0-9._ -]"), "").trim().replace(' ', '_').take(48).ifEmpty { "vortex" }
+    return "VortexMusic_${base}_${System.currentTimeMillis() % 100000}.$ext"
+}
+
+internal fun enqueueDownload(ctx: Context, url: String, fileName: String) {
+    runCatching {
+        val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+        val req = android.app.DownloadManager.Request(android.net.Uri.parse(url))
+            .setTitle(fileName)
+            .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .addRequestHeader("User-Agent", ToolsConfig.UA)
+            .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "VortexMusic/$fileName")
+        dm.enqueue(req)
+        Toast.makeText(ctx, "Mengunduh ke Download/VortexMusic…", Toast.LENGTH_SHORT).show()
+    }.onFailure {
+        Toast.makeText(ctx, "Gagal mengunduh: ${it.message}", Toast.LENGTH_LONG).show()
+    }
+}
+
+@Composable
+private fun DownloadButton(label: String, url: String, fileName: String) {
+    val ctx = LocalContext.current
+    Box(
+        Modifier.fillMaxWidth()
+            .crystalLiquidGlassPill(isSelected = true, shape = RoundedCornerShape(50))
+            .clickable { enqueueDownload(ctx, url, fileName) }
+            .padding(vertical = 13.dp, horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("⬇  $label", color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 2)
+    }
+}
+
+@Composable
+private fun MediaPostCard(b: Block.MediaPost, fg: Color, sub: Color) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    VxCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val u = b.mediaUrl
+            if (u != null) {
+                if (b.isVideo) InlineVideoPlayer(u)
+                else AsyncImage(
+                    model = u, contentDescription = b.title, contentScale = ContentScale.FillWidth,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(fg.copy(alpha = 0.06f)),
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                VxChip(if (playing) "Tutup Video" else "▶ Putar Video", true) { playing = !playing }
-                VxChip("Salin Link", false) {
-                    clip.setText(AnnotatedString(url))
-                    Toast.makeText(ctx, "Link video disalin", Toast.LENGTH_SHORT).show()
+            if (b.title.isNotBlank()) Text(b.title, color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 23.sp)
+            val meta = buildList {
+                b.author?.let { add("@" + it.removePrefix("@")) }
+                b.likes?.let { add("👍 $it") }
+                b.comments?.let { add("💬 $it") }
+            }.joinToString(" · ")
+            if (meta.isNotBlank()) Text(meta, color = sub, fontFamily = SoftSansFont, fontSize = 13.sp)
+            if (u != null) {
+                VxChip(if (b.isVideo) "Simpan video" else "Simpan ke Galeri", false) {
+                    if (b.isVideo) enqueueDownload(ctx, u, guessFileName("video", u)) else scope.launch { saveImageToGallery(ctx, u) }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuoteCardView(b: Block.QuoteCard, fg: Color, sub: Color) {
+    VxCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (b.image != null) AsyncImage(
+                model = b.image, contentDescription = b.character, contentScale = ContentScale.Crop,
+                modifier = Modifier.size(width = 96.dp, height = 128.dp).clip(RoundedCornerShape(16.dp)).background(fg.copy(alpha = 0.06f)),
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("“${b.quote.trim()}”", color = fg, fontFamily = SoftSansFont, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp)
+                val src = listOf(b.anime, b.episode).filter { it.isNotBlank() }.joinToString(" ")
+                Text(listOf(b.character, src).filter { it.isNotBlank() }.joinToString(" · "), color = sub, fontFamily = SoftSansFont, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Family100Card(b: Block.Family100, fg: Color, sub: Color) {
+    val correct = b.answers.first()
+    val options = remember(b) { b.answers.take(4).shuffled() }
+    var picked by remember(b) { mutableStateOf<String?>(null) }
+    VxCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Family 100", color = sub, fontFamily = SoftMonoFont, fontSize = 11.5.sp)
+            Text(b.question, color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 23.sp)
+            Text("Mana jawaban survei dengan suara terbanyak (#1)?", color = sub, fontFamily = SoftSansFont, fontSize = 12.5.sp)
+            options.forEachIndexed { i, opt ->
+                val isRight = opt == correct
+                val isPicked = picked == opt
+                val bg = when {
+                    picked == null -> fg.copy(alpha = 0.06f)
+                    isRight -> Color(0xFF22C55E).copy(alpha = 0.25f)
+                    isPicked -> Color(0xFFEF4444).copy(alpha = 0.25f)
+                    else -> fg.copy(alpha = 0.04f)
+                }
+                val tc = when {
+                    picked != null && isRight -> Color(0xFF15803D)
+                    picked != null && isPicked -> Color(0xFFB91C1C)
+                    else -> fg
+                }
+                val mark = when { picked != null && isRight -> "  ✓"; picked != null && isPicked -> "  ✗"; else -> "" }
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bg)
+                        .clickable(enabled = picked == null) { picked = opt }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    Text("${'A' + i}. ${opt.replaceFirstChar { it.uppercase() }}$mark", color = tc, fontFamily = SoftSansFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
+            }
+            if (picked != null) {
+                Text(if (picked == correct) "Benar! Itu jawaban #1." else "Belum tepat. Jawaban #1 adalah ${correct.replaceFirstChar { it.uppercase() }}.", color = fg, fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                Text("Semua jawaban survei:", color = sub, fontFamily = SoftMonoFont, fontSize = 11.5.sp)
+                b.answers.forEachIndexed { idx, a ->
+                    Text("${idx + 1}. ${a.replaceFirstChar { it.uppercase() }}", color = Color(0xFF1B8A4B), fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+                Text("Tekan Jalankan untuk soal baru.", color = sub, fontFamily = SoftSansFont, fontSize = 12.sp)
             }
         }
     }

@@ -191,7 +191,7 @@ fun LyricVideoCreationDialog(
     var cardStyle by rememberEnumPreference(VideoLyricsCardStyleKey, VideoLyricsCardStyle.KASET)
     var effectStyle by rememberEnumPreference(VideoLyricsEffectStyleKey, VideoLyricsEffectStyle.KINETIC_SHAKE)
     var hideInactiveLyrics by rememberPreference(VideoLyricsHideInactiveKey, defaultValue = false)
-    var jedagJedugEnabled by rememberPreference(VideoLyricsJedagJedugKey, defaultValue = true)
+    var jedagJedugEnabled by rememberPreference(VideoLyricsJedagJedugKey, defaultValue = false)
     var snowEnabled by rememberPreference(VideoLyricsSnowKey, defaultValue = false)
     var waveAmplitudePercent by rememberPreference(VideoLyricsWaveAmplitudePercentKey, defaultValue = 100)
     var waveSpeedPercent by rememberPreference(VideoLyricsWaveSpeedPercentKey, defaultValue = 100)

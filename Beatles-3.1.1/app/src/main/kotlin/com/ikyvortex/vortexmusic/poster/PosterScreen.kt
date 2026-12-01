@@ -980,6 +980,8 @@ private fun EditorStep(vm: PosterViewModel) {
             val ok = try {
                 PosterVideoExporter.exportFrames(context, durationSec = 8f, fps = 24) { tSec ->
                     PosterVideoState.timeSec = tSec
+                    // tunggu 2 frame: komposisi + gambar ulang harus selesai agar frame tidak kosong/berkedip
+                    androidx.compose.runtime.withFrameNanos { }
                     androidx.compose.runtime.withFrameNanos { }
                     capture()
                 }

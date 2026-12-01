@@ -37,6 +37,13 @@ sealed class Screens(
         route = "library"
     )
 
+    object Tools : Screens(
+        titleId = R.string.tools_tab,
+        iconIdInactive = R.drawable.grid_view,
+        iconIdActive = R.drawable.grid_view,
+        route = "tools_tab"
+    )
+
     object Profile : Screens(
         titleId = R.string.profile,
         iconIdInactive = R.drawable.ic_profile_outlined,
@@ -45,6 +52,6 @@ sealed class Screens(
     )
 
     companion object {
-        val MainScreens = listOf(Home, Search, Library, Profile)
+        val MainScreens = listOf(Home, Search, Library, Tools, Profile)
     }
 }

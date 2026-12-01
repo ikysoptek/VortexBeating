@@ -187,7 +187,9 @@ fun LyricsMenu(
                     initialArtist = meta.artists.joinToString(", ") { it.name },
                     initialThumbnailUrl = meta.thumbnailUrl,
                     initialLyrics = posterLyrics,
-                    initialAudioUri = LocalPlayerConnection.current?.player?.currentMediaItem?.localConfiguration?.uri,
+                    initialAudioUri = null,
+                    initialMediaId = meta.id,
+                    initialDurationMs = (meta.duration.toLong() * 1000L),
                     onDismiss = { showMotionPosterDialog = false },
                 )
             }

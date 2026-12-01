@@ -74,13 +74,15 @@ object ToolsRegistry {
                 val desc = res.optString("deskripsi").takeIf { it.isNotBlank() }
                 listOf(Block.QuizReveal(if (id == "j_caklontong") "Cak Lontong" else "Asah Otak", soal, listOf(jwb), desc))
             }
+            "r_lahelu" -> FeedParse.posts(j)
+            "r_quotesanime" -> FeedParse.quotes(j)
             "j_family100" -> {
                 val res = j.optJSONObject("result") ?: return null
                 val soal = res.optString("soal").ifBlank { return null }
                 val arr = res.optJSONArray("jawaban") ?: return null
                 val ans = (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
                 if (ans.isEmpty()) return null
-                listOf(Block.QuizReveal("Family 100", soal, ans))
+                listOf(Block.Family100(soal, ans))
             }
             "j_ccsd" -> {
                 val res = j.optJSONObject("result") ?: return null
@@ -192,12 +194,11 @@ object ToolsRegistry {
         scraper("editimg", "AI Edit Foto", "Edit foto dengan prompt dari 1 foto galeri.", ToolGroup.AI,
             listOf(
                 img("img1", "Foto utama"),
-                choice("model", "Model", listOf("flux_kontext", "nano_banana")),
                 ToolField("prompt", "Prompt", FieldType.MULTILINE, "ganti latar jadi pantai saat sunset", required = true),
                 choice("ratio", "Rasio", listOf("match_input_image", "1:1", "3:2", "2:3", "9:16", "16:9", "3:4", "4:3")),
             ),
         ) { _, i ->
-            EditImageScraper.run(listOf(i.file("img1")), i.str("model", "flux_kontext"), i.str("prompt").take(1000), i.str("ratio", "match_input_image"))
+            EditImageScraper.run(listOf(i.file("img1")), "nano_banana", i.str("prompt").take(1000), i.str("ratio", "match_input_image"))
         },
 
         // ---------------- UTILITAS ----------------

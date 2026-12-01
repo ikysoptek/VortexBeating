@@ -11,6 +11,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.media.MediaMuxer
 import com.ikyvortex.vortexmusic.constants.VideoLyricsCardStyle
 import com.ikyvortex.vortexmusic.constants.VideoLyricsEffectStyle
 import com.ikyvortex.vortexmusic.lyrics.LyricsEntry
@@ -34,7 +35,7 @@ object LyricVideoEncoder {
     private const val VIDEO_WIDTH = 1280
     private const val VIDEO_HEIGHT = 720
     private const val VIDEO_FPS = 30
-    private const val VIDEO_BITRATE = 4_000_000 // 4 Mbps for crisp 720p HD
+    private const val VIDEO_BITRATE = 8_000_000 // 8 Mbps: tajam, tanpa blok pada teks
     private const val I_FRAME_INTERVAL = 1 // Keyframe every second
     private const val TIMEOUT_US = 10_000L
 
@@ -63,7 +64,7 @@ object LyricVideoEncoder {
         val hideInactiveLyrics: Boolean = false,
         val lyricsRotation: Float = 0f,
         val cardRotation: Float = 0f,
-        val jedagJedugEnabled: Boolean = true,
+        val jedagJedugEnabled: Boolean = false,
         val snowEnabled: Boolean = false,
         val waveAmplitudeScale: Float = 1.0f,
         val waveSpeedScale: Float = 1.0f,
@@ -77,11 +78,15 @@ object LyricVideoEncoder {
         config: EncodeConfig,
         onProgress: (stage: String, progress: Float) -> Unit
     ): Result<File> = withContext(Dispatchers.Default) {
-        val muxSession = Mp4ContainerWriter.Mp4MuxSession(
-            outputFile = config.outputFile,
-            videoWidth = VIDEO_WIDTH,
-            videoHeight = VIDEO_HEIGHT
-        )
+        var muxerRef: MediaMuxer? = null
+        var audioRef: AudioFeeder? = null
+        if (config.outputFile.exists()) config.outputFile.delete()
+        val muxer = MediaMuxer(config.outputFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        muxerRef = muxer
+        val audio = AudioFeeder.open(config.audioFile, config.startTimeMs, config.durationMs, muxer)
+        audioRef = audio
+        var videoTrack = -1
+        var muxStarted = false
 
         try {
             val totalFrames = maxOf(1, ((config.durationMs / 1000.0) * VIDEO_FPS).toInt())
@@ -241,36 +246,27 @@ object LyricVideoEncoder {
                     if (outputBufferIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                         lastActivityNs = System.nanoTime()
                         encoderOutputFormat = encoder.outputFormat
-                        muxSession.setVideoFormat(encoder.outputFormat)
-                        Timber.tag(TAG).d("Video encoder output format received: $encoderOutputFormat")
+                        if (!muxStarted) {
+                            videoTrack = muxer.addTrack(encoder.outputFormat)
+                            muxer.start()
+                            muxStarted = true
+                        }
                     } else if (outputBufferIndex >= 0) {
                         lastActivityNs = System.nanoTime()
                         val encodedData = encoder.getOutputBuffer(outputBufferIndex)
                         if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
-                            if (encodedData != null && bufferInfo.size > 0) {
-                                encodedData.position(bufferInfo.offset)
-                                encodedData.limit(bufferInfo.offset + bufferInfo.size)
-                                val csdBytes = ByteArray(bufferInfo.size)
-                                encodedData.get(csdBytes)
-                                muxSession.feedVideoCodecConfig(csdBytes)
-                            }
                             bufferInfo.size = 0
                         }
                         if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
                             isOutputEOS = true
                         }
 
-                        if (encodedData != null && bufferInfo.size > 0) {
-                            if (encoderOutputFormat == null) {
-                                encoderOutputFormat = encoder.outputFormat
-                                muxSession.setVideoFormat(encoder.outputFormat)
-                            }
+                        if (encodedData != null && bufferInfo.size > 0 && muxStarted) {
                             encodedData.position(bufferInfo.offset)
                             encodedData.limit(bufferInfo.offset + bufferInfo.size)
-                            val packetBytes = ByteArray(bufferInfo.size)
-                            encodedData.get(packetBytes)
-                            val isKeyFrame = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0
-                            muxSession.writeVideoSample(packetBytes, bufferInfo.presentationTimeUs, isKeyFrame)
+                            // Audio disisipkan sesuai waktu supaya MP4 ter-interleave (mulus di semua pemutar)
+                            audio?.flushUpTo(bufferInfo.presentationTimeUs, muxer)
+                            muxer.writeSampleData(videoTrack, encodedData, bufferInfo)
                             videoSamplesWritten++
                         }
 
@@ -289,115 +285,81 @@ object LyricVideoEncoder {
 
             onProgress("Menggabungkan audio & video...", 0.88f)
 
-            // Step 4: Append Audio Track to Session and Finalize MP4 Container
-            appendAudioTrackToSession(
-                muxSession = muxSession,
-                audioFile = config.audioFile,
-                startTimeMs = config.startTimeMs,
-                durationMs = config.durationMs
-            )
-
-            val finishedOk = muxSession.finish()
-            if (!finishedOk || !config.outputFile.exists() || config.outputFile.length() < 1024L) {
+            audio?.flushUpTo(Long.MAX_VALUE, muxer)
+            audio?.close()
+            if (muxStarted) muxer.stop()
+            muxer.release()
+            if (!config.outputFile.exists() || config.outputFile.length() < 1024L) {
                 error("Gagal menulis kontainer MP4 video lirik.")
             }
+            if (audio == null) Timber.tag(TAG).w("Video dibuat TANPA audio (klip audio tidak tersedia)")
 
             onProgress("Selesai!", 1.0f)
             Result.success(config.outputFile)
 
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Encoding failed")
-            try { muxSession.release() } catch (_: Exception) {}
+            try { audioRef?.close() } catch (_: Exception) {}
+            try { muxerRef?.release() } catch (_: Exception) {}
             Result.failure(e)
         }
     }
 
-    /**
-     * Reads the trimmed audio packets from the local audio file and writes them to the Mp4MuxSession.
-     */
-    private fun appendAudioTrackToSession(
-        muxSession: Mp4ContainerWriter.Mp4MuxSession,
-        audioFile: File,
-        startTimeMs: Long,
-        durationMs: Long
+    /** Membaca paket audio klip (AAC .m4a) dan menulisnya ke MediaMuxer, berurutan sesuai waktu video. */
+    private class AudioFeeder private constructor(
+        private val ex: MediaExtractor,
+        private val track: Int,
+        private val clipDurationUs: Long,
     ) {
-        if (!audioFile.exists() || audioFile.length() <= 0L) {
-            Timber.tag(TAG).w("Audio file missing or empty, finalizing video without audio track")
-            return
+        private val buf = ByteBuffer.allocateDirect(256 * 1024)
+        private val info = MediaCodec.BufferInfo()
+        private var firstUs = -1L
+        private var done = false
+
+        fun flushUpTo(videoPtsUs: Long, muxer: MediaMuxer) {
+            while (!done) {
+                val t = ex.sampleTime
+                if (t < 0) { done = true; return }
+                if (firstUs < 0) firstUs = t
+                val rel = (t - firstUs).coerceAtLeast(0L)
+                if (rel > clipDurationUs) { done = true; return }
+                if (rel > videoPtsUs) return
+                buf.clear()
+                val n = ex.readSampleData(buf, 0)
+                if (n < 0) { done = true; return }
+                info.set(0, n, rel, MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                muxer.writeSampleData(track, buf, info)
+                if (!ex.advance()) done = true
+            }
         }
 
-        val audioExtractor = MediaExtractor()
-        var audioSamplesWritten = 0
+        fun close() { try { ex.release() } catch (_: Exception) {} }
 
-        try {
-            audioExtractor.setDataSource(audioFile.absolutePath)
-            val audioTrack = selectFirstTrack(audioExtractor, "audio/")
-            if (audioTrack == -1) {
-                Timber.tag(TAG).w("No audio track found in ${audioFile.name}")
-                return
-            }
-            audioExtractor.selectTrack(audioTrack)
-            val audioFormat = audioExtractor.getTrackFormat(audioTrack)
-            muxSession.setAudioFormat(audioFormat)
-
-            val audioTrackDurationUs = if (audioFormat.containsKey(MediaFormat.KEY_DURATION)) {
-                audioFormat.getLong(MediaFormat.KEY_DURATION)
-            } else 0L
-
-            val isAudioPreTrimmed = audioFile.name.startsWith("clip_") ||
-                (audioTrackDurationUs > 0L && audioTrackDurationUs <= (durationMs + 5_000L) * 1000L)
-            var startUs = if (isAudioPreTrimmed) 0L else startTimeMs * 1000L
-            val clipDurationUs = durationMs * 1000L
-
-            if (!isAudioPreTrimmed && startUs > 0L) {
-                audioExtractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                while (audioExtractor.sampleTime in 0 until startUs) {
-                    if (audioExtractor.sampleTime >= startUs - 12_000L) {
-                        break
+        companion object {
+            /** Mengembalikan null bila audio tidak ada / tidak terbaca (video tetap dibuat). */
+            fun open(file: File, startMs: Long, durationMs: Long, muxer: MediaMuxer): AudioFeeder? {
+                if (!file.exists() || file.length() <= 0L) return null
+                val ex = MediaExtractor()
+                return try {
+                    ex.setDataSource(file.absolutePath)
+                    var idx = -1
+                    for (i in 0 until ex.trackCount) {
+                        if ((ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: "").startsWith("audio/")) { idx = i; break }
                     }
-                    if (!audioExtractor.advance()) break
-                }
-                if (audioExtractor.sampleTime < 0L || audioExtractor.sampleTime > startUs + clipDurationUs) {
-                    audioExtractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                    startUs = 0L
+                    if (idx < 0) { ex.release(); return null }
+                    ex.selectTrack(idx)
+                    val fmt = ex.getTrackFormat(idx)
+                    val dur = if (fmt.containsKey(MediaFormat.KEY_DURATION)) fmt.getLong(MediaFormat.KEY_DURATION) else 0L
+                    val preTrimmed = file.name.startsWith("clip_") || (dur > 0L && dur <= (durationMs + 5_000L) * 1000L)
+                    if (!preTrimmed && startMs > 0L) ex.seekTo(startMs * 1000L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                    val track = muxer.addTrack(fmt)
+                    AudioFeeder(ex, track, durationMs * 1000L)
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w(e, "Audio tidak bisa dipakai")
+                    try { ex.release() } catch (_: Exception) {}
+                    null
                 }
             }
-
-            val audioBuffer = ByteBuffer.allocateDirect(256 * 1024)
-            var firstAudioSampleTimeUs = -1L
-
-            while (true) {
-                val sampleFlags = audioExtractor.sampleFlags
-                if ((sampleFlags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
-                    if (!audioExtractor.advance()) break
-                    continue
-                }
-                audioBuffer.clear()
-                val sampleSize = audioExtractor.readSampleData(audioBuffer, 0)
-                val sampleTime = audioExtractor.sampleTime
-                if (sampleSize < 0 || sampleTime < 0) break
-
-                if (firstAudioSampleTimeUs == -1L) {
-                    firstAudioSampleTimeUs = sampleTime
-                }
-                val relativePtsUs = maxOf(0L, sampleTime - firstAudioSampleTimeUs)
-                if (relativePtsUs > clipDurationUs) break
-
-                audioBuffer.position(0)
-                audioBuffer.limit(sampleSize)
-                val rawBytes = ByteArray(sampleSize)
-                audioBuffer.get(rawBytes)
-                muxSession.writeAudioSample(rawBytes, relativePtsUs)
-                audioSamplesWritten++
-
-                if (!audioExtractor.advance()) break
-            }
-
-            Timber.tag(TAG).d("Appended $audioSamplesWritten audio samples to MP4 session")
-        } catch (e: Exception) {
-            Timber.tag(TAG).w(e, "Failed to append audio track to MP4 session")
-        } finally {
-            try { audioExtractor.release() } catch (_: Exception) {}
         }
     }
 
@@ -490,3 +452,4 @@ object LyricVideoEncoder {
         }
     }
 }
+

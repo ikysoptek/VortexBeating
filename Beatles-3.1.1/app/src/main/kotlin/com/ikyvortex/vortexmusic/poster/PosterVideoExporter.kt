@@ -36,9 +36,9 @@ object PosterVideoExporter {
         val first = captureFrame(0f) ?: return false
         val ratio = first.width.toFloat() / max(1, first.height).toFloat()
         val rawW = 1080
-        val rawH = (rawW / ratio).toInt().coerceIn(720, 1920)
-        val width = (rawW / 16) * 16
-        val height = (rawH / 16) * 16
+        val rawH = ((rawW / ratio).toInt().coerceIn(720, 1920)) / 2 * 2
+        val width = rawW
+        val height = rawH
         val totalFrames = (durationSec * fps).toInt().coerceAtLeast(24)
         val frameDurUs = 1_000_000L / fps
 
@@ -46,11 +46,12 @@ object PosterVideoExporter {
         var codec: MediaCodec? = null
         var muxer: MediaMuxer? = null
         var muxerStarted = false
+        val outBmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
 
         return try {
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
-                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-                setInteger(MediaFormat.KEY_BIT_RATE, 12_000_000)
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+                setInteger(MediaFormat.KEY_BIT_RATE, 20_000_000)   // 1080p HD tajam
                 setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }
@@ -58,64 +59,69 @@ object PosterVideoExporter {
             val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
             codec = enc
             enc.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            val inputSurface = enc.createInputSurface()
             enc.start()
 
             val mux = MediaMuxer(tmpFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             muxer = mux
             var trackIndex = -1
-            var outFrameIndex = 0L
+            var written = 0
             val bufferInfo = MediaCodec.BufferInfo()
 
-            fun drain(endOfStream: Boolean) {
-                if (endOfStream) enc.signalEndOfInputStream()
+            fun drain(wait: Boolean): Boolean {
                 while (true) {
-                    val outIdx = enc.dequeueOutputBuffer(bufferInfo, 10_000)
+                    val outIdx = enc.dequeueOutputBuffer(bufferInfo, if (wait) 10_000 else 0)
                     when {
-                        outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> if (!endOfStream) break
+                        outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> return false
                         outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                            trackIndex = mux.addTrack(enc.outputFormat)
-                            mux.start()
-                            muxerStarted = true
+                            if (!muxerStarted) { trackIndex = mux.addTrack(enc.outputFormat); mux.start(); muxerStarted = true }
                         }
                         outIdx >= 0 -> {
                             val encoded = enc.getOutputBuffer(outIdx)
+                            if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) bufferInfo.size = 0
                             if (encoded != null && bufferInfo.size > 0 && muxerStarted) {
-                                if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
-                                    bufferInfo.presentationTimeUs = outFrameIndex * frameDurUs
-                                    outFrameIndex++
-                                }
                                 encoded.position(bufferInfo.offset)
                                 encoded.limit(bufferInfo.offset + bufferInfo.size)
                                 mux.writeSampleData(trackIndex, encoded, bufferInfo)
+                                written++
                             }
                             enc.releaseOutputBuffer(outIdx, false)
-                            if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break
+                            if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return true
                         }
                     }
                 }
             }
 
-            val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
             val dstRect = RectF(0f, 0f, width.toFloat(), height.toFloat())
+            val outCanvas = Canvas(outBmp)
+            val px = IntArray(width * height)
+            val tmp = IntArray(width * height)
 
             for (frame in 0 until totalFrames) {
                 val tSec = frame.toFloat() / fps.toFloat()
                 val bmp = if (frame == 0) first else (captureFrame(tSec) ?: first)
-                withContext(Dispatchers.IO) {
-                    val canvas: Canvas = inputSurface.lockCanvas(null)
-                    try {
-                        canvas.drawColor(Color.BLACK)
-                        canvas.drawBitmap(bmp, null, dstRect, bmpPaint)
-                    } finally {
-                        inputSurface.unlockCanvasAndPost(canvas)
-                    }
+                withContext(Dispatchers.Default) {
+                    outCanvas.drawColor(Color.BLACK)
+                    outCanvas.drawBitmap(bmp, null, dstRect, bmpPaint)
+                    outBmp.getPixels(px, 0, width, 0, 0, width, height)
+                    // "HD": sharpen ringan setelah diperbesar ke 1080p (teks & tepi kartu lebih tegas)
+                    sharpen(px, tmp, width, height)
+                    var idx = enc.dequeueInputBuffer(10_000)
+                    while (idx < 0) { drain(false); idx = enc.dequeueInputBuffer(10_000) }
+                    val img = enc.getInputImage(idx) ?: throw IllegalStateException("Encoder tanpa Image")
+                    com.ikyvortex.vortexmusic.tools.MotionExporter.fillYuvPublic(img, px, width, height)
+                    enc.queueInputBuffer(idx, 0, width * height * 3 / 2, frame * frameDurUs, 0)
                     drain(false)
                 }
             }
 
             withContext(Dispatchers.IO) {
-                drain(true)
+                var idx = enc.dequeueInputBuffer(10_000)
+                while (idx < 0) { drain(false); idx = enc.dequeueInputBuffer(10_000) }
+                enc.queueInputBuffer(idx, 0, 0, totalFrames * frameDurUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                var done = false; var guard = 0
+                while (!done && guard++ < 3000) done = drain(true)
+                if (written == 0) return@withContext false
                 enc.stop(); enc.release(); codec = null
                 if (muxerStarted) mux.stop()
                 mux.release(); muxer = null
@@ -146,7 +152,25 @@ object PosterVideoExporter {
         } finally {
             runCatching { codec?.release() }
             runCatching { muxer?.release() }
+            runCatching { outBmp.recycle() }
             runCatching { tmpFile.delete() }
+        }
+    }
+
+    /** Unsharp mask 3x3 ringan (amount ~0.45). */
+    private fun sharpen(px: IntArray, tmp: IntArray, w: Int, h: Int) {
+        System.arraycopy(px, 0, tmp, 0, px.size)
+        val k = 0.45f
+        for (y in 1 until h - 1) {
+            var i = y * w + 1
+            for (x in 1 until w - 1) {
+                val c = tmp[i]; val l = tmp[i - 1]; val r = tmp[i + 1]; val u = tmp[i - w]; val d = tmp[i + w]
+                val rr = (((c shr 16) and 255) * (1 + 4 * k) - k * (((l shr 16) and 255) + ((r shr 16) and 255) + ((u shr 16) and 255) + ((d shr 16) and 255))).toInt().coerceIn(0, 255)
+                val gg = (((c shr 8) and 255) * (1 + 4 * k) - k * (((l shr 8) and 255) + ((r shr 8) and 255) + ((u shr 8) and 255) + ((d shr 8) and 255))).toInt().coerceIn(0, 255)
+                val bb = ((c and 255) * (1 + 4 * k) - k * ((l and 255) + (r and 255) + (u and 255) + (d and 255))).toInt().coerceIn(0, 255)
+                px[i] = (0xFF shl 24) or (rr shl 16) or (gg shl 8) or bb
+                i++
+            }
         }
     }
 }

@@ -108,7 +108,8 @@
     <!-- Search -->
     <string name="search_yt_music">Cari Musik YouTube…</string>
     <string name="search_library">Cari di perpustakaan…</string>
-    <string name="filter_library">Tools</string>
+    <string name="filter_library">Perpustakaan</string>
+    <string name="tools_tab">Tools</string>
     <string name="filter_liked">Disukai</string>
     <string name="filter_downloaded">Diunduh</string>
     <string name="filter_all">Semua</string>

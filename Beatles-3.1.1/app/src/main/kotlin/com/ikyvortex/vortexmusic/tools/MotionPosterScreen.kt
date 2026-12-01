@@ -89,6 +89,8 @@ fun MotionPosterScreen(
     initialThumbnailUrl: String? = null,
     initialLyrics: List<Pair<Long, String>> = emptyList(),
     initialAudioUri: Uri? = null,
+    initialMediaId: String? = null,
+    initialDurationMs: Long = 0L,
     onDismiss: (() -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
@@ -108,7 +110,8 @@ fun MotionPosterScreen(
     var cover by remember { mutableStateOf<Bitmap?>(null) }
     var background by remember { mutableStateOf<Bitmap?>(null) }
     var audioUri by remember { mutableStateOf<Uri?>(initialAudioUri) }
-    var totalMs by remember { mutableLongStateOf(180_000L) }
+    var totalMs by remember { mutableLongStateOf(initialDurationMs.takeIf { it > 0 } ?: 180_000L) }
+    val playerConnection = com.ikyvortex.vortexmusic.LocalPlayerConnection.current
     var startSec by remember { mutableFloatStateOf(0f) }
     var durSec by remember { mutableFloatStateOf(10f) }
     var exporting by remember { mutableStateOf(false) }
@@ -200,7 +203,19 @@ fun MotionPosterScreen(
                             exporting = true; progress = 0f; status = null
                             scope.launch {
                                 try {
-                                    val uri = MotionExporter.export(ctx, painter, assets, params, audioUri, startMs, durMs, totalMs) { progress = it }
+                                    // Lagu dari pemutar (streaming) -> klip audio lewat resolver yang sama dengan Video Lirik
+                                    val clip = if (audioUri == null && initialMediaId != null) {
+                                        status = "Menyiapkan audio lagu…"
+                                        runCatching {
+                                            com.ikyvortex.vortexmusic.lyricvideo.LyricVideoShareUtils.resolveAudioClip(
+                                                context = ctx, mediaId = initialMediaId, startTimeMs = startMs, durationMs = durMs,
+                                                downloadCache = playerConnection?.service?.downloadCache,
+                                                playerCache = playerConnection?.service?.playerCache,
+                                            )
+                                        }.getOrElse { throw ToolException("Audio lagu belum bisa diambil (${it.message ?: "cek koneksi"}). Putar lagunya sebentar lalu coba lagi, atau pilih file lagu.") }
+                                    } else null
+                                    status = null
+                                    val uri = MotionExporter.export(ctx, painter, assets, params, audioUri, startMs, durMs, totalMs, audioClip = clip) { progress = it }
                                     status = "Tersimpan di galeri (Movies/Vortex)"
                                     ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                                         type = "video/mp4"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -216,7 +231,7 @@ fun MotionPosterScreen(
                     Text(if (exporting) "Merender ${(progress * 100).toInt()}%…" else "Simpan & Bagikan", color = vxFg(), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 status?.let { Text(it, color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)) }
-                if (audioUri == null) Text("Tanpa lagu: video dibuat bisu.", color = vxSub(), fontFamily = SoftSansFont, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp))
+                if (audioUri == null && initialMediaId == null) Text("Tanpa lagu: video dibuat bisu.", color = vxSub(), fontFamily = SoftSansFont, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp))
             }
             item { Spacer(Modifier.height(140.dp)) }
         }

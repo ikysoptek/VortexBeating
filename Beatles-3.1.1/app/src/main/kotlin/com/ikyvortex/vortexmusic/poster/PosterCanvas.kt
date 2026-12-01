@@ -1198,23 +1198,42 @@ fun PosterContent(
                                     scaleY = sc
                                 }
                             } else Modifier
+                            // Cahaya halus & kontinu: pinggiran kartu selalu menyala lembut + kilau menyapu yang
+                            // memudar masuk/keluar (tanpa lompatan), dan hanya tergambar di dalam kartu.
+                            val glowClock = if (vt == null) {
+                                val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "cardGlow")
+                                inf.animateFloat(
+                                    initialValue = 0f,
+                                    targetValue = 3.6f,
+                                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                                        androidx.compose.animation.core.tween(3600, easing = androidx.compose.animation.core.LinearEasing),
+                                    ),
+                                    label = "cardGlowT",
+                                )
+                            } else null
                             val cardGlowMod = Modifier.drawWithContent {
                                 drawContent()
-                                val tGlow = vt ?: 0.8f
-                                val pulse = (0.45f + 0.55f * kotlin.math.sin(tGlow * 2.4 + phase).toFloat()).coerceIn(0f, 1f)
+                                val period = 3.6f
+                                val tGlow = vt ?: glowClock?.value ?: 0f
+                                val rad = size.width * 0.075f
+                                val cr = androidx.compose.ui.geometry.CornerRadius(rad, rad)
+                                val breathe = 0.5f + 0.5f * kotlin.math.sin(tGlow * 2f * Math.PI.toFloat() / period + phase)
                                 drawRoundRect(
-                                    color = Color.White.copy(alpha = 0.24f * pulse),
-                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f),
-                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.5f),
+                                    color = Color.White.copy(alpha = 0.28f + 0.22f * breathe),
+                                    cornerRadius = cr,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = size.width * 0.012f),
                                 )
-                                val sweep = (((tGlow + el.refIndex * 0.7f) % 3.2f) / 3.2f) * 2.4f - 0.7f
+                                val ph = ((tGlow / period) + el.refIndex * 0.31f) % 1f
+                                val s0 = kotlin.math.sin(Math.PI.toFloat() * ph)
+                                val env = s0 * s0
+                                val pos = -0.5f + 2.0f * ph
                                 drawRoundRect(
                                     brush = Brush.linearGradient(
-                                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.22f), Color.Transparent),
-                                        start = Offset(size.width * (sweep - 0.35f), 0f),
-                                        end = Offset(size.width * (sweep + 0.35f), size.height * 0.7f),
+                                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.34f * env), Color.Transparent),
+                                        start = Offset(size.width * (pos - 0.45f), 0f),
+                                        end = Offset(size.width * (pos + 0.45f), size.height * 0.75f),
                                     ),
-                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f),
+                                    cornerRadius = cr,
                                 )
                             }
                             Box(modifier = cardFloatMod.then(cardGlowMod)) {
@@ -1222,7 +1241,7 @@ fun PosterContent(
                                 PosterCardVertical(
                                     card = it,
                                     widthPx = bw,
-                                    sparkle = sparkle,
+                                    sparkle = false,
                                     rotY = el.rotY,
                                     sparkleStyle = el.sparkleStyle,
                                 )
@@ -1230,7 +1249,7 @@ fun PosterContent(
                                 PosterCard(
                                     card = it,
                                     widthPx = bw,
-                                    sparkle = sparkle,
+                                    sparkle = false,
                                 )
                             }
                                                     }
@@ -1243,15 +1262,7 @@ fun PosterContent(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
-                        ElementKind.STICKER -> {
-                            val resId = STAR_STICKER_RES.getOrNull(el.refIndex) ?: STAR_STICKER_RES[0]
-                            Image(
-                                painter = painterResource(resId),
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
+                        ElementKind.STICKER -> Unit // bintang/stiker dihapus: tidak menutupi poster
                     }
                 }
             }
@@ -1271,10 +1282,10 @@ fun PosterContent(
 @Composable
 private fun BoxScope.WatermarkMode2(cw: Float, ch: Float) {
     val density = LocalDensity.current
-    val badge = with(density) { (cw * 0.036f).toDp() }
-    val padBottom = with(density) { (ch * 0.020f).toDp() }
-    val textSp = with(density) { (cw * 0.026f).toSp() }
-    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.016f).toDp() })
+    val badge = with(density) { (cw * 0.022f).toDp() }
+    val padBottom = with(density) { (ch * 0.013f).toDp() }
+    val textSp = with(density) { (cw * 0.016f).toSp() }
+    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.010f).toDp() })
     val borderW = with(density) { (cw * 0.003f).toDp() }
 
     Row(
@@ -1293,7 +1304,7 @@ private fun BoxScope.WatermarkMode2(cw: Float, ch: Float) {
                 .clip(badgeShape)
                 .border(borderW, Color.White.copy(alpha = 0.95f), badgeShape),
         )
-        Spacer(Modifier.width(with(density) { (cw * 0.020f).toDp() }))
+        Spacer(Modifier.width(with(density) { (cw * 0.012f).toDp() }))
         Text(
             text = "Vortex Music",
             color = Color.White,

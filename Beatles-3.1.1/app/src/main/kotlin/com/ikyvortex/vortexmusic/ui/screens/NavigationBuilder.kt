@@ -92,7 +92,10 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     composable(Screens.Library.route) {
-        // Tab ini sekarang menjadi Vortex Tools; isi Perpustakaan pindah ke menu Cari (pil "Koleksi").
+        com.ikyvortex.vortexmusic.ui.screens.library.LibraryScreen(navController = navController)
+    }
+
+    composable(Screens.Tools.route) {
         com.ikyvortex.vortexmusic.tools.ToolsHubScreen(navController, asTab = true)
     }
 

@@ -106,6 +106,7 @@ fun MotionPosterScreen(
     var style by remember { mutableStateOf(if (codeOnly) MotionStyle.CODE else MotionStyle.GLASS) }
     var wideRatio by remember { mutableStateOf(codeOnly) }
     var keySound by remember { mutableStateOf(codeOnly) }
+    var codeTheme by remember { mutableStateOf(0) }
     var cardW by remember { mutableFloatStateOf(params.cardWidth) }
     var corner by remember { mutableFloatStateOf(params.corner) }
     var glow by remember { mutableFloatStateOf(params.glow) }
@@ -167,7 +168,7 @@ fun MotionPosterScreen(
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { cover = decodeBitmap(ctx, uri, 1000) } }
     val bgPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { background = decodeBitmap(ctx, uri, 1600) } }
 
-    params.title = title.ifBlank { "Judul Lagu" }; params.artist = artist.ifBlank { "Artis" }; params.style = style; params.lyrics = lyricsList
+    params.title = title.ifBlank { "Judul Lagu" }; params.artist = artist.ifBlank { "Artis" }; params.style = style; params.lyrics = lyricsList; params.codeTheme = codeTheme
     params.cardWidth = cardW; params.corner = corner; params.glow = glow; params.blur = blur; params.dim = dim; params.bpm = bpm
 
     val durMs = (durSec * 1000).toLong()
@@ -314,6 +315,8 @@ fun MotionPosterScreen(
                     if (codeOnly) {
                         VxChip("16:9 Layar Lebar", wideRatio) { wideRatio = true }
                         VxChip("9:16 Vertikal", !wideRatio) { wideRatio = false }
+                        VxChip("Cyber Neon", codeTheme == 0) { codeTheme = 0 }
+                        VxChip("Warm Ember", codeTheme == 1) { codeTheme = 1 }
                         VxChip(if (keySound) "Suara Ketik: ON" else "Suara Ketik: OFF", keySound) { keySound = !keySound }
                     } else {
                         MotionStyle.values().filter { it != MotionStyle.CODE }.forEach { s ->

@@ -105,6 +105,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -990,9 +991,9 @@ private fun EditorStep(vm: PosterViewModel) {
             val ok = try {
                 PosterVideoExporter.exportFrames(context, durationSec = 8f, fps = 24) { tSec ->
                     PosterVideoState.timeSec = tSec
-                    // tunggu 2 frame: komposisi + gambar ulang harus selesai agar frame tidak kosong/berkedip
-                    androidx.compose.runtime.withFrameNanos { }
-                    androidx.compose.runtime.withFrameNanos { }
+                    if (tSec == 0f) {
+                        androidx.compose.runtime.withFrameNanos { }
+                    }
                     capture()
                 }
             } finally {
@@ -1029,7 +1030,7 @@ private fun EditorStep(vm: PosterViewModel) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().clipToBounds()) {
         if (busy) {
             val density = LocalDensity.current
             val hdWidthDp = with(density) { 1080f.toDp() }

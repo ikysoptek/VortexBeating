@@ -108,7 +108,7 @@ object PosterVideoExporter {
                     var idx = enc.dequeueInputBuffer(10_000)
                     while (idx < 0) { drain(false); idx = enc.dequeueInputBuffer(10_000) }
                     val img = enc.getInputImage(idx) ?: throw IllegalStateException("Encoder tanpa Image")
-                    com.ikyvortex.vortexmusic.tools.MotionExporter.fillYuvPublic(img, px, width, height)
+                    fillYuvFast(img, px, width, height)
                     enc.queueInputBuffer(idx, 0, width * height * 3 / 2, frame * frameDurUs, 0)
                     drain(false)
                 }
@@ -171,5 +171,56 @@ object PosterVideoExporter {
                 i++
             }
         }
+    }
+
+    /** Konversi ARGB -> YUV420 cepat dengan bulk row buffer. */
+    private fun fillYuvFast(img: android.media.Image, px: IntArray, w: Int, h: Int) {
+        val yP = img.planes[0]; val uP = img.planes[1]; val vP = img.planes[2]
+        val yB = yP.buffer; val uB = uP.buffer; val vB = vP.buffer
+        val yRow = yP.rowStride; val uRow = uP.rowStride; val vRow = vP.rowStride
+        val uPix = uP.pixelStride; val vPix = vP.pixelStride
+        val halfW = w shr 1
+        val yRowBuf = ByteArray(w)
+        val uRowBuf = ByteArray(halfW)
+        val vRowBuf = ByteArray(halfW)
+
+        for (y in 0 until h) {
+            val base = y * w
+            for (x in 0 until w) {
+                val c = px[base + x]
+                val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
+                val yy = ((66 * r + 129 * g + 25 * b + 128) shr 8) + 16
+                yRowBuf[x] = (if (yy > 255) 255 else if (yy < 0) 0 else yy).toByte()
+            }
+            yB.position(y * yRow)
+            yB.put(yRowBuf, 0, w)
+
+            if ((y and 1) == 0) {
+                val cy = y shr 1
+                var cx = 0
+                var x = 0
+                while (x < w) {
+                    val c = px[base + x]
+                    val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
+                    val uu = ((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128
+                    val vv = ((112 * r - 94 * g - 18 * b + 128) shr 8) + 128
+                    uRowBuf[cx] = (if (uu > 255) 255 else if (uu < 0) 0 else uu).toByte()
+                    vRowBuf[cx] = (if (vv > 255) 255 else if (vv < 0) 0 else vv).toByte()
+                    cx++
+                    x += 2
+                }
+                if (uPix == 1 && vPix == 1) {
+                    uB.position(cy * uRow); uB.put(uRowBuf, 0, halfW)
+                    vB.position(cy * vRow); vB.put(vRowBuf, 0, halfW)
+                } else {
+                    val uOff = cy * uRow; val vOff = cy * vRow
+                    for (k in 0 until halfW) {
+                        uB.put(uOff + k * uPix, uRowBuf[k])
+                        vB.put(vOff + k * vPix, vRowBuf[k])
+                    }
+                }
+            }
+        }
+        runCatching { img.close() }
     }
 }

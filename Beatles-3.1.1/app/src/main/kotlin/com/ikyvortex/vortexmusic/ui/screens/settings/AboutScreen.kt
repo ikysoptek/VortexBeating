@@ -185,7 +185,7 @@ fun AboutScreen(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "V4.2.1 • ${BuildConfig.ARCHITECTURE}",
+                    text = "V4.2.2 • ${BuildConfig.ARCHITECTURE}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

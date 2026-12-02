@@ -1216,31 +1216,29 @@ fun PosterContent(
                                 drawContent()
                                 val period = 4.2f
                                 val tGlow = vt ?: glowClock?.value ?: 0f
-                                val rad = size.width * 0.075f
+                                val rad = size.width * 0.095f
                                 val cr = androidx.compose.ui.geometry.CornerRadius(rad, rad)
                                 val breathe = 0.5f + 0.5f * kotlin.math.sin(tGlow * 2f * Math.PI.toFloat() / period + phase)
-                                // Garis tepi cahaya luar yang lebih tegas & tajam
                                 drawRoundRect(
-                                    color = Color.White.copy(alpha = 0.42f + 0.38f * breathe),
+                                    color = Color.White.copy(alpha = 0.32f + 0.28f * breathe),
                                     cornerRadius = cr,
-                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = size.width * 0.015f),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = size.width * 0.011f),
                                 )
                                 val ph = ((tGlow / period) + el.refIndex * 0.31f) % 1f
                                 val s0 = kotlin.math.sin(Math.PI.toFloat() * ph)
                                 val env = s0 * s0
-                                val pos = -0.35f + 1.70f * ph
-                                // Berkas kilau sempit & tajam menyapu diagonal di permukaan kartu
+                                val pos = -0.30f + 1.60f * ph
                                 drawRoundRect(
                                     brush = Brush.linearGradient(
                                         colors = listOf(
                                             Color.Transparent,
-                                            Color.White.copy(alpha = 0.22f * env),
-                                            Color.White.copy(alpha = 0.78f * env),
-                                            Color.White.copy(alpha = 0.22f * env),
+                                            Color.White.copy(alpha = 0.14f * env),
+                                            Color.White.copy(alpha = 0.48f * env),
+                                            Color.White.copy(alpha = 0.14f * env),
                                             Color.Transparent,
                                         ),
-                                        start = Offset(size.width * (pos - 0.22f), 0f),
-                                        end = Offset(size.width * (pos + 0.22f), size.height * 0.65f),
+                                        start = Offset(size.width * (pos - 0.20f), 0f),
+                                        end = Offset(size.width * (pos + 0.20f), size.height * 0.65f),
                                     ),
                                     cornerRadius = cr,
                                 )
@@ -1271,7 +1269,19 @@ fun PosterContent(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
-                        ElementKind.STICKER -> Unit // bintang/stiker dihapus: tidak menutupi poster
+                        ElementKind.STICKER -> {
+                            val resId = STAR_STICKER_RES.getOrNull(el.refIndex) ?: STAR_STICKER_RES.firstOrNull()
+                            if (resId != null) {
+                                Image(
+                                    painter = painterResource(resId),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                StarFlare(modifier = Modifier.fillMaxSize())
+                            }
+                        }
                     }
                 }
             }

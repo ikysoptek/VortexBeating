@@ -1219,7 +1219,6 @@ object MotionExporter {
         }
 
         var mixedAudio: File? = audioFile
-        var mixedAudio: File? = audioFile
         if (audioFile != null && params.style == MotionStyle.CODE && params.keySound) {
             val mixed = TypingAudioMixer.mix(ctx, audioFile, startMs, durMs, params.lyrics)
             if (mixed != null) mixedAudio = mixed

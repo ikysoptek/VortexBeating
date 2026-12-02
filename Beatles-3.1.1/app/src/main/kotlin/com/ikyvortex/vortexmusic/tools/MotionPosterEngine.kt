@@ -315,7 +315,7 @@ class MotionPainter(private val ctx: Context) {
 
         // Format satu baris lirik menjadi segmen token JS: (teks, warna)
         fun tokenizeLyric(line: String): List<Pair<String, Int>> {
-            val words = line.trim().split(Regex("\s+")).filter { it.isNotBlank() }
+            val words = line.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
             if (words.isEmpty()) return emptyList()
             val cWhite = Color.rgb(248, 250, 252)
             val cRed = Color.rgb(255, 99, 132)

@@ -237,19 +237,6 @@ private fun normalizeSyllableWords(
         for (i in nonEmpty.indices) {
             val w = nonEmpty[i]
             val clean = w.text.trim()
-                        if (showChords) {
-                            chordMap[index]?.let { rawChord ->
-                                val shownChord = com.ikyvortex.vortexmusic.lyrics.ChordProvider.transposeLine(rawChord, chordTranspose)
-                                Text(
-                                    text = shownChord,
-                                    color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(bottom = 2.dp),
-                                )
-                            }
-                        }
             if (bufText.isEmpty()) {
                 bufText.append(clean)
                 bufStart = w.startTime
@@ -1429,6 +1416,19 @@ fun OriginalLyrics(
                         
                         val hasWordTimings = item.words?.isNotEmpty() == true
                         
+                        if (showChords) {
+                            chordMap[index]?.let { rawChord ->
+                                val shownChord = com.ikyvortex.vortexmusic.lyrics.ChordProvider.transposeLine(rawChord, chordTranspose)
+                                Text(
+                                    text = shownChord,
+                                    color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(bottom = 2.dp),
+                                )
+                            }
+                        }
                         if (hasWordTimings && lyricsAnimationStyle == LyricsAnimationStyle.NONE) {
                             val styledText = buildAnnotatedString {
                                 item.words.forEachIndexed { wordIndex, word ->

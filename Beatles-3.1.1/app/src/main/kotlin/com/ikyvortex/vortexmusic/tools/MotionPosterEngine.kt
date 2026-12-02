@@ -270,40 +270,33 @@ class MotionPainter(private val ctx: Context) {
 
 
     /**
-     * Canvas gaya Code Editor / JS Lyrics (sinkron dengan timestamp lirik & audio asli + watermark Vortex Music).
+     * Canvas gaya Code Editor / JS Lyrics (anti-dempet, smooth scroll, glow mengikuti kursor, 16:9 & 9:16 + watermark pill Vortex Music).
      */
     private fun drawCodeCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams) {
-        val u = w / 720f
+        val isWide = w > h
+        val u = min(w, h) / 720f
         val curSongMs = startMs + tMs.toLong()
 
-        // 1. Latar hitam pekat + radial spotlight hangat lembut di tengah
+        // 1. Latar hitam pekat + vignette lembut
         c.drawColor(Color.rgb(5, 5, 7))
-        p.reset()
-        p.shader = RadialGradient(
-            w * 0.50f, h * 0.48f, max(w, h) * 0.48f,
-            intArrayOf(Color.argb(62, 160, 48, 36), Color.argb(26, 56, 189, 248), Color.TRANSPARENT),
-            floatArrayOf(0f, 0.55f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
-        p.shader = null
 
-        // 2. Header kiri atas: • judul_lagu.js // Artis
+        // 2. Header kiri atas: • judul_lagu.js   // Artis
         val snakeTitle = m.title.lowercase()
             .replace(Regex("[^a-z0-9]+"), "_")
             .trim('_')
             .ifBlank { "vortex_track" }
-            .take(24)
-        val headerY = h * 0.085f
-        val leftX = w * 0.09f
+            .take(26)
+        val leftX = if (isWide) w * 0.08f else w * 0.085f
+        val headerY = if (isWide) h * 0.11f else h * 0.085f
+
         p.reset(); p.color = Color.rgb(239, 68, 68)
         c.drawCircle(leftX, headerY - 5f * u, 4.5f * u, p)
 
-        tp.reset(); tp.isAntiAlias = true; tp.typeface = mono; tp.textSize = 18f * u
-        tp.color = Color.argb(145, 203, 213, 225)
-        c.drawText("$snakeTitle.js   // ${m.artist.take(26)}", leftX + 16f * u, headerY, tp)
+        tp.reset(); tp.isAntiAlias = true; tp.typeface = mono; tp.textSize = (if (isWide) 17f else 16.5f) * u
+        tp.color = Color.argb(150, 203, 213, 225)
+        c.drawText("$snakeTitle.js   // ${m.artist.take(28)}", leftX + 16f * u, headerY, tp)
 
-        // 3. Susun daftar baris lirik dalam format kode JS
+        // 3. Cari baris lirik aktif berdasarkan timestamp lagu
         val rawLyrics = m.lyrics.filter { it.second.isNotBlank() }
         val activeIdx = if (rawLyrics.isNotEmpty()) {
             var idx = -1
@@ -313,135 +306,194 @@ class MotionPainter(private val ctx: Context) {
             idx
         } else -1
 
-        // Format satu baris lirik menjadi segmen token JS: (teks, warna)
         fun tokenizeLyric(line: String): List<Pair<String, Int>> {
             val words = line.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
             if (words.isEmpty()) return emptyList()
             val cWhite = Color.rgb(248, 250, 252)
-            val cRed = Color.rgb(255, 99, 132)
+            val cRed = Color.rgb(255, 92, 118)
             val cCyan = Color.rgb(56, 189, 248)
             val cGold = Color.rgb(251, 191, 36)
             val cSym = Color.rgb(148, 163, 184)
             return when (words.size) {
                 1 -> listOf("sing" to cRed, "(" to cSym, "\"${words[0]}\"" to cGold, ");" to cSym)
-                2 -> listOf(
-                    words[0].lowercase() to cWhite, "." to cSym,
-                    words[1].lowercase() to cRed, "();" to cSym
-                )
-                3 -> listOf(
-                    words[0].lowercase() to cWhite, "." to cSym,
-                    words[1].lowercase() to cRed, "(" to cSym,
-                    "\"${words[2]}\"" to cGold, ");" to cSym
-                )
+                2 -> listOf(words[0].lowercase() to cWhite, "." to cSym, words[1].lowercase() to cRed, "();" to cSym)
+                3 -> listOf(words[0].lowercase() to cWhite, "." to cSym, words[1].lowercase() to cRed, "(" to cSym, "\"${words[2]}\"" to cGold, ");" to cSym)
                 else -> {
-                    val obj = words[0].lowercase().replace(Regex("[^a-z0-9']"), "")
+                    val obj = words[0].lowercase().replace(Regex("[^a-z0-9']"), "").ifBlank { "feel" }
                     val m1 = words[1].lowercase().replace(Regex("[^a-z0-9]"), "")
                     val m2 = words[2].replace(Regex("[^a-zA-Z0-9]"), "").replaceFirstChar { it.uppercase() }
                     val rest = words.drop(3).joinToString(" ").replace("\"", "'")
                     listOf(
-                        obj.ifBlank { "feel" } to cWhite,
-                        "." to cSym,
+                        obj to cWhite, "." to cSym,
                         (m1 + m2).ifBlank { "echo" } to if (words.size % 2 == 0) cRed else cCyan,
-                        "(" to cSym,
-                        "\"$rest\"" to cGold,
-                        ");" to cSym
+                        "(" to cSym, "\"$rest\"" to cGold, ");" to cSym
                     )
                 }
             }
         }
 
-        // Bangun daftar baris untuk ditampilkan (baris 01 selalu play("judul");)
+        // Bangun daftar entri (nomor baris, token, progress ketik 0..1)
         val entries = ArrayList<Triple<Int, List<Pair<String, Int>>, Float>>()
         entries.add(Triple(1, listOf(
-            "play" to Color.rgb(255, 99, 132),
+            "play" to Color.rgb(255, 92, 118),
             "(" to Color.rgb(148, 163, 184),
             "\"$snakeTitle\"" to Color.rgb(251, 191, 36),
             ");" to Color.rgb(148, 163, 184)
         ), 1f))
 
+        var scrollEase = 1f
         if (activeIdx >= 0) {
             val from = max(0, activeIdx - 2)
             for (i in from..activeIdx) {
                 val (lineMs, text) = rawLyrics[i]
                 val nextMs = rawLyrics.getOrNull(i + 1)?.first ?: (lineMs + 3200L)
-                val lineDur = (nextMs - lineMs).coerceIn(600L, 4500L)
+                val lineDur = (nextMs - lineMs).coerceIn(700L, 4500L)
+                val elapsed = (curSongMs - lineMs).coerceAtLeast(0L)
                 val typeProg = if (i < activeIdx) 1f
-                    else ((curSongMs - lineMs).toFloat() / (lineDur * 0.72f)).coerceIn(0.05f, 1f)
+                    else (elapsed.toFloat() / (lineDur * 0.72f)).coerceIn(0.04f, 1f)
+                if (i == activeIdx) {
+                    val s = (elapsed.toFloat() / 280f).coerceIn(0f, 1f)
+                    scrollEase = 1f - (1f - s) * (1f - s) * (1f - s)
+                }
                 entries.add(Triple(i + 2, tokenizeLyric(text), typeProg))
             }
         }
 
-        // 4. Gambar baris kode dengan efek mengetik & kursor menyala pada baris aktif
-        val codeFontSize = 27f * u
-        val lineHeight = 56f * u
-        val centerY = h * 0.48f
-        val startY = centerY - (entries.size - 1) * lineHeight * 0.5f
-        val codeStartX = w * 0.14f
-        val maxCodeW = w * 0.78f
+        // 4. Pre-layout setiap baris agar wrap otomatis TIDAK PERNAH dempet
+        val codeFontSize = (if (isWide) 30f else 24f) * u
+        val subLineGap = codeFontSize * 1.38f
+        val entryGap = codeFontSize * 0.78f
+        val codeStartX = leftX + (if (isWide) 46f else 42f) * u
+        val maxCodeW = w - codeStartX - leftX
 
+        tp.reset(); tp.isAntiAlias = true; tp.typeface = mono; tp.textSize = codeFontSize
+
+        // Pecah token menjadi sub-baris visual yang aman
+        class VisualEntry(
+            val lineNum: Int,
+            val subLines: List<List<Pair<String, Int>>>,
+            val isActive: Boolean,
+            val alpha: Int,
+            val height: Float
+        )
+
+        val visuals = ArrayList<VisualEntry>()
         entries.forEachIndexed { idx, (lineNum, tokens, typeProg) ->
             val isActive = idx == entries.lastIndex
             val dist = entries.lastIndex - idx
             val alpha = when {
                 isActive -> 255
-                dist == 1 -> 110
-                dist == 2 -> 55
-                else -> 30
+                dist == 1 -> 125
+                dist == 2 -> 60
+                else -> 32
             }
-            val y = startY + idx * lineHeight
-
-            // Nomor baris
-            tp.reset(); tp.isAntiAlias = true; tp.typeface = mono; tp.textSize = 18f * u
-            tp.color = Color.argb((alpha * 0.55f).toInt(), 148, 163, 184)
-            c.drawText("%02d".format(lineNum), leftX, y, tp)
-
-            // Hitung total karakter yang sudah terketik
             val fullLen = tokens.sumOf { it.first.length }
             var charsLeft = max(1, (fullLen * typeProg).toInt())
 
-            tp.reset(); tp.isAntiAlias = true; tp.typeface = mono; tp.textSize = codeFontSize
-            var curX = codeStartX
-            var curY = y
+            val subLines = ArrayList<MutableList<Pair<String, Int>>>()
+            var currentSub = ArrayList<Pair<String, Int>>()
+            var curW = 0f
+
             for ((tok, col) in tokens) {
                 if (charsLeft <= 0) break
                 val drawStr = if (tok.length <= charsLeft) tok else tok.substring(0, charsLeft)
                 charsLeft -= drawStr.length
                 val tw = tp.measureText(drawStr)
-                if (curX + tw > codeStartX + maxCodeW && curX > codeStartX) {
-                    curX = codeStartX + 26f * u
-                    curY += 36f * u
+                if (curW + tw > maxCodeW && currentSub.isNotEmpty()) {
+                    subLines.add(currentSub)
+                    currentSub = ArrayList()
+                    curW = 24f * u
                 }
-                tp.color = Color.argb(alpha, Color.red(col), Color.green(col), Color.blue(col))
-                c.drawText(drawStr, curX, curY, tp)
-                curX += tw
+                currentSub.add(drawStr to col)
+                curW += tw
             }
+            if (currentSub.isNotEmpty()) subLines.add(currentSub)
+            val totalH = subLines.size * subLineGap + entryGap
+            visuals.add(VisualEntry(lineNum, subLines, isActive, alpha, totalH))
+        }
 
-            // Kursor menyala di ujung ketikan baris aktif
-            if (isActive) {
-                val blink = 0.55f + 0.45f * sin(tMs * 0.012f)
+        val blockH = visuals.sumOf { it.height.toDouble() }.toFloat()
+        val scrollOffset = (1f - scrollEase) * subLineGap * 0.75f
+        var curY = (h * 0.50f) - blockH * 0.5f + codeFontSize + scrollOffset
+
+        // Cahaya radial hangat lembut di tengah area aktif
+        p.reset()
+        p.shader = RadialGradient(
+            w * 0.48f, h * 0.50f, max(w, h) * 0.44f,
+            intArrayOf(Color.argb(72, 185, 45, 38), Color.argb(24, 56, 189, 248), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        p.shader = null
+
+        // 5. Render semua entri secara berurutan tanpa tabrakan
+        for (ve in visuals) {
+            // Nomor baris
+            tp.reset(); tp.isAntiAlias = true; tp.typeface = mono; tp.textSize = (if (isWide) 18f else 16f) * u
+            tp.color = Color.argb((ve.alpha * 0.52f).toInt(), 148, 163, 184)
+            c.drawText("%02d".format(ve.lineNum), leftX, curY, tp)
+
+            tp.reset(); tp.isAntiAlias = true; tp.typeface = mono; tp.textSize = codeFontSize
+            var lastX = codeStartX
+            var lastY = curY
+
+            ve.subLines.forEachIndexed { sIdx, segs ->
+                var x = if (sIdx == 0) codeStartX else codeStartX + 24f * u
+                val y = curY + sIdx * subLineGap
+                for ((txt, col) in segs) {
+                    tp.color = Color.argb(ve.alpha, Color.red(col), Color.green(col), Color.blue(col))
+                    if (ve.isActive) {
+                        tp.setShadowLayer(10f * u, 0f, 0f, Color.argb(120, Color.red(col), Color.green(col), Color.blue(col)))
+                    } else {
+                        tp.clearShadowLayer()
+                    }
+                    c.drawText(txt, x, y, tp)
+                    x += tp.measureText(txt)
+                }
+                lastX = x
+                lastY = y
+            }
+            tp.clearShadowLayer()
+
+            // Kursor menyala halus di ujung baris aktif
+            if (ve.isActive) {
+                val blink = 0.5f + 0.5f * sin(tMs * 0.011f)
                 p.reset()
-                p.color = Color.argb((240 * blink).toInt(), 255, 71, 87)
+                p.color = Color.argb((245 * blink).toInt(), 255, 71, 87)
                 c.drawRoundRect(
-                    RectF(curX + 4f * u, curY - codeFontSize * 0.85f, curX + 12f * u, curY + 5f * u),
+                    RectF(lastX + 5f * u, lastY - codeFontSize * 0.85f, lastX + 12f * u, lastY + 5f * u),
                     3f * u, 3f * u, p
                 )
             }
+            curY += ve.height
         }
 
-        // 5. Watermark bawah tengah: [Logo Vortex] Vortex Music
-        val wmY = h * 0.90f
-        tp.reset(); tp.isAntiAlias = true; tp.typeface = hand; tp.textSize = 24f * u; tp.color = Color.WHITE
+        // 6. Watermark pill gelap elegan di bawah tengah: [Logo] Vortex Music
+        val wmY = if (isWide) h * 0.90f else h * 0.91f
+        tp.reset(); tp.isAntiAlias = true; tp.typeface = hand; tp.textSize = (if (isWide) 20f else 22f) * u
+        tp.color = Color.argb(235, 248, 250, 252)
         val wmText = m.watermark.ifBlank { "Vortex Music" }
         val textW = tp.measureText(wmText)
-        val iconSize = 30f * u
-        val gap = 10f * u
-        val totalW = (if (logo != null) iconSize + gap else 0f) + textW
-        val wx = (w - totalW) / 2f
+        val iconSize = (if (isWide) 24f else 26f) * u
+        val gap = 9f * u
+        val padX = 16f * u
+        val padY = 8f * u
+        val pillW = (if (logo != null) iconSize + gap else 0f) + textW + padX * 2f
+        val pillH = iconSize + padY * 2f
+        val pillRect = RectF((w - pillW) / 2f, wmY - pillH / 2f, (w + pillW) / 2f, wmY + pillH / 2f)
 
+        p.reset(); p.color = Color.argb(135, 18, 20, 28)
+        c.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f * u; p.color = Color.argb(75, 255, 255, 255)
+        c.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, p)
+        p.style = Paint.Style.FILL
+
+        val wx = pillRect.left + padX
         logo?.let {
-            c.drawBitmap(it, null, RectF(wx, wmY - iconSize * 0.78f, wx + iconSize, wmY + iconSize * 0.22f), Paint(Paint.FILTER_BITMAP_FLAG))
+            c.drawBitmap(it, null, RectF(wx, wmY - iconSize / 2f, wx + iconSize, wmY + iconSize / 2f), Paint(Paint.FILTER_BITMAP_FLAG))
         }
-        c.drawText(wmText, wx + (if (logo != null) iconSize + gap else 0f), wmY, tp)
+        c.drawText(wmText, wx + (if (logo != null) iconSize + gap else 0f), wmY + (tp.textSize * 0.34f), tp)
     }
 
     private fun paper(c: Canvas, w: Int, h: Int, u: Float) {

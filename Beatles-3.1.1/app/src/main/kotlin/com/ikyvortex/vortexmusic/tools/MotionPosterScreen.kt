@@ -94,6 +94,7 @@ fun MotionPosterScreen(
     initialStartSec: Float = 0f,
     initialDurSec: Float = 10f,
     onDismiss: (() -> Unit)? = null,
+    codeOnly: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -102,7 +103,9 @@ fun MotionPosterScreen(
 
     var title by remember { mutableStateOf(initialTitle?.takeIf { it.isNotBlank() } ?: params.title) }
     var artist by remember { mutableStateOf(initialArtist?.takeIf { it.isNotBlank() } ?: params.artist) }
-    var style by remember { mutableStateOf(MotionStyle.GLASS) }
+    var style by remember { mutableStateOf(if (codeOnly) MotionStyle.CODE else MotionStyle.GLASS) }
+    var wideRatio by remember { mutableStateOf(codeOnly) }
+    var keySound by remember { mutableStateOf(codeOnly) }
     var cardW by remember { mutableFloatStateOf(params.cardWidth) }
     var corner by remember { mutableFloatStateOf(params.corner) }
     var glow by remember { mutableFloatStateOf(params.glow) }
@@ -273,12 +276,26 @@ fun MotionPosterScreen(
         )
     }
 
+
+    var lastTickStep by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(codeOnly, keySound, t) {
+        if (!codeOnly || !keySound) return@LaunchedEffect
+        val step = (t * durMs / 95f).toInt()
+        if (step != lastTickStep) {
+            lastTickStep = step
+            runCatching {
+                val am = ctx.getSystemService(android.content.Context.AUDIO_SERVICE) as? android.media.AudioManager
+                am?.playSoundEffect(android.media.AudioManager.FX_KEY_CLICK, 0.28f)
+            }
+        }
+    }
+
     VxScreen {
-        VxHeader("Poster Bergerak", "Video 8–15 dtk + audio lagu", onBack = { if (onDismiss != null) onDismiss() else navController?.popBackStack() })
+        VxHeader(if (codeOnly) "Video Kode JS" else "Poster Bergerak", if (codeOnly) "Lirik ketik kode JS + audio asli" else "Video 8–15 dtk + audio lagu", onBack = { if (onDismiss != null) onDismiss() else navController?.popBackStack() })
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(20.dp))) {
+                    Canvas(Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(if (codeOnly && wideRatio) 16f / 9f else 9f / 16f).clip(RoundedCornerShape(20.dp))) {
                         val w = size.width.toInt(); val h = size.height.toInt()
                         if (w > 0 && h > 0) drawIntoCanvas { painter.draw(it.nativeCanvas, w, h, t * durMs, durMs, startMs, totalMs, assets, params) }
                     }
@@ -292,7 +309,19 @@ fun MotionPosterScreen(
                     if (background != null) VxChip("Hapus latar", false) { background = null }
                 }
             }
-            item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MotionStyle.values().forEach { s -> VxChip(s.label, s == style) { style = s } } } }
+            item {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (codeOnly) {
+                        VxChip("16:9 Layar Lebar", wideRatio) { wideRatio = true }
+                        VxChip("9:16 Vertikal", !wideRatio) { wideRatio = false }
+                        VxChip(if (keySound) "Suara Ketik: ON" else "Suara Ketik: OFF", keySound) { keySound = !keySound }
+                    } else {
+                        MotionStyle.values().filter { it != MotionStyle.CODE }.forEach { s ->
+                            VxChip(s.label, s == style) { style = s }
+                        }
+                    }
+                }
+            }
             item { MField("Judul", title) { title = it } }
             item { MField("Artis", artist) { artist = it } }
             item { SliderRow("Mulai", startSec.coerceAtMost(maxStart), 0f, maxOf(maxStart, 0.1f), "${startSec.toInt()} dtk") { startSec = it } }
@@ -337,7 +366,7 @@ fun MotionPosterScreen(
                                     val t0 = System.currentTimeMillis()
                                     val uri = MotionExporter.export(
                                         ctx, MotionPainter(ctx), assets, params, audioUri, startMs, durMs, totalMs,
-                                        w = if (hd) 1080 else 720, h = if (hd) 1920 else 1280, audioClip = clip,
+                                        w = if (codeOnly && wideRatio) (if (hd) 1920 else 1280) else (if (hd) 1080 else 720), h = if (codeOnly && wideRatio) (if (hd) 1080 else 720) else (if (hd) 1920 else 1280), audioClip = clip,
                                     ) { p ->
                                         progress = p
                                         if (p > 0.06f && p < 0.99f) {

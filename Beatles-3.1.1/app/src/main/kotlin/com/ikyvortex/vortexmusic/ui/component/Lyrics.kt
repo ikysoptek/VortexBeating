@@ -781,22 +781,23 @@ fun OriginalLyrics(
     var previewTextColor by remember { mutableStateOf(Color.White) }
     var previewSecondaryTextColor by remember { mutableStateOf(Color.White.copy(alpha = 0.7f)) }
 
-    var showChords by remember { mutableStateOf(false) }
-    var chordTranspose by remember { mutableIntStateOf(0) }
-    var chordLoading by remember { mutableStateOf(false) }
+    val showChords = com.ikyvortex.vortexmusic.lyrics.LyricsChordState.showChords
+    val chordTranspose = com.ikyvortex.vortexmusic.lyrics.LyricsChordState.transpose
+    val chordLoading = com.ikyvortex.vortexmusic.lyrics.LyricsChordState.loading
     var chordMap: Map<Int, String> by remember { mutableStateOf(emptyMap()) }
     LaunchedEffect(showChords, mediaMetadata?.id, lines) {
         if (!showChords) return@LaunchedEffect
         val meta = mediaMetadata ?: return@LaunchedEffect
         if (lines.isEmpty()) return@LaunchedEffect
-        chordLoading = true
+        com.ikyvortex.vortexmusic.lyrics.LyricsChordState.loading = true
         chordMap = com.ikyvortex.vortexmusic.lyrics.ChordProvider.getChordsForLyrics(
             mediaId = meta.id,
             title = meta.title,
             artist = meta.artists.joinToString(", ") { it.name },
             lines = lines.mapIndexed { idx, entry -> idx to entry.text }
         )
-        chordLoading = false
+        com.ikyvortex.vortexmusic.lyrics.LyricsChordState.hasChords = chordMap.isNotEmpty()
+        com.ikyvortex.vortexmusic.lyrics.LyricsChordState.loading = false
     }
     var isSelectionModeActive by rememberSaveable { mutableStateOf(false) }
     val selectedIndices = remember { mutableStateListOf<Int>() }

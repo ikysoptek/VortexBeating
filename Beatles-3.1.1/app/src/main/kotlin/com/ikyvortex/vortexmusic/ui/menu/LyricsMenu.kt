@@ -196,6 +196,35 @@ fun LyricsMenu(
         }
     }
 
+    if (showCodeVideoDialog) {
+        val meta = mediaMetadataProvider()
+        val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
+        val posterLyrics = remember(rawLyrics) {
+            if (rawLyrics.isNotBlank()) LyricsUtils.parseLyrics(rawLyrics).map { it.time to it.text } else emptyList()
+        }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showCodeVideoDialog = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                com.ikyvortex.vortexmusic.tools.MotionPosterScreen(
+                    initialTitle = meta.title,
+                    initialArtist = meta.artists.joinToString(", ") { it.name },
+                    initialThumbnailUrl = meta.thumbnailUrl,
+                    initialLyrics = posterLyrics,
+                    initialAudioUri = null,
+                    initialMediaId = meta.id,
+                    initialDurationMs = (meta.duration.toLong() * 1000L),
+                    codeOnly = true,
+                onDismiss = { showCodeVideoDialog = false },
+                )
+            }
+        }
+    }
+
     if (showLyricVideoDialog) {
         val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
         val parsedEntries = remember(rawLyrics) {
@@ -588,6 +617,21 @@ fun LyricsMenu(
                             },
                             onClick = {
                                 showMotionPosterDialog = true
+                            }
+                        )
+                    )
+
+                    add(
+                        Material3MenuItemData(
+                            title = { Text("Buat Video Kode JS") },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.movie),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                showCodeVideoDialog = true
                             }
                         )
                     )

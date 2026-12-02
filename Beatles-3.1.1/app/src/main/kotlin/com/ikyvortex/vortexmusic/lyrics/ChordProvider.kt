@@ -7,6 +7,19 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+object LyricsChordState {
+    var showChords by mutableStateOf(false)
+    var transpose by mutableIntStateOf(0)
+    var loading by mutableStateOf(false)
+    var hasChords by mutableStateOf(false)
+}
+
 object ChordProvider {
     private val cache = ConcurrentHashMap<String, Map<Int, String>>()
 

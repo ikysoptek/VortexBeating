@@ -2548,6 +2548,53 @@ fun BottomSheetPlayer(
                                                     )
                                                 }
 
+                                                // Tombol Chord Gitar + Transpose (-/+)
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    val chOn = com.ikyvortex.vortexmusic.lyrics.LyricsChordState.showChords
+                                                    val chLoad = com.ikyvortex.vortexmusic.lyrics.LyricsChordState.loading
+                                                    val chTr = com.ikyvortex.vortexmusic.lyrics.LyricsChordState.transpose
+                                                    Surface(
+                                                        onClick = {
+                                                            com.ikyvortex.vortexmusic.lyrics.LyricsChordState.showChords = !chOn
+                                                        },
+                                                        shape = RoundedCornerShape(50),
+                                                        color = if (chOn) Color(0xFF38BDF8).copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                                        border = BorderStroke(1.dp, if (chOn) Color(0xFF38BDF8) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                                                    ) {
+                                                        Text(
+                                                            text = when {
+                                                                chLoad -> "Chord..."
+                                                                chOn && chTr != 0 -> "Chord ${if (chTr > 0) "+" else ""}$chTr"
+                                                                else -> "Chord"
+                                                            },
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = if (chOn) Color(0xFF38BDF8) else MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                        )
+                                                    }
+                                                    if (chOn && com.ikyvortex.vortexmusic.lyrics.LyricsChordState.hasChords) {
+                                                        Surface(
+                                                            onClick = { com.ikyvortex.vortexmusic.lyrics.LyricsChordState.transpose = (chTr - 1).coerceAtLeast(-11) },
+                                                            shape = CircleShape,
+                                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                                        ) {
+                                                            Text("-", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+                                                        }
+                                                        Surface(
+                                                            onClick = { com.ikyvortex.vortexmusic.lyrics.LyricsChordState.transpose = (chTr + 1).coerceAtMost(11) },
+                                                            shape = CircleShape,
+                                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                                        ) {
+                                                            Text("+", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
+                                                        }
+                                                    }
+                                                }
+
                                                 // "Lirik Penuh" Pill Button
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,

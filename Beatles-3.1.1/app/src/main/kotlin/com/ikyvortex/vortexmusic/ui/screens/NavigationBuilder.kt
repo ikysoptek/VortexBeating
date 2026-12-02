@@ -139,6 +139,10 @@ fun NavGraphBuilder.navigationBuilder(
         com.ikyvortex.vortexmusic.tools.MotionPosterScreen(navController)
     }
 
+    composable("code_video") {
+        com.ikyvortex.vortexmusic.tools.MotionPosterScreen(navController, codeOnly = true)
+    }
+
     composable("mood_and_genres") {
         MoodAndGenresScreen(navController, scrollBehavior)
     }

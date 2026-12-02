@@ -280,7 +280,7 @@ class MotionPainter(private val ctx: Context) {
     private fun drawPastel3DCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams) {
         val isWide = w > h
         val u = min(w, h) / 720f
-        val curSongMs = startMs + tMs.toLong()
+        val curSongMs = startMs + tMs.toLong() + 120L
         val sec = tMs / 1000f
 
         // 1. Latar 3D off-white lembut seperti ruang studio putih di video referensi
@@ -403,9 +403,10 @@ class MotionPainter(private val ctx: Context) {
             for (i in from..activeIdx) {
                 val (lineMs, text) = rawLyrics[i]
                 val nextMs = rawLyrics.getOrNull(i + 1)?.first ?: (lineMs + 3200L)
-                val lineDur = (nextMs - lineMs).coerceIn(700L, 4500L)
+                val lineDur = (nextMs - lineMs).coerceIn(550L, 4200L)
+                val typeDurMs = (lineDur * 0.62f).toLong().coerceIn(380L, 2600L)
                 val elapsed = (curSongMs - lineMs).coerceAtLeast(0L)
-                val typeProg = if (i < activeIdx) 1f else (elapsed.toFloat() / (lineDur * 0.74f)).coerceIn(0.04f, 1f)
+                val typeProg = if (i < activeIdx) 1f else (elapsed.toFloat() / typeDurMs.toFloat()).coerceIn(0.02f, 1f)
                 if (i == activeIdx) {
                     val s = (elapsed.toFloat() / 360f).coerceIn(0f, 1f)
                     scrollEase = 1f - (1f - s) * (1f - s) * (1f - s)
@@ -897,7 +898,7 @@ class MotionPainter(private val ctx: Context) {
         if (m.codeTheme == 2) { drawPastel3DCanvas(c, w, h, tMs, durMs, startMs, m); return }
         val isWide = w > h
         val u = min(w, h) / 720f
-        val curSongMs = startMs + tMs.toLong()
+        val curSongMs = startMs + tMs.toLong() + 120L
         val isWarm = m.codeTheme == 1
         val isLight = m.codeTheme == 2
         val sec = tMs / 1000f
@@ -1087,10 +1088,11 @@ class MotionPainter(private val ctx: Context) {
             for (i in from..activeIdx) {
                 val (lineMs, text) = rawLyrics[i]
                 val nextMs = rawLyrics.getOrNull(i + 1)?.first ?: (lineMs + 3200L)
-                val lineDur = (nextMs - lineMs).coerceIn(700L, 4500L)
+                val lineDur = (nextMs - lineMs).coerceIn(550L, 4200L)
+                val typeDurMs = (lineDur * 0.62f).toLong().coerceIn(380L, 2600L)
                 val elapsed = (curSongMs - lineMs).coerceAtLeast(0L)
                 val typeProg = if (i < activeIdx) 1f
-                    else (elapsed.toFloat() / (lineDur * 0.72f)).coerceIn(0.04f, 1f)
+                    else (elapsed.toFloat() / typeDurMs.toFloat()).coerceIn(0.02f, 1f)
                 if (i == activeIdx) {
                     val s = (elapsed.toFloat() / 340f).coerceIn(0f, 1f)
                     scrollEase = 1f - (1f - s) * (1f - s) * (1f - s)
@@ -1872,18 +1874,21 @@ private object TypingAudioMixer {
                 val (lineMs, text) = realLyrics[i]
                 if (lineMs > startMs + durMs) break
                 val nextMs = realLyrics.getOrNull(i + 1)?.first ?: (lineMs + 3200L)
-                val lineDur = (nextMs - lineMs).coerceIn(700L, 4500L)
-                val typeEndMs = lineMs + (lineDur * 0.72f).toLong()
+                val lineDur = (nextMs - lineMs).coerceIn(550L, 4200L)
+                val typeDur = (lineDur * 0.62f).toLong().coerceIn(380L, 2600L)
+                val visualLineStart = lineMs - 120L
+                val typeEndMs = visualLineStart + typeDur
                 if (typeEndMs <= startMs) continue
 
-                val typeDur = (typeEndMs - lineMs).coerceAtLeast(200L)
-                val steps = text.length.coerceIn(4, 42)
-                val stepMs = max(55L, typeDur / steps)
-                var absT = lineMs
-                while (absT < typeEndMs) {
+                val steps = (text.length + 6).coerceIn(5, 36)
+                val stepF = max(52f, typeDur.toFloat() / steps.toFloat())
+                var kStep = 0
+                while (true) {
+                    val absT = visualLineStart + (kStep * stepF).toLong()
+                    if (absT >= typeEndMs) break
                     val relT = absT - startMs
                     if (relT in 0L until durMs) clickMs.add(relT)
-                    absT += stepMs
+                    kStep++
                 }
             }
             // Tambah suara ketikan jelas untuk animasi ketik Penutup Terminal di 2.6 detik terakhir

@@ -282,34 +282,39 @@ class MotionPainter(private val ctx: Context) {
         val u = min(w, h) / 720f
         val curSongMs = startMs + tMs.toLong()
         val isWarm = m.codeTheme == 1
+        val sec = tMs / 1000f
 
-        // 1. Latar gelap pekat + ambient glow terang
+        // 1. Latar gelap pekat + ambient glow sinematik terang
         c.drawColor(if (isWarm) Color.rgb(7, 5, 8) else Color.rgb(5, 7, 13))
         p.reset()
         p.shader = RadialGradient(
-            w * 0.52f, h * 0.48f, max(w, h) * 0.60f,
-            if (isWarm) intArrayOf(Color.argb(95, 225, 82, 32), Color.argb(40, 245, 158, 11), Color.TRANSPARENT)
-            else intArrayOf(Color.argb(90, 56, 189, 248), Color.argb(38, 139, 92, 246), Color.TRANSPARENT),
+            w * 0.50f, h * 0.46f, max(w, h) * 0.62f,
+            if (isWarm) intArrayOf(Color.argb(100, 235, 95, 35), Color.argb(42, 245, 158, 11), Color.TRANSPARENT)
+            else intArrayOf(Color.argb(95, 56, 189, 248), Color.argb(42, 168, 85, 247), Color.TRANSPARENT),
             floatArrayOf(0f, 0.52f, 1f),
             Shader.TileMode.CLAMP
         )
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
         p.shader = null
 
-        // 2. Partikel bokeh lembut (ringan & cepat)
-        val sec = tMs / 1000f
-        for (i in 0 until 16) {
+        // 2. Partikel bokeh melayang halus di latar
+        val multiColors = intArrayOf(
+            Color.rgb(56, 189, 248),   // cyan
+            Color.rgb(251, 191, 36),   // gold
+            Color.rgb(255, 107, 74),   // coral
+            Color.rgb(74, 222, 128),   // mint
+            Color.rgb(192, 132, 252),  // lavender
+            Color.rgb(244, 114, 182)   // pink
+        )
+        for (i in 0 until 20) {
             val seed = (i * 73 + 19) % 100
-            val px = ((seed * 0.01f + sec * (0.012f + (i % 4) * 0.004f)) % 1.08f - 0.04f) * w
-            val py = (((i * 37 % 100) * 0.01f - sec * (0.018f + (i % 3) * 0.006f)) % 1.0f + 1.0f) % 1.0f * h
-            val r = (2.4f + (i % 4) * 1.4f) * u
-            val pulseA = (45 + 45 * (0.5f + 0.5f * sin(sec * 2.5f + i))).toInt()
+            val px = ((seed * 0.01f + sec * (0.014f + (i % 4) * 0.004f)) % 1.08f - 0.04f) * w
+            val py = (((i * 37 % 100) * 0.01f - sec * (0.020f + (i % 3) * 0.006f)) % 1.0f + 1.0f) % 1.0f * h
+            val r = (2.2f + (i % 4) * 1.4f) * u
+            val pulseA = (48 + 48 * (0.5f + 0.5f * sin(sec * 2.6f + i))).toInt()
+            val col = multiColors[i % multiColors.size]
             p.reset()
-            p.color = if (isWarm) {
-                if (i % 2 == 0) Color.argb(pulseA, 251, 191, 36) else Color.argb(pulseA, 255, 107, 74)
-            } else {
-                if (i % 2 == 0) Color.argb(pulseA, 56, 189, 248) else Color.argb(pulseA, 167, 139, 250)
-            }
+            p.color = Color.argb(pulseA, Color.red(col), Color.green(col), Color.blue(col))
             c.drawCircle(px, py, r, p)
         }
 
@@ -323,7 +328,7 @@ class MotionPainter(private val ctx: Context) {
             idx
         } else -1
 
-        // Penutup Terminal HANYA muncul di 1.8 detik paling akhir (tidak memotong lagu)
+        // Penutup Terminal HANYA di 1.8 detik terakhir
         val outroDur = min(1800f, durMs * 0.16f).coerceAtLeast(1100f)
         val outroStart = (durMs - outroDur).coerceAtLeast(0f)
         val outroElapsed = (tMs - outroStart).coerceAtLeast(0f)
@@ -340,42 +345,9 @@ class MotionPainter(private val ctx: Context) {
         val boldMono = Typeface.create(mono, Typeface.BOLD)
         val wmReserveH = (if (isWide) 88f else 98f) * u
         val termPanelH = (if (isWide) 245f else 285f) * u
-
-        // 4. Kamera 3D Miring + Kedat-Kedut (micro-shake) saat mengetik
-        val isTypingNow = activeIdx >= 0 && slideEase < 0.05f && run {
-            val lMs = rawLyrics[activeIdx].first
-            val nMs = rawLyrics.getOrNull(activeIdx + 1)?.first ?: (lMs + 3200L)
-            val tDur = ((nMs - lMs).coerceIn(700L, 4500L) * 0.72f).toLong()
-            (curSongMs - lMs) in 0L until tDur
-        }
-        val shakeX = if (isTypingNow) sin(tMs * 0.065f) * 2.2f * u else 0f
-        val shakeY = if (isTypingNow) cos(tMs * 0.082f) * 2.0f * u else 0f
-        val tiltDeg = if (isWide) -3.4f else -3.8f
-        val camZoom = 1.03f + 0.012f * sin(sec * 0.9f)
-
-        c.save()
-        c.translate(w * 0.5f + shakeX, h * 0.46f + shakeY)
-        c.rotate(tiltDeg)
-        c.scale(camZoom, camZoom)
-        c.translate(-w * 0.5f, -h * 0.46f)
-
-        // 5. VS Code Tab Bar 3D di atas
         val leftM = 34f * u
-        val topPad = if (isWide) 32f * u else 58f * u
+        val topPad = if (isWide) 32f * u else 56f * u
         val tabH = (if (isWide) 42f else 40f) * u
-
-        tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 16f * u
-        val tabLabel = "$snakeTitle.js"
-        val tabW = tp.measureText(tabLabel) + 68f * u
-        p.reset(); p.color = Color.argb(235, 22, 25, 38)
-        c.drawRoundRect(RectF(leftM, topPad, leftM + tabW, topPad + tabH), 10f * u, 10f * u, p)
-        p.color = if (isWarm) Color.rgb(251, 146, 60) else Color.rgb(56, 189, 248)
-        c.drawRect(leftM + 6f * u, topPad, leftM + tabW - 6f * u, topPad + 3.5f * u, p)
-        tp.color = Color.rgb(250, 204, 21); tp.textSize = 14f * u
-        c.drawText("JS", leftM + 14f * u, topPad + tabH * 0.64f, tp)
-        tp.color = Color.rgb(248, 250, 252); tp.textSize = 16f * u
-        c.drawText(tabLabel, leftM + 42f * u, topPad + tabH * 0.64f, tp)
-
         val topSafeY = topPad + tabH + 22f * u
         val bottomSafeY = h - wmReserveH - (termPanelH * slideEase)
 
@@ -384,38 +356,47 @@ class MotionPainter(private val ctx: Context) {
             return if (cleaned.isNotEmpty()) cleaned else fallback
         }
 
-        // Badge argumen inline seperti referensi video_3
-        val badges = arrayOf(
-            "⚡ beat synced" to Color.rgb(56, 189, 248),
-            "🔥 hot reload" to Color.rgb(251, 146, 60),
-            "♥ signal locked" to Color.rgb(244, 114, 182),
-            "✓ 100% sync" to Color.rgb(74, 222, 128),
-            "⚠ infinite" to Color.rgb(250, 204, 21)
-        )
+        // Token: (teks, warna, squiggly: 0/1/2, highlightBoxColor: 0 = none)
+        class CodeTok(val txt: String, val col: Int, val sq: Int = 0, val hl: Int = 0)
 
-        fun tokenizeLyric(line: String, lineIdx: Int): List<Triple<String, Int, Int>> {
+        fun tokenizeLyric(line: String, lineIdx: Int): List<CodeTok> {
             val words = line.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
             if (words.isEmpty()) return emptyList()
             val cWhite = Color.rgb(255, 255, 255)
-            val cKw = Color.rgb(255, 115, 82)
-            val cFn = Color.rgb(255, 218, 108)
-            val cStr = if (isWarm) Color.rgb(255, 168, 76) else Color.rgb(72, 212, 255)
+            val cCoral = Color.rgb(255, 110, 82)
+            val cGold = Color.rgb(255, 214, 92)
+            val cCyan = Color.rgb(64, 216, 255)
+            val cMint = Color.rgb(74, 222, 128)
+            val cPink = Color.rgb(244, 114, 182)
+            val cLav = Color.rgb(196, 148, 255)
             val cSym = Color.rgb(196, 210, 228)
-            val sq = if (lineIdx % 3 == 0) 1 else if (lineIdx % 5 == 0) 2 else 0
+
+            val fnPalette = intArrayOf(cGold, cCyan, cMint, cLav, cPink)
+            val strPalette = intArrayOf(cCyan, cPink, cGold, cMint, cCoral)
+            val cFn = fnPalette[lineIdx % fnPalette.size]
+            val cStr = strPalette[(lineIdx + 2) % strPalette.size]
+            val sq = if (lineIdx % 3 == 0) 1 else if (lineIdx % 4 == 0) 2 else 0
+            val hlColor = when (lineIdx % 5) {
+                1 -> Color.rgb(45, 212, 191)   // teal box
+                3 -> Color.rgb(74, 222, 128)   // green box
+                4 -> Color.rgb(251, 191, 36)   // gold box
+                else -> 0
+            }
+
             return when (words.size) {
                 1 -> listOf(
-                    Triple("await", cKw, 0), Triple(" ", cSym, 0),
-                    Triple("sing", cFn, sq), Triple("(", cSym, 0),
-                    Triple("'" + words[0].replace("'", "") + "'", cStr, 0), Triple(");", cSym, 0)
+                    CodeTok("await", cCoral), CodeTok(" ", cSym),
+                    CodeTok("sing", cFn, sq), CodeTok("(", cSym),
+                    CodeTok("'" + words[0].replace("'", "") + "'", cStr, 0, hlColor), CodeTok(");", cSym)
                 )
                 2 -> listOf(
-                    Triple(cleanIdent(words[0], "feel"), cWhite, sq), Triple(".", cSym, 0),
-                    Triple(cleanIdent(words[1], "now"), cFn, 0), Triple("();", cSym, 0)
+                    CodeTok(cleanIdent(words[0], "feel"), cWhite, sq), CodeTok(".", cSym),
+                    CodeTok(cleanIdent(words[1], "now"), cFn, 0, hlColor), CodeTok("();", cSym)
                 )
                 3 -> listOf(
-                    Triple(cleanIdent(words[0], "feel"), cWhite, 0), Triple(".", cSym, 0),
-                    Triple(cleanIdent(words[1], "say"), cFn, sq), Triple("(", cSym, 0),
-                    Triple("'" + words[2].replace("'", "") + "'", cStr, 0), Triple(");", cSym, 0)
+                    CodeTok(cleanIdent(words[0], "feel"), cWhite), CodeTok(".", cSym),
+                    CodeTok(cleanIdent(words[1], "say"), cFn, sq, hlColor), CodeTok("(", cSym),
+                    CodeTok("'" + words[2].replace("'", "") + "'", cStr), CodeTok(");", cSym)
                 )
                 else -> {
                     val obj = cleanIdent(words[0], "feel")
@@ -423,20 +404,34 @@ class MotionPainter(private val ctx: Context) {
                     val m2 = cleanIdent(words[2], "").replaceFirstChar { it.uppercase() }
                     val rest = words.drop(3).joinToString(" ").replace("'", "")
                     listOf(
-                        Triple(obj, cWhite, if (sq == 2) 2 else 0), Triple(".", cSym, 0),
-                        Triple((m1 + m2).ifBlank { "echo" }, cFn, if (sq == 1) 1 else 0),
-                        Triple("(", cSym, 0), Triple("'" + rest + "'", cStr, 0), Triple(");", cSym, 0)
+                        CodeTok(obj, cWhite, if (sq == 2) 2 else 0), CodeTok(".", cSym),
+                        CodeTok((m1 + m2).ifBlank { "echo" }, cFn, if (sq == 1) 1 else 0, hlColor),
+                        CodeTok("(", cSym), CodeTok("'" + rest + "'", cStr), CodeTok(");", cSym)
                     )
                 }
             }
         }
 
-        val entries = ArrayList<Triple<Int, List<Triple<String, Int, Int>>, Float>>()
-        entries.add(Triple(1, listOf(
-            Triple("async function ", Color.rgb(255, 115, 82), 0),
-            Triple(camelTitle, Color.rgb(255, 218, 108), 0),
-            Triple("() {", Color.rgb(196, 210, 228), 0)
-        ), 1f))
+        // Bangun daftar baris (1 baris = 1 baris utuh, slide horizontal mulus saat panjang!)
+        class LineEntry(
+            val lineNum: Int,
+            val tokens: List<CodeTok>,
+            val typeProg: Float,
+            val rawText: String,
+            val isActive: Boolean,
+            val alpha: Int
+        )
+
+        val entries = ArrayList<LineEntry>()
+        entries.add(LineEntry(
+            1,
+            listOf(
+                CodeTok("async function ", Color.rgb(255, 110, 82)),
+                CodeTok(camelTitle, Color.rgb(255, 214, 92)),
+                CodeTok("() {", Color.rgb(196, 210, 228))
+            ),
+            1f, m.title, activeIdx < 0 && slideEase < 0.25f, if (activeIdx < 0) 255 else 155
+        ))
 
         var scrollEase = 1f
         if (activeIdx >= 0) {
@@ -449,176 +444,248 @@ class MotionPainter(private val ctx: Context) {
                 val typeProg = if (i < activeIdx) 1f
                     else (elapsed.toFloat() / (lineDur * 0.72f)).coerceIn(0.04f, 1f)
                 if (i == activeIdx) {
-                    val s = (elapsed.toFloat() / 240f).coerceIn(0f, 1f)
+                    val s = (elapsed.toFloat() / 260f).coerceIn(0f, 1f)
                     scrollEase = 1f - (1f - s) * (1f - s) * (1f - s)
                 }
-                entries.add(Triple(i + 2, tokenizeLyric(text, i), typeProg))
+                val isAct = (i == activeIdx) && slideEase < 0.25f
+                val dist = activeIdx - i
+                val alpha = when {
+                    isAct -> 255
+                    dist == 1 -> 190
+                    dist == 2 -> 120
+                    else -> 65
+                }
+                entries.add(LineEntry(i + 2, tokenizeLyric(text, i), typeProg, text, isAct, alpha))
             }
         }
 
-        val codeFontSize = (if (isWide) 32f else 25.5f) * u
-        val subLineGap = codeFontSize * 1.42f
-        val entryGap = codeFontSize * 0.78f
+        val codeFontSize = (if (isWide) 33f else 26.5f) * u
+        val lineStepY = codeFontSize * 1.72f
         val codeStartX = leftM + (if (isWide) 48f else 42f) * u
-        val maxCodeW = w - codeStartX - leftM - 16f * u
-
         tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = codeFontSize
 
-        class VisualEntry(
-            val lineNum: Int,
-            val subLines: List<List<Triple<String, Int, Int>>>,
-            val isActive: Boolean,
-            val alpha: Int,
-            val height: Float,
-            val typeProg: Float
+        // Hitung posisi X kursor aktif untuk Smooth Horizontal Slide (auto-pan ke kanan saat baris panjang!)
+        var activeCursorRawX = codeStartX
+        entries.lastOrNull()?.let { act ->
+            val fullLen = act.tokens.sumOf { it.txt.length }
+            var charsLeft = max(1, (fullLen * act.typeProg).toInt())
+            var cx = codeStartX
+            for (tk in act.tokens) {
+                if (charsLeft <= 0) break
+                val drawStr = if (tk.txt.length <= charsLeft) tk.txt else tk.txt.substring(0, charsLeft)
+                charsLeft -= drawStr.length
+                cx += tp.measureText(drawStr)
+            }
+            activeCursorRawX = cx
+        }
+        val rightLimitX = w * 0.78f
+        val panX = if (activeCursorRawX > rightLimitX) -(activeCursorRawX - rightLimitX) else 0f
+
+        // 4. Kamera 3D Miring Tenang (TANPA getaran!)
+        val tiltDeg = if (isWide) -3.0f else -3.4f
+        val camZoom = 1.03f + 0.008f * sin(sec * 0.8f)
+
+        c.save()
+        c.translate(w * 0.5f, h * 0.46f)
+        c.rotate(tiltDeg)
+        c.scale(camZoom, camZoom)
+        c.translate(-w * 0.5f, -h * 0.46f)
+
+        // 5. VS Code Tab Bar 3D di atas
+        tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 16f * u
+        val tabLabel = "$snakeTitle.js"
+        val tabW = tp.measureText(tabLabel) + 68f * u
+        p.reset(); p.color = Color.argb(235, 22, 25, 38)
+        c.drawRoundRect(RectF(leftM, topPad, leftM + tabW, topPad + tabH), 10f * u, 10f * u, p)
+        p.color = if (isWarm) Color.rgb(251, 146, 60) else Color.rgb(56, 189, 248)
+        c.drawRect(leftM + 6f * u, topPad, leftM + tabW - 6f * u, topPad + 3.5f * u, p)
+        tp.color = Color.rgb(250, 204, 21); tp.textSize = 14f * u
+        c.drawText("JS", leftM + 14f * u, topPad + tabH * 0.64f, tp)
+        tp.color = Color.rgb(248, 250, 252); tp.textSize = 16f * u
+        c.drawText(tabLabel, leftM + 42f * u, topPad + tabH * 0.64f, tp)
+
+        // Pill diagnostic inline seperti foto 11
+        val diagPills = arrayOf(
+            Pair("⚠ ts(6133): tak pernah dibaca", Color.rgb(245, 158, 11)),
+            Pair("⊗ galat: tak terdefinisi", Color.rgb(239, 68, 68)),
+            Pair("⚠ bocor memori", Color.rgb(245, 158, 11)),
+            Pair("✓ sinkron 100%", Color.rgb(34, 197, 94))
         )
 
-        val visuals = ArrayList<VisualEntry>()
-        entries.forEachIndexed { idx, (lineNum, tokens, typeProg) ->
-            val isActive = idx == entries.lastIndex && slideEase < 0.25f
-            val dist = entries.lastIndex - idx
-            val alpha = when {
-                isActive -> 255
-                dist == 1 -> 185
-                dist == 2 -> 115
-                else -> 60
-            }
-            val fullLen = tokens.sumOf { it.first.length }
-            var charsLeft = max(1, (fullLen * typeProg).toInt())
-
-            val subLines = ArrayList<MutableList<Triple<String, Int, Int>>>()
-            var currentSub = ArrayList<Triple<String, Int, Int>>()
-            var curW = 0f
-
-            for ((tok, col, sq) in tokens) {
-                if (charsLeft <= 0) break
-                val drawStr = if (tok.length <= charsLeft) tok else tok.substring(0, charsLeft)
-                charsLeft -= drawStr.length
-                val pieces = if (drawStr.contains(" ")) drawStr.split(" ").mapIndexed { pi, part -> if (pi == 0) part else " $part" } else listOf(drawStr)
-                for (piece in pieces) {
-                    val tw = tp.measureText(piece)
-                    if (curW + tw > maxCodeW && currentSub.isNotEmpty()) {
-                        subLines.add(currentSub)
-                        currentSub = ArrayList()
-                        curW = 24f * u
-                    }
-                    currentSub.add(Triple(piece, col, sq))
-                    curW += tw
-                }
-            }
-            if (currentSub.isNotEmpty()) subLines.add(currentSub)
-            val totalH = subLines.size * subLineGap + entryGap
-            visuals.add(VisualEntry(lineNum, subLines, isActive, alpha, totalH, typeProg))
-        }
-
-        // 6. Render kode 3D (tanpa setShadowLayer agar render 4x lebih cepat!)
+        // 6. Render kode 1 baris utuh + smooth horizontal panX + event VS Code
         c.save()
         c.clipRect(0f, topSafeY, w.toFloat(), bottomSafeY)
 
-        val blockH = visuals.sumOf { it.height.toDouble() }.toFloat()
-        val scrollOffset = (1f - scrollEase) * subLineGap * 0.75f
+        val blockH = entries.size * lineStepY
+        val scrollOffset = (1f - scrollEase) * lineStepY * 0.72f
         val areaCenterY = (topSafeY + bottomSafeY) * 0.5f
-        var curY = max(topSafeY + codeFontSize + 12f * u, areaCenterY - blockH * 0.5f + codeFontSize + scrollOffset)
+        var curY = max(topSafeY + codeFontSize + 14f * u, areaCenterY - blockH * 0.5f + codeFontSize + scrollOffset)
 
-        for (ve in visuals) {
-            if (ve.isActive) {
+        for (le in entries) {
+            if (le.isActive) {
                 val barTop = curY - codeFontSize * 1.02f
-                val barBot = curY + (ve.subLines.size - 1) * subLineGap + codeFontSize * 0.42f
-                p.reset(); p.color = Color.argb(105, 48, 54, 82)
+                val barBot = curY + codeFontSize * 0.44f
+                p.reset(); p.color = Color.argb(105, 48, 54, 84)
                 c.drawRect(0f, barTop, w.toFloat(), barBot, p)
-                p.color = if (isWarm) Color.argb(120, 251, 146, 60) else Color.argb(120, 56, 189, 248)
+                p.color = if (isWarm) Color.argb(130, 251, 146, 60) else Color.argb(130, 56, 189, 248)
                 p.strokeWidth = 1.6f * u
                 c.drawLine(0f, barTop, w.toFloat(), barTop, p)
                 c.drawLine(0f, barBot, w.toFloat(), barBot, p)
             }
 
+            // Nomor baris ikut bergeser halus
+            val rowPanX = if (le.isActive) panX else panX * 0.35f
             tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = (if (isWide) 18f else 16f) * u
-            tp.color = Color.argb(if (ve.isActive) 225 else (ve.alpha * 0.55f).toInt(), 148, 163, 184)
-            c.drawText("%02d".format(ve.lineNum), leftM, curY, tp)
+            tp.color = Color.argb(if (le.isActive) 225 else (le.alpha * 0.55f).toInt(), 148, 163, 184)
+            c.drawText("%02d".format(le.lineNum), leftM + rowPanX, curY, tp)
 
             tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = codeFontSize
-            var lastX = codeStartX
-            var lastY = curY
+            val fullLen = le.tokens.sumOf { it.txt.length }
+            var charsLeft = max(1, (fullLen * le.typeProg).toInt())
+            var x = codeStartX + rowPanX
 
-            ve.subLines.forEachIndexed { sIdx, segs ->
-                var x = if (sIdx == 0) codeStartX else codeStartX + 24f * u
-                val y = curY + sIdx * subLineGap
-                for ((txt, col, sq) in segs) {
-                    val tw = tp.measureText(txt)
-                    tp.color = Color.argb(ve.alpha, Color.red(col), Color.green(col), Color.blue(col))
-                    c.drawText(txt, x, y, tp)
+            for (tk in le.tokens) {
+                if (charsLeft <= 0) break
+                val drawStr = if (tk.txt.length <= charsLeft) tk.txt else tk.txt.substring(0, charsLeft)
+                charsLeft -= drawStr.length
+                val tw = tp.measureText(drawStr)
 
-                    if (sq > 0 && tw > 10f * u) {
-                        val sqPath = Path()
-                        val sqY = y + 6f * u
-                        val amp = 2.8f * u
-                        val step = 6f * u
-                        sqPath.moveTo(x, sqY)
-                        var sx = x
-                        var up = true
-                        while (sx < x + tw) {
-                            val nx = min(x + tw, sx + step)
-                            sqPath.lineTo(nx, sqY + if (up) -amp else amp)
-                            sx = nx
-                            up = !up
-                        }
-                        p.reset(); p.style = Paint.Style.STROKE; p.strokeWidth = 2.2f * u
-                        p.color = if (sq == 2) Color.argb(ve.alpha, 255, 85, 85) else Color.argb(ve.alpha, 250, 204, 21)
-                        c.drawPath(sqPath, p)
-                        p.style = Paint.Style.FILL
-                    }
-                    x += tw
+                // Event Token Highlight Box (seperti 'toughest' / 'christmas' di foto 11 & 14)
+                if (tk.hl != 0 && tw > 10f * u) {
+                    val hlRect = RectF(x - 4f * u, curY - codeFontSize * 0.88f, x + tw + 4f * u, curY + codeFontSize * 0.24f)
+                    p.reset()
+                    p.color = Color.argb((le.alpha * 0.32f).toInt(), Color.red(tk.hl), Color.green(tk.hl), Color.blue(tk.hl))
+                    c.drawRoundRect(hlRect, 7f * u, 7f * u, p)
                 }
-                lastX = x
-                lastY = y
-            }
 
-            // Badge argumen inline di kanan baris jika baris selesai diketik
-            if (ve.lineNum > 1 && ve.typeProg >= 0.95f && ve.lineNum % 2 == 0) {
-                val (bTxt, bCol) = badges[ve.lineNum % badges.size]
-                tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 13.5f * u
-                val bw = tp.measureText(bTxt) + 18f * u
-                if (lastX + 14f * u + bw < w - 16f * u) {
-                    val bx = lastX + 14f * u
-                    val bRect = RectF(bx, lastY - 19f * u, bx + bw, lastY + 5f * u)
-                    p.reset(); p.color = Color.argb((ve.alpha * 0.22f).toInt(), Color.red(bCol), Color.green(bCol), Color.blue(bCol))
-                    c.drawRoundRect(bRect, 6f * u, 6f * u, p)
-                    p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f * u
-                    p.color = Color.argb((ve.alpha * 0.7f).toInt(), Color.red(bCol), Color.green(bCol), Color.blue(bCol))
-                    c.drawRoundRect(bRect, 6f * u, 6f * u, p)
+                // Event Matching Bracket Box pada '(' dan ')' seperti foto 14
+                if ((drawStr == "(" || drawStr.startsWith(")")) && le.isActive) {
+                    val brRect = RectF(x - 2f * u, curY - codeFontSize * 0.86f, x + tp.measureText("(") + 2f * u, curY + codeFontSize * 0.22f)
+                    p.reset(); p.color = Color.argb(75, 255, 255, 255)
+                    c.drawRoundRect(brRect, 4f * u, 4f * u, p)
+                    p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f * u; p.color = Color.argb(180, 255, 255, 255)
+                    c.drawRoundRect(brRect, 4f * u, 4f * u, p)
                     p.style = Paint.Style.FILL
-                    tp.color = Color.argb(ve.alpha, Color.red(bCol), Color.green(bCol), Color.blue(bCol))
-                    c.drawText(bTxt, bx + 9f * u, lastY - 3f * u, tp)
                 }
+
+                tp.color = Color.argb(le.alpha, Color.red(tk.col), Color.green(tk.col), Color.blue(tk.col))
+                c.drawText(drawStr, x, curY, tp)
+
+                // Garis bergerigi (squiggly) khas VS Code
+                if (tk.sq > 0 && tw > 10f * u) {
+                    val sqPath = Path()
+                    val sqY = curY + 6f * u
+                    val amp = 2.8f * u
+                    val step = 6f * u
+                    sqPath.moveTo(x, sqY)
+                    var sx = x
+                    var up = true
+                    while (sx < x + tw) {
+                        val nx = min(x + tw, sx + step)
+                        sqPath.lineTo(nx, sqY + if (up) -amp else amp)
+                        sx = nx
+                        up = !up
+                    }
+                    p.reset(); p.style = Paint.Style.STROKE; p.strokeWidth = 2.2f * u
+                    p.color = if (tk.sq == 2) Color.argb(le.alpha, 255, 85, 85) else Color.argb(le.alpha, 250, 204, 21)
+                    c.drawPath(sqPath, p)
+                    p.style = Paint.Style.FILL
+                }
+                x += tw
             }
 
-            // Bloom cahaya terang + kursor menyala di titik ketikan aktif
-            if (ve.isActive) {
-                val blink = 0.70f + 0.30f * sin(tMs * 0.014f)
-                val glowR = 130f * u
+            // Event Inline Warning/Error Pill di kanan baris (seperti foto 11)
+            if (le.lineNum > 1 && le.typeProg >= 0.92f && le.lineNum % 2 == 0) {
+                val (dTxt, dCol) = diagPills[le.lineNum % diagPills.size]
+                tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 13.5f * u
+                val dw = tp.measureText(dTxt) + 20f * u
+                val dx = x + 16f * u
+                val dRect = RectF(dx, curY - 19f * u, dx + dw, curY + 6f * u)
+                p.reset(); p.color = Color.argb((le.alpha * 0.85f).toInt(), Color.red(dCol), Color.green(dCol), Color.blue(dCol))
+                c.drawRoundRect(dRect, 6f * u, 6f * u, p)
+                tp.color = Color.argb(le.alpha, 15, 17, 24)
+                c.drawText(dTxt, dx + 10f * u, curY - 2f * u, tp)
+            }
+
+            // Bloom cahaya terang + partikel kursor + event Tab / Autocomplete di bawah kursor aktif
+            if (le.isActive) {
+                val blink = 0.72f + 0.28f * sin(tMs * 0.013f)
+                val glowR = 145f * u
                 p.reset()
                 p.shader = RadialGradient(
-                    lastX + 6f * u, lastY - codeFontSize * 0.35f, glowR,
-                    if (isWarm) intArrayOf(Color.argb((210 * blink).toInt(), 255, 215, 110), Color.argb((110 * blink).toInt(), 255, 107, 50), Color.TRANSPARENT)
-                    else intArrayOf(Color.argb((210 * blink).toInt(), 165, 240, 255), Color.argb((110 * blink).toInt(), 56, 189, 248), Color.TRANSPARENT),
-                    floatArrayOf(0f, 0.45f, 1f),
+                    x + 6f * u, curY - codeFontSize * 0.35f, glowR,
+                    if (isWarm) intArrayOf(Color.argb((220 * blink).toInt(), 255, 225, 130), Color.argb((120 * blink).toInt(), 255, 120, 45), Color.TRANSPARENT)
+                    else intArrayOf(Color.argb((220 * blink).toInt(), 185, 245, 255), Color.argb((120 * blink).toInt(), 56, 189, 248), Color.TRANSPARENT),
+                    floatArrayOf(0f, 0.42f, 1f),
                     Shader.TileMode.CLAMP
                 )
-                c.drawCircle(lastX + 6f * u, lastY - codeFontSize * 0.35f, glowR, p)
+                c.drawCircle(x + 6f * u, curY - codeFontSize * 0.35f, glowR, p)
                 p.shader = null
 
-                p.color = Color.argb((255 * blink).toInt(), 255, 252, 235)
+                // Percikan partikel lembut di sekitar kursor saat lirik bergerak
+                if (le.typeProg < 0.98f) {
+                    for (sp in 0 until 6) {
+                        val ang = sec * 5.5f + sp * 1.05f
+                        val distP = (14f + (sp % 3) * 14f + (sec * 40f + sp * 11f) % 24f) * u
+                        val sx = x + cos(ang) * distP
+                        val sy = curY - codeFontSize * 0.35f + sin(ang) * distP * 0.75f
+                        val sc = multiColors[(le.lineNum + sp) % multiColors.size]
+                        p.reset(); p.color = Color.argb(185, Color.red(sc), Color.green(sc), Color.blue(sc))
+                        c.drawCircle(sx, sy, (2.2f + (sp % 2) * 1.3f) * u, p)
+                    }
+                }
+
+                // Kursor menyala
+                p.color = Color.argb((255 * blink).toInt(), 255, 252, 238)
                 c.drawRoundRect(
-                    RectF(lastX + 4f * u, lastY - codeFontSize * 0.88f, lastX + 11.5f * u, lastY + 5f * u),
+                    RectF(x + 4f * u, curY - codeFontSize * 0.88f, x + 11.5f * u, curY + 5f * u),
                     3f * u, 3f * u, p
                 )
+
+                // Event 1: Hint tombol [ Tab ] di bawah kursor (seperti foto 13)
+                if (le.lineNum % 3 == 0 && le.typeProg in 0.25f..0.85f) {
+                    val tabBox = RectF(x - 24f * u, curY + 14f * u, x + 36f * u, curY + 40f * u)
+                    p.reset(); p.color = Color.argb(220, 22, 25, 38)
+                    c.drawRoundRect(tabBox, 7f * u, 7f * u, p)
+                    p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * u; p.color = Color.argb(190, 248, 250, 252)
+                    c.drawRoundRect(tabBox, 7f * u, 7f * u, p)
+                    p.style = Paint.Style.FILL
+                    tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 13.5f * u
+                    tp.color = Color.rgb(248, 250, 252)
+                    c.drawText("Tab", tabBox.left + 16f * u, tabBox.top + 18f * u, tp)
+                }
+
+                // Event 2: Popup Autocomplete IntelliSense di bawah kursor (seperti foto 12)
+                if (le.lineNum % 3 == 2 && le.typeProg in 0.22f..0.78f) {
+                    val ws = le.rawText.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+                    val s1Txt = cleanIdent(ws.getOrNull(0) ?: "feel", "feel").take(12)
+                    val s2Txt = cleanIdent(ws.getOrNull(1) ?: "echo", "echo").take(12)
+                    val s3Txt = cleanIdent(ws.getOrNull(2) ?: "sync", "sync").take(12)
+                    val popW = 148f * u
+                    val popH = 82f * u
+                    val popX = max(leftM, min(x - 20f * u, w - popW - 20f * u))
+                    val popY = curY + 14f * u
+                    val popRect = RectF(popX, popY, popX + popW, popY + popH)
+                    p.reset(); p.color = Color.argb(235, 16, 18, 28)
+                    c.drawRoundRect(popRect, 8f * u, 8f * u, p)
+                    p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f * u; p.color = Color.argb(150, 250, 204, 21)
+                    c.drawRoundRect(popRect, 8f * u, 8f * u, p)
+                    p.style = Paint.Style.FILL
+                    // Baris 1 tersorot
+                    p.color = Color.argb(85, 250, 204, 21)
+                    c.drawRoundRect(RectF(popX + 4f * u, popY + 4f * u, popX + popW - 4f * u, popY + 28f * u), 4f * u, 4f * u, p)
+                    tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 13.5f * u
+                    tp.color = Color.rgb(250, 204, 21); c.drawText("ƒ $s1Txt", popX + 12f * u, popY + 21f * u, tp)
+                    tp.color = Color.rgb(64, 216, 255); c.drawText("□ $s2Txt", popX + 12f * u, popY + 46f * u, tp)
+                    tp.color = Color.rgb(196, 148, 255); c.drawText("◆ $s3Txt", popX + 12f * u, popY + 71f * u, tp)
+                }
             }
-            curY += ve.height
+            curY += lineStepY
         }
         c.restore()
         c.restore() // tutup rotasi 3D kamera
 
-        // 7. Penutup Terminal VS Code (HANYA di 1.8 detik paling akhir setelah lagu selesai)
+        // 7. Penutup Terminal VS Code (HANYA di 1.8 detik paling akhir)
         if (slideEase > 0.01f) {
             val termTop = h - wmReserveH - (termPanelH * slideEase)
             val termBot = h - wmReserveH
@@ -981,7 +1048,7 @@ private object TypingAudioMixer {
                 val noise = ((rng ushr 16) and 0x7FFF) / 16384f - 1f
                 val env = exp(-k / (sr * 0.0032f)).toFloat()
                 val thock = sin(2.0 * PI * 320.0 * k / sr).toFloat() * exp(-k / (sr * 0.0045f)).toFloat()
-                clickWave[k] = (noise * 0.45f + thock * 0.55f) * env * 0.58f
+                clickWave[k] = (noise * 0.42f + thock * 0.58f) * env * 0.32f
             }
 
             dec = MediaCodec.createDecoderByType(mime).also { it.configure(fmt, null, null, 0); it.start() }
@@ -1070,7 +1137,7 @@ private object TypingAudioMixer {
                                     val sLo = bytes[bOff].toInt() and 0xFF
                                     val sHi = bytes[bOff + 1].toInt() shl 8
                                     val orig = (sLo or sHi).toShort().toInt()
-                                    val mixed = ((orig * 0.60f).toInt() + add).coerceIn(-32768, 32767)
+                                    val mixed = ((orig * 0.72f).toInt() + add).coerceIn(-32768, 32767)
                                     bytes[bOff] = (mixed and 0xFF).toByte()
                                     bytes[bOff + 1] = ((mixed ushr 8) and 0xFF).toByte()
                                 }

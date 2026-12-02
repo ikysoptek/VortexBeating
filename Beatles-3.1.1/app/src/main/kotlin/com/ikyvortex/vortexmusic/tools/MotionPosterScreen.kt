@@ -112,6 +112,12 @@ fun MotionPosterScreen(
     var cover by remember { mutableStateOf<Bitmap?>(null) }
     var background by remember { mutableStateOf<Bitmap?>(null) }
     var audioUri by remember { mutableStateOf<Uri?>(initialAudioUri) }
+    var selectedMediaId by remember { mutableStateOf<String?>(initialMediaId) }
+    var lyricsList by remember { mutableStateOf(initialLyrics) }
+    var showSongSearch by remember { mutableStateOf(false) }
+    var songQuery by remember { mutableStateOf("") }
+    var songSearching by remember { mutableStateOf(false) }
+    var songResults by remember { mutableStateOf<List<com.ikyvortex.innertube.models.SongItem>>(emptyList()) }
     var totalMs by remember { mutableLongStateOf(initialDurationMs.takeIf { it > 0 } ?: 180_000L) }
     val playerConnection = com.ikyvortex.vortexmusic.LocalPlayerConnection.current
     var startSec by remember { mutableFloatStateOf(initialStartSec.coerceAtLeast(0f)) }
@@ -158,7 +164,7 @@ fun MotionPosterScreen(
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { cover = decodeBitmap(ctx, uri, 1000) } }
     val bgPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { background = decodeBitmap(ctx, uri, 1600) } }
 
-    params.title = title.ifBlank { "Judul Lagu" }; params.artist = artist.ifBlank { "Artis" }; params.style = style
+    params.title = title.ifBlank { "Judul Lagu" }; params.artist = artist.ifBlank { "Artis" }; params.style = style; params.lyrics = lyricsList
     params.cardWidth = cardW; params.corner = corner; params.glow = glow; params.blur = blur; params.dim = dim; params.bpm = bpm
 
     val durMs = (durSec * 1000).toLong()
@@ -168,6 +174,104 @@ fun MotionPosterScreen(
 
     val anim = rememberInfiniteTransition(label = "poster")
     val t by anim.animateFloat(0f, 1f, infiniteRepeatable(tween(durMs.toInt().coerceAtLeast(1000), easing = LinearEasing), RepeatMode.Restart), label = "t")
+
+
+    if (showSongSearch) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showSongSearch = false },
+            title = { Text("Cari Lagu di Vortex Music", fontFamily = SoftSansFont, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .crystalLiquidGlassSurface(shape = RoundedCornerShape(12.dp))
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            if (songQuery.isEmpty()) Text("Ketik judul / artis...", color = vxSub(), fontSize = 13.sp)
+                            BasicTextField(
+                                value = songQuery,
+                                onValueChange = { songQuery = it },
+                                singleLine = true,
+                                textStyle = TextStyle(color = vxFg(), fontSize = 14.sp, fontFamily = SoftSansFont),
+                                cursorBrush = SolidColor(vxFg()),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        VxChip(if (songSearching) "..." else "Cari", true) {
+                            val q = songQuery.trim()
+                            if (q.isNotEmpty() && !songSearching) {
+                                songSearching = true
+                                scope.launch {
+                                    songResults = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            com.ikyvortex.innertube.YouTube.search(
+                                                q,
+                                                com.ikyvortex.innertube.YouTube.SearchFilter.FILTER_SONG
+                                            ).getOrNull()?.items?.filterIsInstance<com.ikyvortex.innertube.models.SongItem>().orEmpty()
+                                        }.getOrDefault(emptyList())
+                                    }
+                                    songSearching = false
+                                }
+                            }
+                        }
+                    }
+                    LazyColumn(Modifier.height(280.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(songResults.size) { idx ->
+                            val item = songResults[idx]
+                            val artName = item.artists.joinToString(", ") { it.name }.ifBlank { "Artis" }
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        selectedMediaId = item.id
+                                        audioUri = null
+                                        title = item.title
+                                        artist = artName
+                                        totalMs = ((item.duration ?: 180).toLong() * 1000L).coerceAtLeast(30_000L)
+                                        startSec = 0f
+                                        showSongSearch = false
+                                        status = "Memuat sampul & lirik tersinkron…"
+                                        scope.launch {
+                                            val thumb = item.thumbnail
+                                            if (thumb.isNotBlank()) {
+                                                withContext(Dispatchers.IO) {
+                                                    runCatching { java.net.URL(thumb).openStream().use { BitmapFactory.decodeStream(it) } }.getOrNull()
+                                                }?.let { cover = it }
+                                            }
+                                            val fetchedLyr = withContext(Dispatchers.IO) {
+                                                runCatching {
+                                                    val raw = com.ikyvortex.vortexmusic.lyrics.LrcLibLyricsProvider
+                                                        .getLyrics(item.id, item.title, artName, item.duration ?: 180, null)
+                                                        .getOrNull().orEmpty()
+                                                    com.ikyvortex.vortexmusic.lyrics.LyricsUtils.parseLyrics(raw)
+                                                        .filter { it.text.isNotBlank() && !it.isInstrumental }
+                                                        .map { it.time to it.text }
+                                                }.getOrDefault(emptyList())
+                                            }
+                                            lyricsList = fetchedLyr
+                                            status = if (fetchedLyr.isNotEmpty()) "Lagu & ${fetchedLyr.size} baris lirik siap!" else "Lagu siap (lirik tersinkron tidak ditemukan)."
+                                        }
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Text(item.title, color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                                Text(artName, color = vxSub(), fontFamily = SoftSansFont, fontSize = 12.sp, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                VxChip("Tutup", false) { showSongSearch = false }
+            },
+            dismissButton = {
+                VxChip("File HP", false) { showSongSearch = false; audioPicker.launch("audio/*") }
+            }
+        )
+    }
 
     VxScreen {
         VxHeader("Poster Bergerak", "Video 8–15 dtk + audio lagu", onBack = { if (onDismiss != null) onDismiss() else navController?.popBackStack() })
@@ -182,7 +286,7 @@ fun MotionPosterScreen(
             }
             item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VxChip(if (audioUri == null) "Pilih lagu" else "Ganti lagu", false) { audioPicker.launch("audio/*") }
+                    VxChip(if (audioUri == null && selectedMediaId == null) "Pilih lagu" else "Ganti lagu", false) { showSongSearch = true }
                     VxChip("Sampul", cover != null) { coverPicker.launch("image/*") }
                     VxChip("Latar foto", background != null) { bgPicker.launch("image/*") }
                     if (background != null) VxChip("Hapus latar", false) { background = null }
@@ -219,11 +323,11 @@ fun MotionPosterScreen(
                             scope.launch {
                                 try {
                                     // Lagu dari pemutar (streaming) -> klip audio lewat resolver yang sama dengan Video Lirik
-                                    val clip = if (audioUri == null && initialMediaId != null) {
+                                    val clip = if (audioUri == null && selectedMediaId != null) {
                                         status = "Menyiapkan audio lagu… (bisa 10–60 dtk kalau lagu belum tersimpan)"
                                         runCatching {
                                             com.ikyvortex.vortexmusic.lyricvideo.LyricVideoShareUtils.resolveAudioClip(
-                                                context = ctx, mediaId = initialMediaId, startTimeMs = startMs, durationMs = durMs,
+                                                context = ctx, mediaId = selectedMediaId!!, startTimeMs = startMs, durationMs = durMs,
                                                 downloadCache = playerConnection?.service?.downloadCache,
                                                 playerCache = playerConnection?.service?.playerCache,
                                             )
@@ -256,7 +360,7 @@ fun MotionPosterScreen(
                     Text(if (exporting) "Merender ${(progress * 100).toInt()}%…" else "Simpan & Bagikan", color = vxFg(), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 status?.let { Text(it, color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)) }
-                if (audioUri == null && initialMediaId == null) Text("Tanpa lagu: video dibuat bisu.", color = vxSub(), fontFamily = SoftSansFont, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp))
+                if (audioUri == null && selectedMediaId == null) Text("Tanpa lagu: video dibuat bisu.", color = vxSub(), fontFamily = SoftSansFont, fontSize = 11.5.sp, modifier = Modifier.padding(top = 4.dp))
             }
             item { Spacer(Modifier.height(140.dp)) }
         }

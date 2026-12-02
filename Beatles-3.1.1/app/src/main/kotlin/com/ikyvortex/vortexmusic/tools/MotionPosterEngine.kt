@@ -458,26 +458,28 @@ class MotionPainter(private val ctx: Context) {
             }
         }
 
-        // 2. TRUE 3D CAMERA PERSPECTIVE (android.graphics.Camera) — looking up, zoom in/out, smooth yaw/pitch!
-        val phase = sec * 0.55f
-        val pitchX = (18f + 5.5f * sin(phase) + (if (slideEase > 0.1f) -10f * slideEase else 0f))
-        val yawY = (-9f + 13f * sin(phase * 0.72f + 0.6f)) * (1f - slideEase * 0.8f)
-        val rollZ = (-4.5f + 5.5f * cos(phase * 0.65f)) * (1f - slideEase * 0.8f)
-        // Zoom maju saat mengetik, mundur sedikit saat transisi baris / outro
-        val zoomScale = (if (isWide) 1.06f else 1.12f) + 0.10f * sin(phase * 0.9f) - 0.08f * (1f - scrollEase) - 0.12f * slideEase
+        // 2. TRUE 3D CLOSE-UP MACRO CAMERA — zoom dekat mengisi layar & mengikuti kursor seperti video referensi!
+        val phase = sec * 0.50f
+        val pitchX = (7.5f + 3.5f * sin(phase)) * (1f - slideEase * 0.85f)
+        val yawY = (-6.5f + 9.0f * sin(phase * 0.72f + 0.5f)) * (1f - slideEase * 0.85f)
+        val rollZ = (-3.5f + 4.0f * cos(phase * 0.65f)) * (1f - slideEase * 0.85f)
+        // Close-up zoom mengisi layar, sedikit mundur saat outro Terminal muncul
+        val baseZoom = if (isWide) 1.42f else 1.56f
+        val zoomScale = baseZoom + 0.08f * sin(phase * 0.9f) - 0.06f * (1f - scrollEase) - 0.45f * slideEase
 
         val cam = android.graphics.Camera()
         val mat = android.graphics.Matrix()
         cam.save()
-        cam.setLocation(0f, 0f, -14f)
+        cam.setLocation(0f, 0f, -22f)
         cam.rotateX(pitchX)
         cam.rotateY(yawY)
         cam.rotateZ(rollZ)
         cam.getMatrix(mat)
         cam.restore()
-        mat.preTranslate(-w * 0.5f, -h * 0.48f)
-        mat.postScale(zoomScale, zoomScale, w * 0.5f, h * 0.48f)
-        mat.postTranslate(w * 0.5f, h * 0.48f)
+        val focusY = h * 0.54f
+        mat.preTranslate(-w * 0.46f, -focusY)
+        mat.postScale(zoomScale, zoomScale, w * 0.46f, focusY)
+        mat.postTranslate(w * 0.48f, h * 0.48f)
 
         // 3. Render Jendela VS Code 3D Melayang di dalam matriks kamera 3D
         c.save()
@@ -558,7 +560,7 @@ class MotionPainter(private val ctx: Context) {
         val edLeft = winL + actBarW + 8f * u
         val edRight = winR - 8f * u
         val edBot = winB - 10f * u
-        val codeFs = (if (isWide) 26f else 23.5f) * u
+        val codeFs = (if (isWide) 32f else 30f) * u
         val lineGap = codeFs * 1.62f
         val codeStartX = edLeft + 36f * u
 

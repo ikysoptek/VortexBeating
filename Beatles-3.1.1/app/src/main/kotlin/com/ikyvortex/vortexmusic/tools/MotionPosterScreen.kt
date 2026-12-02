@@ -328,6 +328,7 @@ fun MotionPosterScreen(
                         VxChip("9:16 Vertikal", !wideRatio) { wideRatio = false }
                         VxChip("Cyber Neon", codeTheme == 0) { codeTheme = 0 }
                         VxChip("Warm Ember", codeTheme == 1) { codeTheme = 1 }
+                        VxChip("Pastel Light", codeTheme == 2) { codeTheme = 2 }
                         VxChip(if (keySound) "Suara Ketik: ON" else "Suara Ketik: OFF", keySound) { keySound = !keySound }
                     } else {
                         MotionStyle.values().filter { it != MotionStyle.CODE }.forEach { s ->

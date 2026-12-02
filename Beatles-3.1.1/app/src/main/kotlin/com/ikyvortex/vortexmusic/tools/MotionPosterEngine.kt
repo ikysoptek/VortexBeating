@@ -1389,5 +1389,5 @@ object MotionExporter {
         val uri = ctx.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv) ?: throw ToolException("Gagal menyimpan ke galeri.")
         ctx.contentResolver.openOutputStream(uri)?.use { o -> src.inputStream().use { it.copyTo(o) } } ?: throw ToolException("Gagal menulis file.")
         return uri
-    }
-}
+    
+

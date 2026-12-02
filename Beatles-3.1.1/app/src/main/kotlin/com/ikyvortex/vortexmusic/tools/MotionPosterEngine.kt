@@ -277,9 +277,6 @@ class MotionPainter(private val ctx: Context) {
      * - Tab file TS, active-line highlight box, squiggle underline, & neon bloom
      * - 2 Tema: 0 = Cyber Neon (biru/pink/cyan), 1 = Warm Ember (hitam/oranye/emas)
      */
-    /**
-     * Canvas gaya Code Editor / VS Code Cinematic + Terminal Outro (bun run + judul & author + credit) + WM bawah besar.
-     */
     private fun drawCodeCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams) {
         val isWide = w > h
         val u = min(w, h) / 720f
@@ -401,7 +398,7 @@ class MotionPainter(private val ctx: Context) {
                 1 -> listOf(
                     Triple("await", cKw, 0), Triple(" ", cSym, 0),
                     Triple("sing", cFn, sq), Triple("(", cSym, 0),
-                    Triple("\"${words[0].replace("\"", "'")}\"", cStr, 0), Triple(");", cSym, 0)
+                    Triple("'" + words[0].replace("'", "") + "'", cStr, 0), Triple(");", cSym, 0)
                 )
                 2 -> listOf(
                     Triple(cleanIdent(words[0], "feel"), cWhite, sq), Triple(".", cSym, 0),
@@ -410,17 +407,17 @@ class MotionPainter(private val ctx: Context) {
                 3 -> listOf(
                     Triple(cleanIdent(words[0], "feel"), cWhite, 0), Triple(".", cSym, 0),
                     Triple(cleanIdent(words[1], "say"), cFn, sq), Triple("(", cSym, 0),
-                    Triple("\"${words[2].replace("\"", "'")}\"", cStr, 0), Triple(");", cSym, 0)
+                    Triple("'" + words[2].replace("'", "") + "'", cStr, 0), Triple(");", cSym, 0)
                 )
                 else -> {
                     val obj = cleanIdent(words[0], "feel")
                     val m1 = cleanIdent(words[1], "echo")
                     val m2 = cleanIdent(words[2], "").replaceFirstChar { it.uppercase() }
-                    val rest = words.drop(3).joinToString(" ").replace("\"", "'")
+                    val rest = words.drop(3).joinToString(" ").replace("'", "")
                     listOf(
                         Triple(obj, cWhite, if (sq == 2) 2 else 0), Triple(".", cSym, 0),
                         Triple((m1 + m2).ifBlank { "echo" }, cFn, if (sq == 1) 1 else 0),
-                        Triple("(", cSym, 0), Triple("\"$rest\"", cStr, 0), Triple(");", cSym, 0)
+                        Triple("(", cSym, 0), Triple("'" + rest + "'", cStr, 0), Triple(");", cSym, 0)
                     )
                 }
             }
@@ -454,7 +451,6 @@ class MotionPainter(private val ctx: Context) {
             entries.add(Triple(entries.size + 1, listOf(Triple("}", Color.rgb(180, 194, 214), 0)), 1f))
         }
 
-        // 5. Layout baris kode
         val codeFontSize = (if (isWide) 29f else 23.5f) * u
         val subLineGap = codeFontSize * 1.46f
         val entryGap = codeFontSize * 0.72f
@@ -510,7 +506,6 @@ class MotionPainter(private val ctx: Context) {
             visuals.add(VisualEntry(lineNum, subLines, isActive, alpha, totalH))
         }
 
-        // 6. Render kode di dalam area aman (clip)
         c.save()
         c.clipRect(0f, topSafeY, w.toFloat(), bottomSafeY)
 
@@ -603,7 +598,7 @@ class MotionPainter(private val ctx: Context) {
         }
         c.restore()
 
-        // 7. Penutup Terminal VS Code (bun run + judul & author + Vortex Music / by ɪᴋʏ ᴠᴏʀᴛᴇx | 技術者)
+        // 7. Penutup Terminal VS Code
         if (slideEase > 0.01f) {
             val termTop = h - wmReserveH - (termPanelH * slideEase)
             val termBot = h - wmReserveH
@@ -680,13 +675,11 @@ class MotionPainter(private val ctx: Context) {
                         2.5f * u, 2.5f * u, p
                     )
 
-                    // Judul lagu + Author di penutup Terminal
                     ly += logGap * 1.15f
                     tp.reset(); tp.isAntiAlias = true; tp.typeface = mono; tp.textSize = (if (isWide) 16.5f else 16f) * u
                     tp.color = Color.rgb(255, 209, 102)
                     c.drawText("♪ ${m.title.take(26)} — ${m.artist.take(20)}", leftM, ly, tp)
 
-                    // Komponen credit di dalam Terminal: Vortex Music + by ɪᴋʏ ᴠᴏʀᴛᴇx | 技術者
                     ly += logGap * 1.15f
                     tp.typeface = hand; tp.textSize = (if (isWide) 22f else 23f) * u
                     tp.color = Color.argb(250, 248, 250, 252)
@@ -708,7 +701,7 @@ class MotionPainter(private val ctx: Context) {
             c.restore()
         }
 
-        // 8. Watermark pill bawah tetap 1 baris besar seperti semula: [Logo] Vortex Music
+        // 8. Watermark pill bawah besar: [Logo] Vortex Music
         val wmY = h - wmReserveH * 0.50f
         tp.reset(); tp.isAntiAlias = true; tp.typeface = hand; tp.textSize = (if (isWide) 28f else 30f) * u
         tp.color = Color.argb(248, 248, 250, 252)
@@ -1388,5 +1381,5 @@ object MotionExporter {
         val uri = ctx.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv) ?: throw ToolException("Gagal menyimpan ke galeri.")
         ctx.contentResolver.openOutputStream(uri)?.use { o -> src.inputStream().use { it.copyTo(o) } } ?: throw ToolException("Gagal menulis file.")
         return uri
-    
-
+    }
+}

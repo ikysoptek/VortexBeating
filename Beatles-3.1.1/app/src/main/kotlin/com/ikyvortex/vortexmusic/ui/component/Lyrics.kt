@@ -784,7 +784,7 @@ fun OriginalLyrics(
     var showChords by remember { mutableStateOf(false) }
     var chordTranspose by remember { mutableIntStateOf(0) }
     var chordLoading by remember { mutableStateOf(false) }
-    var chordMap by remember { mutableStateOf>(emptyMap()) }
+    var chordMap: Map<Int, String> by remember { mutableStateOf(emptyMap()) }
     LaunchedEffect(showChords, mediaMetadata?.id, lines) {
         if (!showChords) return@LaunchedEffect
         val meta = mediaMetadata ?: return@LaunchedEffect

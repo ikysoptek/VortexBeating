@@ -328,7 +328,7 @@ class MotionPainter(private val ctx: Context) {
             idx
         } else -1
 
-        // Penutup Terminal di 2.6 detik terakhir (cukup untuk animasi ketik semua baris dengan mulus)
+        // Penutup Terminal di 2.6 detik terakhir
         val outroDur = min(2600f, durMs * 0.22f).coerceAtLeast(1600f)
         val outroStart = (durMs - outroDur).coerceAtLeast(0f)
         val outroElapsed = (tMs - outroStart).coerceAtLeast(0f)
@@ -462,7 +462,6 @@ class MotionPainter(private val ctx: Context) {
         val codeStartX = leftM + (if (isWide) 48f else 42f) * u
         tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = codeFontSize
 
-        // Helper ukur posisi X kursor untuk sebuah baris
         fun measureLineCursorX(le: LineEntry): Float {
             val fullLen = le.tokens.sumOf { it.txt.length }
             var charsLeft = max(1, (fullLen * le.typeProg).toInt())
@@ -476,7 +475,7 @@ class MotionPainter(private val ctx: Context) {
             return cx
         }
 
-        // Smooth Horizontal Pan: saat pindah dari baris panjang ke baris baru, slide balik mulus ke kiri (anti-teleport!)
+        // Smooth Horizontal Pan balik ke kiri (anti-teleport!)
         val rightLimitX = w * 0.78f
         val curRawX = entries.lastOrNull()?.let { measureLineCursorX(it) } ?: codeStartX
         val targetPanX = if (curRawX > rightLimitX) -(curRawX - rightLimitX) else 0f
@@ -509,14 +508,52 @@ class MotionPainter(private val ctx: Context) {
         tp.color = Color.rgb(248, 250, 252); tp.textSize = 16f * u
         c.drawText(tabLabel, leftM + 42f * u, topPad + tabH * 0.64f, tp)
 
-        val diagPills = arrayOf(
-            Pair("⚠ ts(6133): tak pernah dibaca", Color.rgb(245, 158, 11)),
-            Pair("⊗ galat: tak terdefinisi", Color.rgb(239, 68, 68)),
-            Pair("⚠ bocor memori", Color.rgb(245, 158, 11)),
-            Pair("✓ sinkron 100%", Color.rgb(34, 197, 94))
+        // Inline pill dinamis & beragam sesuai vibe lirik tiap lagu
+        val titleSeed = kotlin.math.abs(m.title.hashCode())
+        val sadPills = arrayOf(
+            Pair("⚠ js(404): hati tak ditemukan", Color.rgb(245, 158, 11)),
+            Pair("⊗ galat: kenangan bocor", Color.rgb(239, 68, 68)),
+            Pair("⚠ overflow: overthinking", Color.rgb(251, 146, 60)),
+            Pair("⊗ runtime: rasa tertinggal", Color.rgb(244, 63, 94))
         )
+        val lovePills = arrayOf(
+            Pair("♥ signal: locked 100%", Color.rgb(244, 114, 182)),
+            Pair("✓ promise: resolved", Color.rgb(34, 197, 94)),
+            Pair("✦ vibe: deg-degan", Color.rgb(250, 204, 21)),
+            Pair("⚡ koneksi: stabil", Color.rgb(0, 229, 255))
+        )
+        val hypePills = arrayOf(
+            Pair("🔥 bass: boosted", Color.rgb(251, 146, 60)),
+            Pair("⚡ tempo: on beat", Color.rgb(0, 229, 255)),
+            Pair("✦ mode: goyang aktif", Color.rgb(250, 204, 21)),
+            Pair("✓ drop: terdeteksi", Color.rgb(34, 197, 94)),
+            Pair("⚡ audio: full power", Color.rgb(192, 132, 252))
+        )
+        val generalPills = arrayOf(
+            Pair("✓ sinkron 100%", Color.rgb(34, 197, 94)),
+            Pair("⚡ beat: terkalibrasi", Color.rgb(0, 229, 255)),
+            Pair("⚠ js(6133): tak pernah dibaca", Color.rgb(245, 158, 11)),
+            Pair("⊗ galat: tak terdefinisi", Color.rgb(239, 68, 68)),
+            Pair("✦ stream: aktif", Color.rgb(192, 132, 252)),
+            Pair("✓ lirik: terverifikasi", Color.rgb(38, 255, 152)),
+            Pair("⚠ async: menunggu nada", Color.rgb(251, 191, 36)),
+            Pair("✦ cache: tersimpan", Color.rgb(56, 189, 248))
+        )
+        fun pickDiagPill(rawLine: String, lineNum: Int): Pair<String, Int> {
+            val low = rawLine.lowercase()
+            val idx = lineNum + titleSeed
+            return when {
+                Regex("(rindu|miss|cry|tangis|luka|hurt|sad|pergi|gone|leave|alone|sepi|pain|broken|hilang|maaf|sorry)").containsMatchIn(low) ->
+                    sadPills[idx % sadPills.size]
+                Regex("(cinta|love|sayang|hati|heart|baby|babe|kiss|peluk|forever|selamanya|manis)").containsMatchIn(low) ->
+                    lovePills[idx % lovePills.size]
+                Regex("(joget|goyang|dance|party|malam|night|beat|bass|gas|asik|tarik|loud|fire|lit|jump|musik)").containsMatchIn(low) ->
+                    hypePills[idx % hypePills.size]
+                else -> generalPills[idx % generalPills.size]
+            }
+        }
 
-        // 6. Render kode + smooth panX + event VS Code yang muncul singkat lalu hilang rapi
+        // 6. Render kode + smooth panX + event VS Code singkat (langsung hilang setelah lewat)
         c.save()
         c.clipRect(0f, topSafeY, w.toFloat(), bottomSafeY)
 
@@ -550,7 +587,7 @@ class MotionPainter(private val ctx: Context) {
 
             le.tokens.forEachIndexed { tIdx, tk ->
                 if (charsLeft <= 0) return@forEachIndexed
-                if (tIdx == 2) anchorWordX = x // posisi kata fungsi (anchor untuk Tab/Popup agar tidak jalan terus)
+                if (tIdx == 2) anchorWordX = x
                 val drawStr = if (tk.txt.length <= charsLeft) tk.txt else tk.txt.substring(0, charsLeft)
                 charsLeft -= drawStr.length
                 val tw = tp.measureText(drawStr)
@@ -597,7 +634,7 @@ class MotionPainter(private val ctx: Context) {
             }
 
             if (le.lineNum > 1 && le.typeProg >= 0.92f && le.lineNum % 2 == 0) {
-                val (dTxt, dCol) = diagPills[le.lineNum % diagPills.size]
+                val (dTxt, dCol) = pickDiagPill(le.rawText, le.lineNum)
                 tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 13.5f * u
                 val dw = tp.measureText(dTxt) + 20f * u
                 val dx = x + 16f * u
@@ -608,7 +645,7 @@ class MotionPainter(private val ctx: Context) {
                 c.drawText(dTxt, dx + 10f * u, curY - 2f * u, tp)
             }
 
-            // Cahaya kursor halus + Partikel ketikan jelas + Event Tab/Popup singkat (langsung hilang setelah lewat kata!)
+            // Cahaya kursor halus + Partikel ketikan jelas + Event Tab/Popup singkat
             if (le.isActive) {
                 val blink = 0.72f + 0.28f * sin(tMs * 0.013f)
                 val glowR = 76f * u
@@ -623,7 +660,7 @@ class MotionPainter(private val ctx: Context) {
                 c.drawCircle(x + 5f * u, curY - codeFontSize * 0.35f, glowR, p)
                 p.shader = null
 
-                // Partikel ketikan diperjelas saat lirik bergerak
+                // Partikel ketikan jelas saat lirik bergerak
                 if (le.typeProg < 0.98f) {
                     for (sp in 0 until 10) {
                         val ang = sec * 5.2f + sp * 0.63f
@@ -646,7 +683,7 @@ class MotionPainter(private val ctx: Context) {
                     3f * u, 3f * u, p
                 )
 
-                // Event 1: Hint tombol [ Tab ] — HANYA muncul singkat saat kata ditandai (0.18..0.42), lalu hilang!
+                // Event 1: Hint tombol [ Tab ] singkat (0.18..0.42) lalu hilang
                 if (le.lineNum % 3 == 0 && le.typeProg in 0.18f..0.42f) {
                     val fade = when {
                         le.typeProg < 0.22f -> (le.typeProg - 0.18f) / 0.04f
@@ -664,7 +701,7 @@ class MotionPainter(private val ctx: Context) {
                     c.drawText("Tab", tabBox.left + 16f * u, tabBox.top + 18f * u, tp)
                 }
 
-                // Event 2: Popup Autocomplete IntelliSense — HANYA muncul singkat di kata awal (0.15..0.40), lalu hilang!
+                // Event 2: Popup Autocomplete singkat (0.15..0.40) lalu hilang
                 if (le.lineNum % 3 == 2 && le.typeProg in 0.15f..0.40f) {
                     val fade = when {
                         le.typeProg < 0.19f -> (le.typeProg - 0.15f) / 0.04f
@@ -737,7 +774,6 @@ class MotionPainter(private val ctx: Context) {
                 c.drawRoundRect(RectF(cx + 4f * u, cy - logFs * 0.85f, cx + 11f * u, cy + 3f * u), 2f * u, 2f * u, p)
             }
 
-            // Baris 1: ~/artist -> bun run judulLagu.js
             val prefix = "~/$artistSlug ➜ "
             val cmdFull = "bun run $camelTitle.js"
             val (cmdShown, cmdTyping) = typedSlice(cmdFull, 120f, 520f)
@@ -751,7 +787,6 @@ class MotionPainter(private val ctx: Context) {
             }
             ly += logGap
 
-            // Baris 2: ✓ selesai — 0 galat
             val (doneShown, doneTyping) = typedSlice("✓ selesai — 0 galat", 680f, 360f)
             if (doneShown.isNotEmpty()) {
                 tp.color = Color.rgb(38, 255, 152)
@@ -760,7 +795,6 @@ class MotionPainter(private val ctx: Context) {
             }
             ly += logGap * 1.1f
 
-            // Baris 3: ♪ Judul — Author
             val songMeta = "♪ ${m.title.take(26)} — ${m.artist.take(20)}"
             val (metaShown, metaTyping) = typedSlice(songMeta, 1080f, 440f)
             if (metaShown.isNotEmpty()) {
@@ -770,7 +804,6 @@ class MotionPainter(private val ctx: Context) {
             }
             ly += logGap * 1.15f
 
-            // Baris 4: Vortex Music
             val (vmShown, vmTyping) = typedSlice("Vortex Music", 1560f, 280f)
             if (vmShown.isNotEmpty()) {
                 tp.typeface = hand; tp.textSize = (if (isWide) 22f else 23f) * u
@@ -780,7 +813,6 @@ class MotionPainter(private val ctx: Context) {
             }
             ly += logFs * 1.25f
 
-            // Baris 5: by ɪᴋʏ ᴠᴏʀᴛᴇx | 技術者
             val (byShown, byTyping) = typedSlice("by ɪᴋʏ ᴠᴏʀᴛᴇx | 技術者", 1880f, 480f)
             if (byShown.isNotEmpty()) {
                 tp.typeface = boldMono; tp.textSize = (if (isWide) 15f else 15.5f) * u

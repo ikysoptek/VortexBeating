@@ -164,6 +164,7 @@ fun LyricsMenu(
     var showLyricVideoDialog by rememberSaveable {
         mutableStateOf(false)
     }
+    var showCodeVideoDialog by remember { mutableStateOf(false) }
     var showMotionPosterDialog by rememberSaveable {
         mutableStateOf(false)
     }

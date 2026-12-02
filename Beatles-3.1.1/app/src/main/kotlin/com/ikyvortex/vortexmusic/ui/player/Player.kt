@@ -2556,13 +2556,13 @@ fun BottomSheetPlayer(
                                                     val chOn = com.ikyvortex.vortexmusic.lyrics.LyricsChordState.showChords
                                                     val chLoad = com.ikyvortex.vortexmusic.lyrics.LyricsChordState.loading
                                                     val chTr = com.ikyvortex.vortexmusic.lyrics.LyricsChordState.transpose
-                                                    Surface(
+                                                    androidx.compose.material3.Surface(
                                                         onClick = {
                                                             com.ikyvortex.vortexmusic.lyrics.LyricsChordState.showChords = !chOn
                                                         },
                                                         shape = RoundedCornerShape(50),
                                                         color = if (chOn) Color(0xFF38BDF8).copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                                        border = BorderStroke(1.dp, if (chOn) Color(0xFF38BDF8) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                                                        border = androidx.compose.foundation.BorderStroke(1.dp, if (chOn) Color(0xFF38BDF8) else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                                                     ) {
                                                         Text(
                                                             text = when {
@@ -2578,14 +2578,14 @@ fun BottomSheetPlayer(
                                                         )
                                                     }
                                                     if (chOn && com.ikyvortex.vortexmusic.lyrics.LyricsChordState.hasChords) {
-                                                        Surface(
+                                                        androidx.compose.material3.Surface(
                                                             onClick = { com.ikyvortex.vortexmusic.lyrics.LyricsChordState.transpose = (chTr - 1).coerceAtLeast(-11) },
                                                             shape = CircleShape,
                                                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                                                         ) {
                                                             Text("-", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp))
                                                         }
-                                                        Surface(
+                                                        androidx.compose.material3.Surface(
                                                             onClick = { com.ikyvortex.vortexmusic.lyrics.LyricsChordState.transpose = (chTr + 1).coerceAtMost(11) },
                                                             shape = CircleShape,
                                                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),

@@ -277,7 +277,7 @@ fun MotionPosterScreen(
     }
 
 
-    var lastTickStep by remember { mutableIntStateOf(-1) }
+    var lastTickStep by remember { mutableStateOf(-1) }
     LaunchedEffect(codeOnly, keySound, t) {
         if (!codeOnly || !keySound) return@LaunchedEffect
         val step = (t * durMs / 95f).toInt()

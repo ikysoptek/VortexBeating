@@ -98,6 +98,7 @@ fun MotionPosterScreen(
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val exportScope = remember { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate) }
     val painter = remember { MotionPainter(ctx) }
     val params = remember { MotionParams(lyrics = initialLyrics) }
 

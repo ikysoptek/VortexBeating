@@ -168,7 +168,7 @@ fun MotionPosterScreen(
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { cover = decodeBitmap(ctx, uri, 1000) } }
     val bgPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { background = decodeBitmap(ctx, uri, 1600) } }
 
-    params.title = title.ifBlank { "Judul Lagu" }; params.artist = artist.ifBlank { "Artis" }; params.style = style; params.lyrics = lyricsList; params.codeTheme = codeTheme
+    params.title = title.ifBlank { "Judul Lagu" }; params.artist = artist.ifBlank { "Artis" }; params.style = style; params.lyrics = lyricsList; params.codeTheme = codeTheme; params.keySound = codeOnly && keySound
     params.cardWidth = cardW; params.corner = corner; params.glow = glow; params.blur = blur; params.dim = dim; params.bpm = bpm
 
     val durMs = (durSec * 1000).toLong()
@@ -279,9 +279,19 @@ fun MotionPosterScreen(
 
 
     var lastTickStep by remember { mutableStateOf(-1) }
-    LaunchedEffect(codeOnly, keySound, t) {
-        if (!codeOnly || !keySound) return@LaunchedEffect
-        val step = (t * durMs / 95f).toInt()
+    LaunchedEffect(codeOnly, keySound, t, lyricsList, startMs) {
+        if (!codeOnly || !keySound || lyricsList.isEmpty()) return@LaunchedEffect
+        val curSongMs = startMs + (t * durMs).toLong()
+        val activeIdx = lyricsList.indexOfLast { it.first <= curSongMs }
+        if (activeIdx < 0) return@LaunchedEffect
+        val (lineMs, text) = lyricsList[activeIdx]
+        if (!text.any { it.isLetterOrDigit() }) return@LaunchedEffect
+        val nextMs = lyricsList.getOrNull(activeIdx + 1)?.first ?: (lineMs + 3200L)
+        val typeDur = ((nextMs - lineMs).coerceIn(700L, 4500L) * 0.72f).toLong()
+        val elapsed = curSongMs - lineMs
+        if (elapsed !in 0L until typeDur) return@LaunchedEffect
+        val steps = text.length.coerceIn(4, 42)
+        val step = activeIdx * 100 + ((elapsed.toFloat() / typeDur) * steps).toInt()
         if (step != lastTickStep) {
             lastTickStep = step
             runCatching {

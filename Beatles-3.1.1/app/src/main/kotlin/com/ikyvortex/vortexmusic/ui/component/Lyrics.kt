@@ -237,6 +237,19 @@ private fun normalizeSyllableWords(
         for (i in nonEmpty.indices) {
             val w = nonEmpty[i]
             val clean = w.text.trim()
+                        if (showChords) {
+                            chordMap[index]?.let { rawChord ->
+                                val shownChord = com.ikyvortex.vortexmusic.lyrics.ChordProvider.transposeLine(rawChord, chordTranspose)
+                                Text(
+                                    text = shownChord,
+                                    color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(bottom = 2.dp),
+                                )
+                            }
+                        }
             if (bufText.isEmpty()) {
                 bufText.append(clean)
                 bufStart = w.startTime
@@ -776,6 +789,7 @@ fun OriginalLyrics(
     var showColorPickerDialog by remember { mutableStateOf(false) }
     var showSelectedLyricVideoDialog by remember { mutableStateOf(false) }
     var showSelectedMotionPosterDialog by remember { mutableStateOf(false) }
+    var showSelectedCodeVideoDialog by remember { mutableStateOf(false) }
     var selectedClipRangeSec by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     var previewBackgroundColor by remember { mutableStateOf(Color(0xFF242424)) }
     var previewTextColor by remember { mutableStateOf(Color.White) }
@@ -1872,20 +1886,7 @@ fun OriginalLyrics(
                                     }
                             )
                         } else if (isActiveLine && !lyricsGlowEffect) {
-                            if (showChords) {
-                                        chordMap[index]?.let { rawChord ->
-                                            val shownChord = com.ikyvortex.vortexmusic.lyrics.ChordProvider.transposeLine(rawChord, chordTranspose)
-                                            Text(
-                                                text = shownChord,
-                                                color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                maxLines = 1,
-                                                modifier = Modifier.padding(bottom = 2.dp),
-                                            )
-                                        }
-                                    }
-                                    Text(
+Text(
                                 text = item.text,
                                 fontSize = lyricsTextSize.sp,
                                 color = expressiveAccent,
@@ -2075,6 +2076,30 @@ fun OriginalLyrics(
                 ) {
                     Text(text = "Poster", maxLines = 1, softWrap = false)
                 }
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = {
+                        val sorted = selectedIndices.sorted()
+                        val firstIdx = sorted.firstOrNull()
+                        val lastIdx = sorted.lastOrNull()
+                        if (firstIdx != null && lastIdx != null) {
+                            val firstEntry = displayLines.getOrNull(firstIdx)
+                            val lastEntry = displayLines.getOrNull(lastIdx)
+                            if (firstEntry != null && lastEntry != null) {
+                                val nextEntry = displayLines.getOrNull(lastIdx + 1)
+                                val startS = (firstEntry.time / 1000f).coerceAtLeast(0f)
+                                val rawEndS = ((nextEntry?.time ?: (lastEntry.time + 4500L)) / 1000f)
+                                val durS = (rawEndS - startS).coerceAtLeast(3f)
+                                selectedClipRangeSec = startS to (startS + durS)
+                                showSelectedCodeVideoDialog = true
+                                isSelectionModeActive = false
+                                selectedIndices.clear()
+                            }
+                        }
+                    },
+                    enabled = selectedIndices.isNotEmpty()
+                ) {
+                    Text(text = "Kode JS", maxLines = 1, softWrap = false)
+                }
             }
         }
     }
@@ -2116,6 +2141,37 @@ fun OriginalLyrics(
                     initialStartSec = startS,
                     initialDurSec = durS,
                     onDismiss = { showSelectedMotionPosterDialog = false },
+                )
+            }
+        }
+    }
+
+    if (showSelectedCodeVideoDialog && mediaMetadata != null) {
+        val range = selectedClipRangeSec
+        val startS = range?.first ?: 0f
+        val durS = if (range != null) (range.second - range.first).coerceAtLeast(3f) else 10f
+        val parsedLyr = remember(lines) {
+            lines.filter { it.text.isNotBlank() && !it.isInstrumental }.map { it.time to it.text }
+        }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showSelectedCodeVideoDialog = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            androidx.compose.material3.Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                com.ikyvortex.vortexmusic.tools.MotionPosterScreen(
+                    initialTitle = mediaMetadata!!.title,
+                    initialArtist = mediaMetadata!!.artists.joinToString { it.name },
+                    initialThumbnailUrl = mediaMetadata!!.thumbnailUrl,
+                    initialLyrics = parsedLyr,
+                    initialMediaId = mediaMetadata!!.id,
+                    initialDurationMs = (mediaMetadata!!.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
+                    initialStartSec = startS,
+                    initialDurSec = durS,
+                    codeOnly = true,
+                onDismiss = { showSelectedCodeVideoDialog = false },
                 )
             }
         }

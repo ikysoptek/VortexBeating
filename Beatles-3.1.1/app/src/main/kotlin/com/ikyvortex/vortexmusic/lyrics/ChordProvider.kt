@@ -49,14 +49,21 @@ object ChordProvider {
             }
 
             val result = runCatching {
-                val encoded = URLEncoder.encode(prompt, "UTF-8")
-                val url = URL("https://text.pollinations.ai/$encoded")
+                val url = URL("https://text.pollinations.ai/")
+                val escapedPrompt = prompt
+                    .replace("\\", "\\\\")
+                    .replace("\"", "\\\"")
+                    .replace("\n", "\\n")
+                val body = "{\"messages\":[{\"role\":\"user\",\"content\":\"$escapedPrompt\"}],\"model\":\"openai\"}"
                 val conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
+                    requestMethod = "POST"
+                    doOutput = true
                     connectTimeout = 15_000
-                    readTimeout = 25_000
+                    readTimeout = 30_000
+                    setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                     setRequestProperty("User-Agent", "VortexMusic/4.2")
                 }
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 if (conn.responseCode in 200..299) {
                     conn.inputStream.bufferedReader().use { it.readText() }
                 } else ""

@@ -304,9 +304,9 @@ fun MotionPosterScreen(
             item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     VxChip(if (audioUri == null && selectedMediaId == null) "Pilih lagu" else "Ganti lagu", false) { showSongSearch = true }
-                    VxChip("Sampul", cover != null) { coverPicker.launch("image/*") }
-                    VxChip("Latar foto", background != null) { bgPicker.launch("image/*") }
-                    if (background != null) VxChip("Hapus latar", false) { background = null }
+                    if (!codeOnly) VxChip("Sampul", cover != null) { coverPicker.launch("image/*") }
+                    if (!codeOnly) VxChip("Latar foto", background != null) { bgPicker.launch("image/*") }
+                    if (!codeOnly && background != null) VxChip("Hapus latar", false) { background = null }
                 }
             }
             item {
@@ -324,14 +324,64 @@ fun MotionPosterScreen(
             }
             item { MField("Judul", title) { title = it } }
             item { MField("Artis", artist) { artist = it } }
+            if (codeOnly && lyricsList.isNotEmpty()) {
+                item {
+                    val startIdx = remember(startSec, lyricsList) {
+                        lyricsList.indexOfLast { it.first <= (startSec * 1000L).toLong() + 300L }.coerceAtLeast(0)
+                    }
+                    val endIdx = remember(startSec, durSec, lyricsList) {
+                        val endMs = ((startSec + durSec) * 1000L).toLong()
+                        lyricsList.indexOfLast { it.first <= endMs }.coerceAtLeast(startIdx)
+                    }
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .crystalLiquidGlassSurface(shape = RoundedCornerShape(16.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Pilih Rentang Lirik (Mulai → Sampai)", color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            VxChip("◀", false) {
+                                val prev = (startIdx - 1).coerceAtLeast(0)
+                                startSec = (lyricsList[prev].first / 1000f).coerceAtLeast(0f)
+                            }
+                            Text(
+                                "Mulai #${startIdx + 1}: ${lyricsList[startIdx].second.take(28)}",
+                                color = vxFg(), fontFamily = SoftMonoFont, fontSize = 11.5.sp, maxLines = 1, modifier = Modifier.weight(1f)
+                            )
+                            VxChip("▶", false) {
+                                val next = (startIdx + 1).coerceAtMost(lyricsList.lastIndex)
+                                startSec = (lyricsList[next].first / 1000f).coerceAtLeast(0f)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            VxChip("◀", false) {
+                                val prev = (endIdx - 1).coerceAtLeast(startIdx)
+                                val targetEnd = (lyricsList.getOrNull(prev + 1)?.first ?: (lyricsList[prev].first + 3500L)) / 1000f
+                                durSec = (targetEnd - startSec).coerceIn(4f, 60f)
+                            }
+                            Text(
+                                "Sampai #${endIdx + 1}: ${lyricsList[endIdx].second.take(28)}",
+                                color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.5.sp, maxLines = 1, modifier = Modifier.weight(1f)
+                            )
+                            VxChip("▶", false) {
+                                val next = (endIdx + 1).coerceAtMost(lyricsList.lastIndex)
+                                val targetEnd = (lyricsList.getOrNull(next + 1)?.first ?: (lyricsList[next].first + 3500L)) / 1000f
+                                durSec = (targetEnd - startSec).coerceIn(4f, 60f)
+                            }
+                        }
+                    }
+                }
+            }
             item { SliderRow("Mulai", startSec.coerceAtMost(maxStart), 0f, maxOf(maxStart, 0.1f), "${startSec.toInt()} dtk") { startSec = it } }
             item { val maxDur = (totalMs / 1000f).coerceAtLeast(60f); SliderRow("Durasi", durSec.coerceIn(3f, maxDur), 3f, maxDur, "${durSec.toInt()} dtk") { durSec = it } }
-            item { SliderRow("Lebar kartu", cardW, 0.45f, 0.82f, "${(cardW * 100).toInt()}%") { cardW = it } }
-            item { SliderRow("Sudut kartu", corner, 0.03f, 0.15f, "${(corner * 100).toInt()}") { corner = it } }
-            item { SliderRow("Cahaya kartu", glow, 0f, 1f, "${(glow * 100).toInt()}%") { glow = it } }
-            item { SliderRow("Blur latar", blur, 0f, 1f, "${(blur * 100).toInt()}%") { blur = it } }
-            item { SliderRow("Gelap latar", dim, 0f, 0.8f, "${(dim * 100).toInt()}%") { dim = it } }
-            item { SliderRow("BPM visualizer", bpm, 70f, 170f, "${bpm.toInt()}") { bpm = it } }
+            if (!codeOnly) item { SliderRow("Lebar kartu", cardW, 0.45f, 0.82f, "${(cardW * 100).toInt()}%") { cardW = it } }
+            if (!codeOnly) item { SliderRow("Sudut kartu", corner, 0.03f, 0.15f, "${(corner * 100).toInt()}") { corner = it } }
+            if (!codeOnly) item { SliderRow("Cahaya kartu", glow, 0f, 1f, "${(glow * 100).toInt()}%") { glow = it } }
+            if (!codeOnly) item { SliderRow("Blur latar", blur, 0f, 1f, "${(blur * 100).toInt()}%") { blur = it } }
+            if (!codeOnly) item { SliderRow("Gelap latar", dim, 0f, 0.8f, "${(dim * 100).toInt()}%") { dim = it } }
+            if (!codeOnly) item { SliderRow("BPM visualizer", bpm, 70f, 170f, "${bpm.toInt()}") { bpm = it } }
             item {
                 Text("Kualitas render", color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

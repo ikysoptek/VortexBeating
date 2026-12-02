@@ -1218,13 +1218,10 @@ object MotionExporter {
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
 
+        var mixedAudio: File? = audioFile
         if (audioFile != null && params.style == MotionStyle.CODE && params.keySound) {
             val mixed = TypingAudioMixer.mix(ctx, audioFile, startMs, durMs, params.lyrics)
-            if (mixed != null) {
-                if (ownsAudio) runCatching { audioFile.delete() }
-                audioFile = mixed
-                ownsAudio = true
-            }
+            if (mixed != null) mixedAudio = mixed
         }
 
         val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
@@ -1234,8 +1231,8 @@ object MotionExporter {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         try {
             enc.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); enc.start()
-            if (audioFile != null) {
-                aEx = MediaExtractor().apply { setDataSource(audioFile.absolutePath) }
+            if (mixedAudio != null) {
+                aEx = MediaExtractor().apply { setDataSource(mixedAudio.absolutePath) }
                 for (i in 0 until aEx.trackCount) {
                     val f = aEx.getTrackFormat(i)
                     if ((f.getString(MediaFormat.KEY_MIME) ?: "").startsWith("audio/")) { aEx.selectTrack(i); aTrack = muxer.addTrack(f); break }

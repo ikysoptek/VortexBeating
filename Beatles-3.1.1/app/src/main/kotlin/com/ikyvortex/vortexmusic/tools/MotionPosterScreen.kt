@@ -282,13 +282,13 @@ fun MotionPosterScreen(
     var lastTickStep by remember { mutableStateOf(-1) }
     LaunchedEffect(codeOnly, keySound, t, lyricsList, startMs) {
         if (!codeOnly || !keySound || lyricsList.isEmpty()) return@LaunchedEffect
-        val curSongMs = startMs + (t * durMs).toLong() + 120L
-        val activeIdx = lyricsList.indexOfLast { it.first <= curSongMs }
+        val curSongMs = startMs + (t * durMs).toLong() + LyricTiming.LEAD_MS
+        val typeable = lyricsList.filter { LyricTiming.isTypeable(it.second) }
+        val activeIdx = typeable.indexOfLast { it.first <= curSongMs }
         if (activeIdx < 0) return@LaunchedEffect
-        val (lineMs, text) = lyricsList[activeIdx]
-        if (!text.any { it.isLetterOrDigit() }) return@LaunchedEffect
-        val nextMs = lyricsList.getOrNull(activeIdx + 1)?.first ?: (lineMs + 3200L)
-        val typeDur = ((nextMs - lineMs).coerceIn(550L, 4200L) * 0.62f).toLong().coerceIn(380L, 2600L)
+        val (lineMs, text) = typeable[activeIdx]
+        val nextMs = typeable.getOrNull(activeIdx + 1)?.first ?: (lineMs + 3200L)
+        val typeDur = LyricTiming.typeDurMs(nextMs - lineMs, text.length)
         val elapsed = curSongMs - lineMs
         if (elapsed !in 0L until typeDur) return@LaunchedEffect
         val steps = text.length.coerceIn(4, 42)

@@ -273,7 +273,7 @@ class MotionPainter(private val ctx: Context) {
 
     /**
      * Canvas VS Code Pastel Light 3D Cinema (codeTheme == 2).
-     * - Kamera 3D auto-fit: 4 sudut jendela diproyeksikan lalu diskalakan agar SELALU utuh di layar (tidak terpotong)
+     * - Kamera 3D Macro Close-Up: zoom penuh layar, sudut miring dramatis, fokus mengikuti kursor (tanpa getar)
      * - Tanpa shake: semua gerak kamera berbasis sinus lambat + easing, tidak ada noise per-frame
      * - Horizontal pan halus mengikuti kursor (bukan teleport), gutter/nomor baris tetap diam seperti VS Code asli
      * - Tooltip emoji & popup autocomplete terkunci pada kata bertanda, tampil singkat lalu hilang bersih
@@ -281,7 +281,7 @@ class MotionPainter(private val ctx: Context) {
     private fun drawPastel3DCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams) {
         val isWide = w > h
         val u = min(w, h) / 720f
-        val curSongMs = startMs + tMs.toLong() + 120L
+        val curSongMs = startMs + tMs.toLong() + LyricTiming.LEAD_MS
         val sec = tMs / 1000f
 
         fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
@@ -300,7 +300,7 @@ class MotionPainter(private val ctx: Context) {
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
         p.shader = null
 
-        val rawLyrics = m.lyrics.filter { it.second.isNotBlank() }
+        val rawLyrics = m.lyrics.filter { LyricTiming.isTypeable(it.second) }
         val activeIdx = if (rawLyrics.isNotEmpty()) {
             var idx = -1
             for (i in rawLyrics.indices) {
@@ -411,8 +411,7 @@ class MotionPainter(private val ctx: Context) {
             for (i in from..activeIdx) {
                 val (lineMs, text) = rawLyrics[i]
                 val nextMs = rawLyrics.getOrNull(i + 1)?.first ?: (lineMs + 3200L)
-                val lineDur = (nextMs - lineMs).coerceIn(550L, 4200L)
-                val typeDurMs = (lineDur * 0.62f).toLong().coerceIn(380L, 2600L)
+                val typeDurMs = LyricTiming.typeDurMs(nextMs - lineMs, text.length)
                 val elapsed = (curSongMs - lineMs).coerceAtLeast(0L)
                 val typeProg = if (i < activeIdx) 1f else (elapsed.toFloat() / typeDurMs.toFloat()).coerceIn(0.02f, 1f)
                 if (i == activeIdx) {
@@ -550,17 +549,18 @@ class MotionPainter(private val ctx: Context) {
         val scrollY = lerp(scrollRowsFor(actLineNum - 1).toFloat(), scrollRowsFor(actLineNum).toFloat(), lineEase) * lineGap
         fun lineBaseY(lineNum: Int): Float = edTop + codeFs + 14f * u + (lineNum - 1) * lineGap - scrollY
 
-        // ---------- Kamera 3D auto-fit ----------
+        // ---------- Kamera 3D Macro Close-Up (mengikuti kursor, tanpa getar) ----------
         val calm = 1f - slideEase * 0.85f
         val phase = sec * 0.42f
-        val pitchX = (6.0f + 1.6f * sin(phase)) * calm
-        val yawY = (-6.0f + 2.0f * sin(phase * 0.7f + 0.5f) + (followFrac - 0.5f) * 3.0f) * calm
-        val rollZ = (-1.6f + 0.8f * cos(phase * 0.6f)) * calm
+        val rollBase = if (isWide) -3.6f else -5.5f
+        val pitchX = (8.0f + 2.0f * sin(phase)) * calm
+        val yawY = (-11.0f + 2.5f * sin(phase * 0.7f + 0.5f) + (followFrac - 0.5f) * 4.0f) * calm
+        val rollZ = (rollBase + 1.2f * cos(phase * 0.6f)) * calm
 
         val cam = android.graphics.Camera()
         val mat = android.graphics.Matrix()
         cam.save()
-        cam.setLocation(0f, 0f, -16f)
+        cam.setLocation(0f, 0f, -12f)
         cam.rotateX(pitchX)
         cam.rotateY(yawY)
         cam.rotateZ(rollZ)
@@ -571,7 +571,22 @@ class MotionPainter(private val ctx: Context) {
         mat.preTranslate(-winCx, -winCy)
         mat.postTranslate(winCx, winCy)
 
-        // Proyeksikan 4 sudut jendela (+ ruang bayangan) lalu skala agar seluruhnya masuk layar
+        // Titik penting setelah proyeksi 3D (sebelum zoom/geser): sudut jendela, tepi gutter, posisi kursor
+        val wc = floatArrayOf(winL, winT, winR, winT, winR, winB, winL, winB)
+        mat.mapPoints(wc)
+        var minWX = wc[0]; var maxWX = wc[0]; var minWY = wc[1]; var maxWY = wc[1]
+        for (k in 0 until 4) {
+            minWX = min(minWX, wc[k * 2]); maxWX = max(maxWX, wc[k * 2])
+            minWY = min(minWY, wc[k * 2 + 1]); maxWY = max(maxWY, wc[k * 2 + 1])
+        }
+        val gp = floatArrayOf(edLeft + 4f * u, (edTop + edBot) / 2f)
+        mat.mapPoints(gp)
+        val rowsF = lerp((actLineNum - 2).toFloat(), (actLineNum - 1).toFloat(), lineEase)
+        val cursorDesignY = edTop + codeFs + 14f * u + rowsF * lineGap - scrollY - codeFs * 0.3f
+        val cp = floatArrayOf(followX, cursorDesignY)
+        mat.mapPoints(cp)
+
+        // Mode fit (dipakai saat penutup terminal): seluruh jendela + bayangan masuk area aman
         val padS = 18f * u
         val corners = floatArrayOf(
             winL - padS, winT - padS, winR + padS, winT - padS,
@@ -590,17 +605,35 @@ class MotionPainter(private val ctx: Context) {
         val areaT = h * 0.025f
         val areaB = h - wmReserveH - 10f * u - termPanelH * slideEase
         val fitS = min((areaR - areaL) / bw, (areaB - areaT) / bh).coerceAtMost(1.25f)
-        // Semua faktor <= 1 sehingga tidak pernah keluar dari area aman. Maju-mundur halus mengikuti ketikan.
         val typePush = lerp(1f, smooth(activeTypeProg), lineEase)
-        val pushZoom = 1f - 0.016f * (1f - typePush)
         val breathe = 1f - 0.012f * (0.5f + 0.5f * sin(sec * 0.8f))
-        val sFinal = fitS * 0.97f * pushZoom * breathe
+        val sFit = fitS * 0.97f * (1f - 0.016f * (1f - typePush)) * breathe
         val bcx = (minX + maxX) / 2f
         val bcy = (minY + maxY) / 2f
-        val shiftX = (followFrac - 0.5f) * w * 0.010f * calm
-        val shiftY = sin(sec * 0.5f) * h * 0.004f * calm
-        mat.postScale(sFinal, sFinal, bcx, bcy)
-        mat.postTranslate((areaL + areaR) / 2f - bcx + shiftX, (areaT + areaB) / 2f - bcy + shiftY)
+        val tFitX = bcx * (1f - sFit) + ((areaL + areaR) / 2f - bcx)
+        val tFitY = bcy * (1f - sFit) + ((areaT + areaB) / 2f - bcy)
+
+        // Mode macro: zoom besar, kursor dijaga di titik fokus, jendela selalu menutupi layar (tanpa ruang kosong)
+        val macroZ = if (isWide) 1.14f else 1.85f
+        val sMacro = fitS * macroZ * (1f - 0.05f * (1f - typePush)) * breathe
+        fun axisT(s: Float, minP: Float, maxP: Float, cur: Float, target: Float, screen: Float, lowGuard: Float?): Float {
+            val sMin = s * minP; val sMax = s * maxP
+            if (sMax - sMin < screen) return (screen - (sMin + sMax)) / 2f
+            var lo = screen - sMax
+            val hi = -sMin
+            if (lowGuard != null) { val g = -(s * lowGuard); if (g <= hi) lo = max(lo, g) }
+            return (target - s * cur).coerceIn(lo, hi)
+        }
+        val targetX = w * (if (isWide) 0.50f else 0.56f)
+        val targetY = h * (if (isWide) 0.50f else 0.52f)
+        val tMacroX = axisT(sMacro, minWX, maxWX, cp[0], targetX, w.toFloat(), gp[0])
+        val tMacroY = axisT(sMacro, minWY, maxWY, cp[1], targetY, h.toFloat(), null)
+
+        val sFinal = lerp(sMacro, sFit, slideEase)
+        val txFinal = lerp(tMacroX, tFitX, slideEase)
+        val tyFinal = lerp(tMacroY, tFitY, slideEase)
+        mat.postScale(sFinal, sFinal, 0f, 0f)
+        mat.postTranslate(txFinal, tyFinal)
 
         // ---------- Render jendela melayang ----------
         c.save()
@@ -822,7 +855,8 @@ class MotionPainter(private val ctx: Context) {
                 activeCursorX = x
                 activeCursorY = curY
                 activeLineRef = le
-                val blink = 0.72f + 0.28f * sin(tMs * 0.014f)
+                // Mengetik: kursor solid. Menunggu baris berikutnya: berkedip jelas.
+                val blink = if (le.typeProg >= 0.999f) (0.5f + 0.5f * sin(tMs * 0.011f)).coerceIn(0.06f, 1f) else 1f
                 p.reset(); p.color = Color.argb((255 * blink).toInt(), 236, 72, 153)
                 c.drawRoundRect(RectF(x + 3f * u, curY - codeFs * 0.86f, x + 7.5f * u, curY + 4f * u), 2.5f * u, 2.5f * u, p)
             }
@@ -1104,7 +1138,7 @@ class MotionPainter(private val ctx: Context) {
         if (m.codeTheme == 2) { drawPastel3DCanvas(c, w, h, tMs, durMs, startMs, m); return }
         val isWide = w > h
         val u = min(w, h) / 720f
-        val curSongMs = startMs + tMs.toLong() + 120L
+        val curSongMs = startMs + tMs.toLong() + LyricTiming.LEAD_MS
         val isWarm = m.codeTheme == 1
         val isLight = m.codeTheme == 2
         val sec = tMs / 1000f
@@ -1167,7 +1201,7 @@ class MotionPainter(private val ctx: Context) {
         }
 
         // 3. Cari baris lirik aktif
-        val rawLyrics = m.lyrics.filter { it.second.isNotBlank() }
+        val rawLyrics = m.lyrics.filter { LyricTiming.isTypeable(it.second) }
         val activeIdx = if (rawLyrics.isNotEmpty()) {
             var idx = -1
             for (i in rawLyrics.indices) {
@@ -1294,8 +1328,7 @@ class MotionPainter(private val ctx: Context) {
             for (i in from..activeIdx) {
                 val (lineMs, text) = rawLyrics[i]
                 val nextMs = rawLyrics.getOrNull(i + 1)?.first ?: (lineMs + 3200L)
-                val lineDur = (nextMs - lineMs).coerceIn(550L, 4200L)
-                val typeDurMs = (lineDur * 0.62f).toLong().coerceIn(380L, 2600L)
+                val typeDurMs = LyricTiming.typeDurMs(nextMs - lineMs, text.length)
                 val elapsed = (curSongMs - lineMs).coerceAtLeast(0L)
                 val typeProg = if (i < activeIdx) 1f
                     else (elapsed.toFloat() / typeDurMs.toFloat()).coerceIn(0.02f, 1f)
@@ -2063,6 +2096,30 @@ object AudioSegment {
 // ---------------------------------------------------------------------------------------------
 
 
+/**
+ * Satu sumber kebenaran timing lirik: dipakai render visual, audio ketikan, dan preview.
+ * Ketikan mengikuti timestamp LRC asli: mulai tepat di timestamp baris, selesai tepat sebelum
+ * baris berikutnya. Jika jeda panjang (instrumental), ketikan selesai sesuai perkiraan durasi
+ * vokal lalu kursor berkedip menunggu timestamp baris berikutnya.
+ */
+internal object LyricTiming {
+    const val LEAD_MS = 0L
+
+    fun isTypeable(text: String): Boolean {
+        val clean = text.trim()
+        return clean.isNotEmpty() && clean.any { it.isLetterOrDigit() } && !clean.equals("instrumental", ignoreCase = true)
+    }
+
+    fun typeDurMs(gapMs: Long, textLen: Int): Long {
+        val gap = gapMs.coerceAtLeast(300L)
+        val tail = (gap * 0.06f).toLong().coerceIn(60L, 260L)
+        val full = (gap - tail).coerceAtLeast(250L)
+        if (gap <= 6000L) return full
+        val sung = (textLen * 120L + 700L).coerceIn(2600L, 5200L)
+        return min(full, sung)
+    }
+}
+
 private object TypingAudioMixer {
     fun mix(ctx: Context, srcAudio: File, startMs: Long, durMs: Long, lyrics: List<Pair<Long, String>>): File? {
         val outFile = File(ctx.cacheDir, "vortex_code_mix_${System.currentTimeMillis()}.m4a")
@@ -2072,17 +2129,13 @@ private object TypingAudioMixer {
         var mux: MediaMuxer? = null
         return try {
             val clickMs = ArrayList<Long>()
-            val realLyrics = lyrics.filter { (_, txt) ->
-                val clean = txt.trim()
-                clean.isNotEmpty() && clean.any { it.isLetterOrDigit() } && !clean.equals("instrumental", ignoreCase = true)
-            }
+            val realLyrics = lyrics.filter { (_, txt) -> LyricTiming.isTypeable(txt) }
             for (i in realLyrics.indices) {
                 val (lineMs, text) = realLyrics[i]
                 if (lineMs > startMs + durMs) break
                 val nextMs = realLyrics.getOrNull(i + 1)?.first ?: (lineMs + 3200L)
-                val lineDur = (nextMs - lineMs).coerceIn(550L, 4200L)
-                val typeDur = (lineDur * 0.62f).toLong().coerceIn(380L, 2600L)
-                val visualLineStart = lineMs - 120L
+                val typeDur = LyricTiming.typeDurMs(nextMs - lineMs, text.length)
+                val visualLineStart = lineMs + LyricTiming.LEAD_MS
                 val typeEndMs = visualLineStart + typeDur
                 if (typeEndMs <= startMs) continue
 

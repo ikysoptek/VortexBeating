@@ -60,7 +60,7 @@ class MotionParams(
     var bpm: Float = 120f,
     var watermark: String = "Vortex Music",
     var keySound: Boolean = false,
-    var codeTheme: Int = 0, // 0 = Cyber Neon, 1 = Warm Ember
+    var codeTheme: Int = 0, // 0 = Neon Code (Cyber), 1 = Neon Code (Warm), 2 = Pastel Light, 3 = Dark Neon Glow
     var lyrics: List<Pair<Long, String>> = emptyList(),
     /** Envelope bass per frame (30 fps, 0..1) hasil analisis audio; null = pakai denyut BPM. */
     var bass: FloatArray? = null,
@@ -272,7 +272,7 @@ class MotionPainter(private val ctx: Context) {
 
 
     /**
-     * Canvas VS Code Pastel Light 3D Cinema (codeTheme == 2).
+     * Canvas VS Code 3D Cinema: Pastel Light (codeTheme == 2) dan Dark Neon Glow (codeTheme == 3).
      * - Kamera 3D Macro Close-Up: zoom penuh layar, sudut miring dramatis, fokus mengikuti kursor (tanpa getar)
      * - Tanpa shake: semua gerak kamera berbasis sinus lambat + easing, tidak ada noise per-frame
      * - Horizontal pan halus mengikuti kursor (bukan teleport), gutter/nomor baris tetap diam seperti VS Code asli
@@ -281,24 +281,39 @@ class MotionPainter(private val ctx: Context) {
     private fun drawPastel3DCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams) {
         val isWide = w > h
         val u = min(w, h) / 720f
-        val curSongMs = startMs + tMs.toLong() + LyricTiming.LEAD_MS
+        // Lirik berhenti di akhir klip; segmen Penutup Terminal berjalan SETELAH klip (tMs > durMs)
+        val curSongMs = startMs + min(tMs, durMs.toFloat() - 1f).toLong() + LyricTiming.LEAD_MS
         val sec = tMs / 1000f
+        val dark = m.codeTheme == 3
 
         fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
         fun easeOut(x: Float): Float { val t = x.coerceIn(0f, 1f); return 1f - (1f - t) * (1f - t) * (1f - t) }
         fun smooth(x: Float): Float { val t = x.coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
 
-        // 1. Latar studio off-white bersih
-        c.drawColor(Color.rgb(246, 247, 252))
-        p.reset()
-        p.shader = RadialGradient(
-            w * 0.50f, h * 0.42f, max(w, h) * 0.75f,
-            intArrayOf(Color.argb(40, 244, 114, 182), Color.argb(26, 192, 132, 252), Color.TRANSPARENT),
-            floatArrayOf(0f, 0.55f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
-        p.shader = null
+        // 1. Latar: studio off-white (Pastel) atau hitam pekat dengan aura neon (Dark Neon)
+        if (dark) {
+            c.drawColor(Color.rgb(3, 3, 8))
+            p.reset()
+            p.shader = RadialGradient(
+                w * 0.50f, h * 0.45f, max(w, h) * 0.70f,
+                intArrayOf(Color.argb(58, 168, 85, 247), Color.argb(26, 236, 72, 153), Color.TRANSPARENT),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+            p.shader = null
+        } else {
+            c.drawColor(Color.rgb(246, 247, 252))
+            p.reset()
+            p.shader = RadialGradient(
+                w * 0.50f, h * 0.42f, max(w, h) * 0.75f,
+                intArrayOf(Color.argb(40, 244, 114, 182), Color.argb(26, 192, 132, 252), Color.TRANSPARENT),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+            p.shader = null
+        }
 
         val rawLyrics = m.lyrics.filter { LyricTiming.isTypeable(it.second) }
         val activeIdx = if (rawLyrics.isNotEmpty()) {
@@ -310,8 +325,8 @@ class MotionPainter(private val ctx: Context) {
         } else -1
 
         // Penutup Terminal di akhir video
-        val outroDur = min(2600f, durMs * 0.22f).coerceAtLeast(1600f)
-        val outroStart = (durMs - outroDur).coerceAtLeast(0f)
+        val outroDur = LyricTiming.OUTRO_MS.toFloat()
+        val outroStart = durMs.toFloat()
         val outroElapsed = (tMs - outroStart).coerceAtLeast(0f)
         val slideProg = (outroElapsed / 320f).coerceIn(0f, 1f)
         val slideEase = 1f - (1f - slideProg) * (1f - slideProg) * (1f - slideProg)
@@ -342,15 +357,35 @@ class MotionPainter(private val ctx: Context) {
             val indent: Int = 1
         )
 
-        // Palet syntax cerah & kontras tajam
-        val cDark = Color.rgb(28, 36, 52)
-        val cPink = Color.rgb(219, 39, 119)
-        val cPurple = Color.rgb(124, 58, 237)
-        val cCyan = Color.rgb(8, 145, 178)
-        val cGreen = Color.rgb(5, 150, 105)
-        val cAmber = Color.rgb(217, 119, 6)
-        val cBlue = Color.rgb(30, 64, 175)
-        val cComment = Color.rgb(148, 163, 184)
+        fun lighten(col: Int, f: Float): Int = Color.rgb(
+            (Color.red(col) + (255 - Color.red(col)) * f).toInt(),
+            (Color.green(col) + (255 - Color.green(col)) * f).toInt(),
+            (Color.blue(col) + (255 - Color.blue(col)) * f).toInt()
+        )
+        // Palet syntax: pastel cerah (Pastel Light) atau neon menyala (Dark Neon Glow)
+        val cDark = if (dark) Color.rgb(244, 244, 255) else Color.rgb(28, 36, 52)
+        val cPink = if (dark) Color.rgb(255, 92, 190) else Color.rgb(219, 39, 119)
+        val cPurple = if (dark) Color.rgb(192, 132, 252) else Color.rgb(124, 58, 237)
+        val cCyan = if (dark) Color.rgb(103, 232, 249) else Color.rgb(8, 145, 178)
+        val cGreen = if (dark) Color.rgb(110, 255, 160) else Color.rgb(5, 150, 105)
+        val cAmber = if (dark) Color.rgb(251, 191, 36) else Color.rgb(217, 119, 6)
+        val cBlue = if (dark) Color.rgb(96, 165, 250) else Color.rgb(30, 64, 175)
+        val cComment = if (dark) Color.rgb(120, 128, 160) else Color.rgb(148, 163, 184)
+        // Warna komponen jendela
+        val pBodyBg = if (dark) Color.rgb(9, 9, 15) else Color.rgb(255, 255, 255)
+        val pBodyBorder = if (dark) Color.rgb(84, 52, 124) else Color.rgb(226, 232, 240)
+        val pTitleBg = if (dark) Color.rgb(15, 15, 24) else Color.rgb(246, 247, 251)
+        val pTitleTxt = if (dark) Color.rgb(150, 154, 182) else Color.rgb(100, 116, 139)
+        val pLine = if (dark) Color.rgb(38, 34, 58) else Color.rgb(226, 232, 240)
+        val pActBg = if (dark) Color.rgb(11, 11, 18) else Color.rgb(244, 245, 250)
+        val pIcon = if (dark) Color.rgb(140, 146, 178) else Color.rgb(100, 116, 139)
+        val pTabBarBg = if (dark) Color.rgb(13, 13, 21) else Color.rgb(246, 247, 251)
+        val pTabActiveBg = if (dark) Color.rgb(20, 18, 32) else Color.rgb(255, 255, 255)
+        val pTabTxt = if (dark) Color.rgb(236, 238, 255) else Color.rgb(30, 41, 59)
+        val pTabTxtOff = if (dark) Color.rgb(112, 116, 146) else Color.rgb(148, 163, 184)
+        val pGutNum = if (dark) Color.rgb(96, 92, 128) else Color.rgb(176, 188, 204)
+        val pGutActive = if (dark) Color.rgb(255, 92, 190) else Color.rgb(219, 39, 119)
+        val pCrumb = if (dark) Color.rgb(112, 116, 146) else Color.rgb(148, 163, 184)
 
         fun tokenize3D(line: String, lineIdx: Int): List<P3Tok> {
             val words = line.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
@@ -552,10 +587,11 @@ class MotionPainter(private val ctx: Context) {
         // ---------- Kamera 3D Macro Close-Up (mengikuti kursor, tanpa getar) ----------
         val calm = 1f - slideEase * 0.85f
         val phase = sec * 0.42f
-        val rollBase = if (isWide) -3.6f else -5.5f
-        val pitchX = (8.0f + 2.0f * sin(phase)) * calm
-        val yawY = (-11.0f + 2.5f * sin(phase * 0.7f + 0.5f) + (followFrac - 0.5f) * 4.0f) * calm
-        val rollZ = (rollBase + 1.2f * cos(phase * 0.6f)) * calm
+        // Sudut miring dramatis seperti merekam layar dari bawah-samping
+        val rollBase = if (isWide) -5.0f else -7.5f
+        val pitchX = (10.0f + 2.5f * sin(phase)) * calm
+        val yawY = (-14.0f + 3.0f * sin(phase * 0.7f + 0.5f) + (followFrac - 0.5f) * 5.0f) * calm
+        val rollZ = (rollBase + 1.6f * cos(phase * 0.6f)) * calm
 
         val cam = android.graphics.Camera()
         val mat = android.graphics.Matrix()
@@ -614,7 +650,7 @@ class MotionPainter(private val ctx: Context) {
         val tFitY = bcy * (1f - sFit) + ((areaT + areaB) / 2f - bcy)
 
         // Mode macro: zoom besar, kursor dijaga di titik fokus, jendela selalu menutupi layar (tanpa ruang kosong)
-        val macroZ = if (isWide) 1.14f else 1.85f
+        val macroZ = 1.85f * (1f + 0.10f * sin(sec * 0.33f))
         val sMacro = fitS * macroZ * (1f - 0.05f * (1f - typePush)) * breathe
         fun axisT(s: Float, minP: Float, maxP: Float, cur: Float, target: Float, screen: Float, lowGuard: Float?): Float {
             val sMin = s * minP; val sMax = s * maxP
@@ -635,6 +671,23 @@ class MotionPainter(private val ctx: Context) {
         mat.postScale(sFinal, sFinal, 0f, 0f)
         mat.postTranslate(txFinal, tyFinal)
 
+        // Teks dengan bloom lembut (Dark Neon). Pada Pastel = teks biasa.
+        val glowBlur = android.graphics.BlurMaskFilter(max(2f, codeFs * 0.42f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+        fun glowText(str: String, gx: Float, gy: Float, col: Int) {
+            if (!dark) { tp.color = col; c.drawText(str, gx, gy, tp); return }
+            val r = Color.red(col); val g = Color.green(col); val b = Color.blue(col)
+            tp.style = Paint.Style.FILL_AND_STROKE
+            tp.maskFilter = glowBlur
+            tp.strokeWidth = codeFs * 0.12f
+            tp.color = Color.argb(170, r, g, b); c.drawText(str, gx, gy, tp)
+            tp.maskFilter = null
+            tp.strokeWidth = codeFs * 0.06f
+            tp.color = Color.argb(60, r, g, b); c.drawText(str, gx, gy, tp)
+            tp.style = Paint.Style.FILL
+            tp.strokeWidth = 0f
+            tp.color = lighten(col, 0.30f); c.drawText(str, gx, gy, tp)
+        }
+
         // ---------- Render jendela melayang ----------
         c.save()
         c.concat(mat)
@@ -642,14 +695,14 @@ class MotionPainter(private val ctx: Context) {
         // Bayangan lembut berlapis
         for (k in 5 downTo 0) {
             val sp = k * 5f * u
-            p.reset(); p.color = Color.argb(10 + (5 - k) * 2, 76, 60, 140)
+            p.reset(); p.color = if (dark) Color.argb(6 + (5 - k) * 3, 168, 85, 247) else Color.argb(10 + (5 - k) * 2, 76, 60, 140)
             c.drawRoundRect(RectF(winL - sp, winT - sp * 0.4f + 16f * u, winR + sp, winB + sp + 16f * u), 18f * u + sp, 18f * u + sp, p)
         }
         // Badan jendela putih
         val winRect = RectF(winL, winT, winR, winB)
-        p.reset(); p.color = Color.rgb(255, 255, 255)
+        p.reset(); p.color = pBodyBg
         c.drawRoundRect(winRect, 16f * u, 16f * u, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * u; p.color = Color.rgb(226, 232, 240)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * u; p.color = pBodyBorder
         c.drawRoundRect(winRect, 16f * u, 16f * u, p)
         p.style = Paint.Style.FILL
 
@@ -657,25 +710,25 @@ class MotionPainter(private val ctx: Context) {
         val r16 = 16f * u
         val titlePath = Path()
         titlePath.addRoundRect(RectF(winL, winT, winR, winT + titleH), floatArrayOf(r16, r16, r16, r16, 0f, 0f, 0f, 0f), Path.Direction.CW)
-        p.reset(); p.color = Color.rgb(246, 247, 251)
+        p.reset(); p.color = pTitleBg
         c.drawPath(titlePath, p)
         val dotY = winT + titleH * 0.52f
         p.color = Color.rgb(255, 95, 86); c.drawCircle(winL + 18f * u, dotY, 4.8f * u, p)
         p.color = Color.rgb(255, 189, 46); c.drawCircle(winL + 34f * u, dotY, 4.8f * u, p)
         p.color = Color.rgb(39, 201, 63); c.drawCircle(winL + 50f * u, dotY, 4.8f * u, p)
-        tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 12f * u; tp.color = Color.rgb(100, 116, 139)
+        tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 12f * u; tp.color = pTitleTxt
         tp.textAlign = Paint.Align.CENTER
         c.drawText("$snakeTitle.js — ${m.artist.take(18)}", (winL + winR) / 2f + 20f * u, dotY + 4f * u, tp)
         tp.textAlign = Paint.Align.LEFT
-        p.reset(); p.color = Color.rgb(226, 232, 240); p.strokeWidth = 1f * u
+        p.reset(); p.color = pLine; p.strokeWidth = 1f * u
         c.drawLine(winL, winT + titleH, winR, winT + titleH, p)
 
         // Activity bar kiri (penuh, sudut kiri-bawah membulat) + ikon vektor
         val actPath = Path()
         actPath.addRoundRect(RectF(winL, winT + titleH, winL + actBarW, winB), floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, r16, r16), Path.Direction.CW)
-        p.reset(); p.color = Color.rgb(244, 245, 250)
+        p.reset(); p.color = pActBg
         c.drawPath(actPath, p)
-        p.reset(); p.color = Color.rgb(226, 232, 240); p.strokeWidth = 1f * u
+        p.reset(); p.color = pLine; p.strokeWidth = 1f * u
         c.drawLine(winL + actBarW, winT + titleH, winL + actBarW, winB, p)
         val icx = winL + actBarW / 2f
         val icy0 = winT + titleH + 34f * u
@@ -685,11 +738,11 @@ class MotionPainter(private val ctx: Context) {
         c.drawRect(winL, icy0 - 17f * u, winL + 3f * u, icy0 + 17f * u, p)
         p.reset(); p.style = Paint.Style.STROKE; p.strokeWidth = 1.8f * u; p.strokeCap = Paint.Cap.ROUND
         // Explorer (aktif - magenta)
-        p.color = Color.rgb(219, 39, 119)
+        p.color = pGutActive
         c.drawRoundRect(RectF(icx - 8f * u, icy0 - 8f * u, icx + 3f * u, icy0 + 9f * u), 2.5f * u, 2.5f * u, p)
         c.drawRoundRect(RectF(icx - 3f * u, icy0 - 12f * u, icx + 9f * u, icy0 + 5f * u), 2.5f * u, 2.5f * u, p)
         // Search
-        p.color = Color.rgb(100, 116, 139)
+        p.color = pIcon
         c.drawCircle(icx - 2f * u, icy0 + icStep - 2f * u, 7f * u, p)
         c.drawLine(icx + 3f * u, icy0 + icStep + 3f * u, icx + 9f * u, icy0 + icStep + 9f * u, p)
         // Source control
@@ -716,15 +769,15 @@ class MotionPainter(private val ctx: Context) {
         p.style = Paint.Style.FILL; p.strokeCap = Paint.Cap.BUTT
 
         // Tab bar: tab aktif (judul_lagu.js) + tab kedua (style.css)
-        p.reset(); p.color = Color.rgb(246, 247, 251)
+        p.reset(); p.color = pTabBarBg
         c.drawRect(edLeft, tabY, winR, breadY, p)
-        p.color = Color.rgb(226, 232, 240); p.strokeWidth = 1f * u
+        p.color = pLine; p.strokeWidth = 1f * u
         c.drawLine(edLeft, breadY, winR, breadY, p)
         val tab1Label = "$snakeTitle.js"
         tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 13f * u
         val tab1W = tp.measureText(tab1Label) + 62f * u
         val tab1X = edLeft
-        p.reset(); p.color = Color.rgb(255, 255, 255)
+        p.reset(); p.color = pTabActiveBg
         c.drawRect(tab1X, tabY, tab1X + tab1W, breadY + 1f * u, p)
         p.color = Color.rgb(236, 72, 153)
         c.drawRect(tab1X, tabY, tab1X + tab1W, tabY + 3f * u, p)
@@ -732,7 +785,7 @@ class MotionPainter(private val ctx: Context) {
         c.drawRoundRect(RectF(tab1X + 10f * u, tabY + tabH * 0.30f, tab1X + 26f * u, tabY + tabH * 0.30f + 16f * u), 3f * u, 3f * u, p)
         tp.textSize = 9f * u; tp.color = Color.rgb(30, 41, 59)
         c.drawText("JS", tab1X + 12.2f * u, tabY + tabH * 0.30f + 12.5f * u, tp)
-        tp.textSize = 13f * u; tp.color = Color.rgb(30, 41, 59)
+        tp.textSize = 13f * u; tp.color = pTabTxt
         c.drawText(tab1Label, tab1X + 33f * u, tabY + tabH * 0.66f, tp)
         p.reset(); p.color = Color.rgb(236, 72, 153)
         c.drawCircle(tab1X + tab1W - 12f * u, tabY + tabH * 0.52f, 3.6f * u, p)
@@ -742,11 +795,11 @@ class MotionPainter(private val ctx: Context) {
         c.drawRoundRect(RectF(tab2X + 4f * u, tabY + tabH * 0.30f, tab2X + 20f * u, tabY + tabH * 0.30f + 16f * u), 3f * u, 3f * u, p)
         tp.textSize = 10f * u; tp.color = Color.rgb(255, 255, 255)
         c.drawText("#", tab2X + 9f * u, tabY + tabH * 0.30f + 12.5f * u, tp)
-        tp.textSize = 13f * u; tp.color = Color.rgb(148, 163, 184)
+        tp.textSize = 13f * u; tp.color = pTabTxtOff
         c.drawText("style.css", tab2X + 27f * u, tabY + tabH * 0.66f, tp)
 
         // Breadcrumb
-        tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 11.5f * u; tp.color = Color.rgb(148, 163, 184)
+        tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 11.5f * u; tp.color = pCrumb
         c.drawText("vortex  ›  src  ›  $tab1Label  ›  $camelTitle", edLeft + 14f * u, breadY + 17.5f * u, tp)
 
         // ---------- Area editor ----------
@@ -760,8 +813,13 @@ class MotionPainter(private val ctx: Context) {
             if (le.isActive) {
                 val barTop = y - codeFs * 1.00f
                 val barBot = y + codeFs * 0.42f
-                p.reset(); p.color = Color.argb(150, 252, 231, 243)
+                p.reset(); p.color = if (dark) Color.argb(125, 92, 28, 100) else Color.argb(150, 252, 231, 243)
                 c.drawRect(edLeft, barTop, winR - 3f * u, barBot, p)
+                if (dark) {
+                    p.color = Color.argb(90, 255, 92, 190)
+                    c.drawRect(edLeft, barTop, winR - 3f * u, barTop + 1.4f * u, p)
+                    c.drawRect(edLeft, barBot - 1.4f * u, winR - 3f * u, barBot, p)
+                }
                 p.color = Color.rgb(236, 72, 153)
                 c.drawRect(edLeft, barTop, edLeft + 4f * u, barBot, p)
             }
@@ -772,7 +830,7 @@ class MotionPainter(private val ctx: Context) {
             if (y < edTop - lineGap || y > edBot + lineGap) continue
             tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 14.5f * u
             tp.textAlign = Paint.Align.RIGHT
-            tp.color = if (le.isActive) Color.rgb(219, 39, 119) else Color.rgb(176, 188, 204)
+            tp.color = if (le.isActive) pGutActive else pGutNum
             c.drawText(le.lineNum.toString(), gutterRight - 10f * u, y, tp)
             tp.textAlign = Paint.Align.LEFT
         }
@@ -815,8 +873,7 @@ class MotionPainter(private val ctx: Context) {
                     p.style = Paint.Style.FILL
                 }
 
-                tp.color = tk.col
-                c.drawText(drawStr, x, curY, tp)
+                glowText(drawStr, x, curY, tk.col)
 
                 if (tk.sq > 0 && tw > 8f * u) {
                     val sqPath = Path()
@@ -837,12 +894,13 @@ class MotionPainter(private val ctx: Context) {
 
             // Inline pill dinamis di ujung kanan baris yang sudah selesai
             if (le.lineNum >= 4 && le.typeProg >= 0.92f && le.lineNum % 2 == 0) {
-                val (dTxt, dCol) = pickPill3D(le.rawText, le.lineNum)
+                val (dTxt, dCol0) = pickPill3D(le.rawText, le.lineNum)
+                val dCol = if (dark) lighten(dCol0, 0.35f) else dCol0
                 tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 13f * u
                 val dw = tp.measureText(dTxt) + 18f * u
                 val dx = x + 12f * u
                 val dRect = RectF(dx, curY - 18f * u, dx + dw, curY + 5f * u)
-                p.reset(); p.color = Color.argb(38, Color.red(dCol), Color.green(dCol), Color.blue(dCol))
+                p.reset(); p.color = Color.argb(if (dark) 60 else 38, Color.red(dCol), Color.green(dCol), Color.blue(dCol))
                 c.drawRoundRect(dRect, 8f * u, 8f * u, p)
                 p.style = Paint.Style.STROKE; p.strokeWidth = 1.1f * u
                 p.color = Color.argb(115, Color.red(dCol), Color.green(dCol), Color.blue(dCol))
@@ -895,14 +953,14 @@ class MotionPainter(private val ctx: Context) {
                         val tipRect = RectF(tipX, tipY, tipX + tipW, tipY + tipH)
                         p.reset(); p.color = Color.argb((26 * fade).toInt(), 15, 23, 42)
                         c.drawRoundRect(RectF(tipX + 3f * u, tipY + 5f * u, tipX + tipW + 3f * u, tipY + tipH + 5f * u), 10f * u, 10f * u, p)
-                        p.color = Color.argb((250 * fade).toInt(), 255, 255, 255)
+                        p.color = if (dark) Color.argb((248 * fade).toInt(), 20, 16, 34) else Color.argb((250 * fade).toInt(), 255, 255, 255)
                         c.drawRoundRect(tipRect, 10f * u, 10f * u, p)
                         p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f * u; p.color = Color.argb((225 * fade).toInt(), 236, 72, 153)
                         c.drawRoundRect(tipRect, 10f * u, 10f * u, p); p.style = Paint.Style.FILL
                         tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = 12f * u
-                        tp.color = Color.argb((245 * fade).toInt(), 124, 58, 237)
+                        tp.color = if (dark) Color.argb((245 * fade).toInt(), 192, 132, 252) else Color.argb((245 * fade).toInt(), 124, 58, 237)
                         c.drawText("(function) $markWord", tipX + 12f * u, tipY + 21f * u, tp)
-                        tp.color = Color.argb((250 * fade).toInt(), 30, 41, 59)
+                        tp.color = if (dark) Color.argb((250 * fade).toInt(), 244, 244, 255) else Color.argb((250 * fade).toInt(), 30, 41, 59)
                         c.drawText("$em $markWord", tipX + 12f * u, tipY + 42f * u, tp)
                     }
                 }
@@ -924,14 +982,14 @@ class MotionPainter(private val ctx: Context) {
                         val popRect = RectF(popX, popY, popX + popW, popY + popH)
                         p.reset(); p.color = Color.argb((28 * fade).toInt(), 15, 23, 42)
                         c.drawRoundRect(RectF(popX + 4f * u, popY + 6f * u, popX + popW + 4f * u, popY + popH + 6f * u), 10f * u, 10f * u, p)
-                        p.color = Color.argb((252 * fade).toInt(), 255, 255, 255)
+                        p.color = if (dark) Color.argb((250 * fade).toInt(), 20, 16, 34) else Color.argb((252 * fade).toInt(), 255, 255, 255)
                         c.drawRoundRect(popRect, 10f * u, 10f * u, p)
-                        p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f * u; p.color = Color.argb((220 * fade).toInt(), 226, 232, 240)
+                        p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f * u; p.color = if (dark) Color.argb((230 * fade).toInt(), 128, 72, 180) else Color.argb((220 * fade).toInt(), 226, 232, 240)
                         c.drawRoundRect(popRect, 10f * u, 10f * u, p); p.style = Paint.Style.FILL
-                        p.color = Color.argb((225 * fade).toInt(), 252, 231, 243)
+                        p.color = if (dark) Color.argb((235 * fade).toInt(), 112, 28, 86) else Color.argb((225 * fade).toInt(), 252, 231, 243)
                         c.drawRoundRect(RectF(popX + 4f * u, popY + 4f * u, popX + popW - 4f * u, popY + 29f * u), 6f * u, 6f * u, p)
                         val rowsTxt = arrayOf(s1T, s2T, s3T)
-                        val rowsCol = intArrayOf(Color.rgb(219, 39, 119), Color.rgb(124, 58, 237), Color.rgb(71, 85, 105))
+                        val rowsCol = if (dark) intArrayOf(Color.rgb(255, 214, 102), Color.rgb(192, 132, 252), Color.rgb(184, 190, 214)) else intArrayOf(Color.rgb(219, 39, 119), Color.rgb(124, 58, 237), Color.rgb(71, 85, 105))
                         for (ri in 0 until 3) {
                             val ry2 = popY + 21f * u + ri * 26f * u
                             // ikon berlian kecil
@@ -1005,7 +1063,62 @@ class MotionPainter(private val ctx: Context) {
         c.restore() // tutup clip editor
         c.restore() // tutup kamera 3D
 
-        // 4. Konfeti warna-warni berjatuhan di ruang depan
+        // 4. Partikel latar depan: konfeti warna-warni (Pastel) / kelopak + orb neon (Dark)
+        if (dark) {
+            val neon = intArrayOf(
+                Color.rgb(255, 92, 190), Color.rgb(192, 132, 252), Color.rgb(103, 232, 249),
+                Color.rgb(110, 255, 160), Color.rgb(251, 191, 36)
+            )
+            // Kelopak jatuh berputar (pink)
+            for (i in 0 until 26) {
+                val fy = (((i * 37 % 100) * 0.01f + sec * (0.06f + (i % 5) * 0.018f)) % 1.1f - 0.05f) * h
+                val fx = ((i * 61 + 13) % 100) * 0.01f * w + sin(sec * 1.6f + i) * 30f * u
+                c.save()
+                c.translate(fx, fy)
+                c.rotate(sec * (40f + (i % 6) * 20f) + i * 29f)
+                p.reset(); p.color = Color.argb(150 + (i % 4) * 25, 255, 150 + (i % 3) * 22, 205)
+                c.drawOval(RectF(-5f * u, -2.8f * u, 5f * u, 2.8f * u), p)
+                c.restore()
+            }
+            // Bokeh/orb bercahaya naik perlahan
+            for (i in 0 until 14) {
+                val ph = (sec * (0.05f + (i % 4) * 0.015f) + i * 0.137f) % 1f
+                val ox = (((i * 47 + 9) % 100) * 0.01f) * w + sin(sec * 0.9f + i * 1.7f) * 26f * u
+                val oy = h * (1.05f - ph * 1.15f)
+                val col = neon[i % neon.size]
+                val rad = (7f + (i % 4) * 5f) * u * 2.4f
+                val al = sin(ph * PI.toFloat()).coerceIn(0f, 1f)
+                p.reset()
+                p.shader = RadialGradient(
+                    ox, oy, rad,
+                    intArrayOf(
+                        Color.argb((210 * al).toInt(), Color.red(col), Color.green(col), Color.blue(col)),
+                        Color.argb((70 * al).toInt(), Color.red(col), Color.green(col), Color.blue(col)),
+                        Color.TRANSPARENT
+                    ),
+                    floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP
+                )
+                c.drawCircle(ox, oy, rad, p)
+                p.shader = null
+            }
+            // Konfeti kotak neon dengan halo
+            for (i in 0 until 16) {
+                val seed = (i * 53 + 17) % 100
+                val fallY = (((i * 29 % 100) * 0.01f + sec * (0.08f + (i % 4) * 0.02f)) % 1.12f - 0.06f) * h
+                val swayX = (seed * 0.01f * w) + sin(sec * 2.1f + i) * 22f * u
+                val col = neon[(i + 2) % neon.size]
+                val cw = (5f + (i % 3) * 3f) * u
+                val ch = (10f + (i % 4) * 4f) * u
+                c.save()
+                c.translate(swayX, fallY)
+                c.rotate(sec * (60f + (i % 5) * 26f) + i * 37f)
+                p.reset(); p.color = Color.argb(55, Color.red(col), Color.green(col), Color.blue(col))
+                c.drawRoundRect(RectF(-cw, -ch, cw, ch), 4f * u, 4f * u, p)
+                p.color = Color.argb(235, Color.red(col), Color.green(col), Color.blue(col))
+                c.drawRoundRect(RectF(-cw * 0.5f, -ch * 0.5f, cw * 0.5f, ch * 0.5f), 2f * u, 2f * u, p)
+                c.restore()
+            }
+        } else {
         val confettiCols = intArrayOf(
             Color.rgb(236, 72, 153), Color.rgb(168, 85, 247), Color.rgb(14, 165, 233),
             Color.rgb(245, 158, 11), Color.rgb(16, 185, 129), Color.rgb(244, 63, 94)
@@ -1023,6 +1136,8 @@ class MotionPainter(private val ctx: Context) {
             p.reset(); p.color = Color.argb(225, Color.red(col), Color.green(col), Color.blue(col))
             c.drawRoundRect(RectF(-cw * 0.5f, -ch * 0.5f, cw * 0.5f, ch * 0.5f), 2f * u, 2f * u, p)
             c.restore()
+        }
+
         }
 
         // 5. Penutup Terminal VS Code (diketik huruf demi huruf)
@@ -1135,10 +1250,10 @@ class MotionPainter(private val ctx: Context) {
     }
 
     private fun drawCodeCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams) {
-        if (m.codeTheme == 2) { drawPastel3DCanvas(c, w, h, tMs, durMs, startMs, m); return }
+        if (m.codeTheme == 2 || m.codeTheme == 3) { drawPastel3DCanvas(c, w, h, tMs, durMs, startMs, m); return }
         val isWide = w > h
         val u = min(w, h) / 720f
-        val curSongMs = startMs + tMs.toLong() + LyricTiming.LEAD_MS
+        val curSongMs = startMs + min(tMs, durMs.toFloat() - 1f).toLong() + LyricTiming.LEAD_MS
         val isWarm = m.codeTheme == 1
         val isLight = m.codeTheme == 2
         val sec = tMs / 1000f
@@ -1210,9 +1325,9 @@ class MotionPainter(private val ctx: Context) {
             idx
         } else -1
 
-        // Penutup Terminal di 2.6 detik terakhir
-        val outroDur = min(2600f, durMs * 0.22f).coerceAtLeast(1600f)
-        val outroStart = (durMs - outroDur).coerceAtLeast(0f)
+        // Penutup Terminal: segmen setelah lirik terakhir selesai
+        val outroDur = LyricTiming.OUTRO_MS.toFloat()
+        val outroStart = durMs.toFloat()
         val outroElapsed = (tMs - outroStart).coerceAtLeast(0f)
         val slideProg = (outroElapsed / 320f).coerceIn(0f, 1f)
         val slideEase = 1f - (1f - slideProg) * (1f - slideProg) * (1f - slideProg)
@@ -2104,6 +2219,8 @@ object AudioSegment {
  */
 internal object LyricTiming {
     const val LEAD_MS = 0L
+    /** Segmen Penutup Terminal ditambahkan SETELAH lirik terakhir selesai (di luar durasi klip lirik). */
+    const val OUTRO_MS = 3000L
 
     fun isTypeable(text: String): Boolean {
         val clean = text.trim()
@@ -2121,7 +2238,7 @@ internal object LyricTiming {
 }
 
 private object TypingAudioMixer {
-    fun mix(ctx: Context, srcAudio: File, startMs: Long, durMs: Long, lyrics: List<Pair<Long, String>>): File? {
+    fun mix(ctx: Context, srcAudio: File, startMs: Long, durMs: Long, lyrics: List<Pair<Long, String>>, outroMs: Long = 0L): File? {
         val outFile = File(ctx.cacheDir, "vortex_code_mix_${System.currentTimeMillis()}.m4a")
         val ex = MediaExtractor()
         var dec: MediaCodec? = null
@@ -2150,11 +2267,9 @@ private object TypingAudioMixer {
                     kStep++
                 }
             }
-            // Tambah suara ketikan jelas untuk animasi ketik Penutup Terminal di 2.6 detik terakhir
-            val outroDurMs = min(2600L, (durMs * 0.22f).toLong()).coerceAtLeast(1600L)
-            val outroStartRel = (durMs - outroDurMs).coerceAtLeast(0L)
-            var ot = outroStartRel + 120L
-            while (ot < durMs - 140L) {
+            // Suara ketikan Penutup Terminal: hanya di segmen tambahan setelah lirik terakhir
+            var ot = durMs + 120L
+            while (outroMs > 0L && ot < durMs + outroMs - 140L) {
                 clickMs.add(ot)
                 ot += 68L
             }
@@ -2329,11 +2444,13 @@ object MotionExporter {
         audioUri: Uri?, startMs: Long, durMs: Long, totalMs: Long,
         w: Int = 1080, h: Int = 1920, fps: Int = 30, audioClip: File? = null, onProgress: (Float) -> Unit,
     ): Uri = withContext(Dispatchers.Default) {
+        val outroMs = if (params.style == MotionStyle.CODE) LyricTiming.OUTRO_MS else 0L
+        val renderMs = durMs + outroMs
         var audioFile: File? = null
         var ownsAudio = false
         if (audioClip != null && audioClip.exists() && audioClip.length() > 0) audioFile = audioClip
         else if (audioUri != null) {
-            audioFile = try { AudioSegment.prepare(ctx, audioUri, startMs, durMs).also { ownsAudio = true } }
+            audioFile = try { AudioSegment.prepare(ctx, audioUri, startMs, renderMs).also { ownsAudio = true } }
             catch (e: Throwable) { throw ToolException("Audio lagu gagal diproses: ${e.message ?: e.javaClass.simpleName}") }
         }
         // Analisis bass dari audio -> dentuman di visual (gagal = lanjut tanpa, pakai denyut BPM)
@@ -2341,7 +2458,7 @@ object MotionExporter {
         if (af != null) {
             onProgress(0.005f)
             params.bass = runCatching {
-                val raw = com.ikyvortex.vortexmusic.lyricvideo.AudioAmplitudeAnalyzer.analyzeAmplitudes(af, 30, durMs)
+                val raw = com.ikyvortex.vortexmusic.lyricvideo.AudioAmplitudeAnalyzer.analyzeAmplitudes(af, 30, renderMs)
                 bassEnvelope(raw)
             }.getOrNull()
         }
@@ -2350,7 +2467,7 @@ object MotionExporter {
         try {
             for ((tw, th, br) in listOf(Triple(w, h, 14_000_000), Triple(720, 1280, 8_000_000))) {
                 try {
-                    encode(ctx, painter, assets, params, audioFile, startMs, durMs, totalMs, tw, th, fps, br, tmp, onProgress)
+                    encode(ctx, painter, assets, params, audioFile, startMs, durMs, renderMs, totalMs, tw, th, fps, br, tmp, onProgress)
                     onProgress(1f)
                     return@withContext saveToGallery(ctx, tmp).also { tmp.delete() }
                 } catch (e: ToolException) { throw e }
@@ -2379,7 +2496,7 @@ object MotionExporter {
 
     private fun encode(
         ctx: Context, painter: MotionPainter, assets: MotionAssets, params: MotionParams,
-        audioFile: File?, startMs: Long, durMs: Long, totalMs: Long,
+        audioFile: File?, startMs: Long, durMs: Long, renderMs: Long, totalMs: Long,
         w: Int, h: Int, fps: Int, bitrate: Int, out: File, onProgress: (Float) -> Unit,
     ) {
         if (out.exists()) out.delete()
@@ -2392,7 +2509,7 @@ object MotionExporter {
 
         var mixedAudio: File? = audioFile
         if (audioFile != null && params.style == MotionStyle.CODE && params.keySound) {
-            val mixed = TypingAudioMixer.mix(ctx, audioFile, startMs, durMs, params.lyrics)
+            val mixed = TypingAudioMixer.mix(ctx, audioFile, startMs, durMs, params.lyrics, renderMs - durMs)
             if (mixed != null) mixedAudio = mixed
         }
 
@@ -2421,7 +2538,7 @@ object MotionExporter {
                     if (t < 0) { aDone = true; return }
                     if (aFirst < 0) aFirst = t
                     val rel = t - aFirst
-                    if (rel > durMs * 1000L) { aDone = true; return }
+                    if (rel > renderMs * 1000L) { aDone = true; return }
                     if (rel > upToUs) return
                     aBuf.clear(); val n = ex.readSampleData(aBuf, 0); if (n < 0) { aDone = true; return }
                     aInfo.set(0, n, rel, MediaCodec.BUFFER_FLAG_KEY_FRAME)
@@ -2450,7 +2567,7 @@ object MotionExporter {
                 }
             }
 
-            val frames = (durMs * fps / 1000).toInt().coerceAtLeast(1)
+            val frames = (renderMs * fps / 1000).toInt().coerceAtLeast(1)
             val canvas = Canvas(bmp)
             val px = IntArray(w * h)
             val tmpPx = IntArray(w * h)

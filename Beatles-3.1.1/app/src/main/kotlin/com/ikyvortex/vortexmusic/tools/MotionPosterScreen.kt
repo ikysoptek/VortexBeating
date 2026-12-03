@@ -173,12 +173,13 @@ fun MotionPosterScreen(
     params.cardWidth = cardW; params.corner = corner; params.glow = glow; params.blur = blur; params.dim = dim; params.bpm = bpm
 
     val durMs = (durSec * 1000).toLong()
+    val previewMs = durMs + (if (codeOnly) LyricTiming.OUTRO_MS else 0L)
     val maxStart = ((totalMs - durMs) / 1000f).coerceAtLeast(0f)
     val startMs = (startSec.coerceAtMost(maxStart) * 1000).toLong()
     val assets = remember(cover, background) { MotionAssets(cover, background) }
 
     val anim = rememberInfiniteTransition(label = "poster")
-    val t by anim.animateFloat(0f, 1f, infiniteRepeatable(tween(durMs.toInt().coerceAtLeast(1000), easing = LinearEasing), RepeatMode.Restart), label = "t")
+    val t by anim.animateFloat(0f, 1f, infiniteRepeatable(tween(previewMs.toInt().coerceAtLeast(1000), easing = LinearEasing), RepeatMode.Restart), label = "t")
 
 
     if (showSongSearch) {
@@ -282,7 +283,7 @@ fun MotionPosterScreen(
     var lastTickStep by remember { mutableStateOf(-1) }
     LaunchedEffect(codeOnly, keySound, t, lyricsList, startMs) {
         if (!codeOnly || !keySound || lyricsList.isEmpty()) return@LaunchedEffect
-        val curSongMs = startMs + (t * durMs).toLong() + LyricTiming.LEAD_MS
+        val curSongMs = startMs + minOf(t * previewMs, durMs - 1f).toLong() + LyricTiming.LEAD_MS
         val typeable = lyricsList.filter { LyricTiming.isTypeable(it.second) }
         val activeIdx = typeable.indexOfLast { it.first <= curSongMs }
         if (activeIdx < 0) return@LaunchedEffect
@@ -309,7 +310,7 @@ fun MotionPosterScreen(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.widthIn(max = 300.dp).fillMaxWidth().aspectRatio(if (codeOnly && wideRatio) 16f / 9f else 9f / 16f).clip(RoundedCornerShape(20.dp))) {
                         val w = size.width.toInt(); val h = size.height.toInt()
-                        if (w > 0 && h > 0) drawIntoCanvas { painter.draw(it.nativeCanvas, w, h, t * durMs, durMs, startMs, totalMs, assets, params) }
+                        if (w > 0 && h > 0) drawIntoCanvas { painter.draw(it.nativeCanvas, w, h, t * previewMs, durMs, startMs, totalMs, assets, params) }
                     }
                 }
             }
@@ -326,9 +327,13 @@ fun MotionPosterScreen(
                     if (codeOnly) {
                         VxChip("16:9 Layar Lebar", wideRatio) { wideRatio = true }
                         VxChip("9:16 Vertikal", !wideRatio) { wideRatio = false }
-                        VxChip("Cyber Neon", codeTheme == 0) { codeTheme = 0 }
-                        VxChip("Warm Ember", codeTheme == 1) { codeTheme = 1 }
+                        VxChip("Neon Code", codeTheme <= 1) { if (codeTheme > 1) codeTheme = 0 }
+                        if (codeTheme <= 1) {
+                            VxChip("• Cyber", codeTheme == 0) { codeTheme = 0 }
+                            VxChip("• Warm", codeTheme == 1) { codeTheme = 1 }
+                        }
                         VxChip("Pastel Light", codeTheme == 2) { codeTheme = 2 }
+                        VxChip("Dark Neon Glow", codeTheme == 3) { codeTheme = 3 }
                         VxChip(if (keySound) "Suara Ketik: ON" else "Suara Ketik: OFF", keySound) { keySound = !keySound }
                     } else {
                         MotionStyle.values().filter { it != MotionStyle.CODE }.forEach { s ->

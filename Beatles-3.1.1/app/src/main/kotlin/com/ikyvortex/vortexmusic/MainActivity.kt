@@ -187,6 +187,8 @@ import com.ikyvortex.vortexmusic.ui.player.BottomSheetPlayer
 import com.ikyvortex.vortexmusic.ui.screens.LoginScreen
 import com.ikyvortex.vortexmusic.ui.screens.Screens
 import com.ikyvortex.vortexmusic.ui.screens.VortexLoggedInKey
+import com.ikyvortex.vortexmusic.auth.AUTH_PROVIDER_GOOGLE_NATIVE
+import com.ikyvortex.vortexmusic.auth.VortexAuthProviderKey
 import com.ikyvortex.vortexmusic.ui.screens.navigationBuilder
 import com.ikyvortex.vortexmusic.ui.screens.settings.DarkMode
 import com.ikyvortex.vortexmusic.ui.screens.settings.NavigationTab
@@ -567,9 +569,12 @@ class MainActivity : ComponentActivity() {
             defaultValue = com.ikyvortex.vortexmusic.constants.AppVisualStyle.LIQUID_GLASS
         )
 
-        // Gerbang Wajib Login khusus Supabase
+        // Gerbang Wajib Login (Google native). Sesi lama tanpa provider Google dianggap belum login.
         val initialVortexLogin = remember { dataStore.get(VortexLoggedInKey, false) }
-        val isVortexLoggedIn by rememberPreference(VortexLoggedInKey, defaultValue = initialVortexLogin)
+        val initialVortexProvider = remember { dataStore.get(VortexAuthProviderKey, "") }
+        val vortexLoginFlag by rememberPreference(VortexLoggedInKey, defaultValue = initialVortexLogin)
+        val vortexProvider by rememberPreference(VortexAuthProviderKey, defaultValue = initialVortexProvider)
+        val isVortexLoggedIn = vortexLoginFlag && vortexProvider == AUTH_PROVIDER_GOOGLE_NATIVE
 
         AuraMusicTheme(
             darkTheme = useDarkTheme,

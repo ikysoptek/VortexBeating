@@ -4,142 +4,81 @@
 
 package com.ikyvortex.vortexmusic.auth
 
+import android.app.Activity
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.util.Base64
-import androidx.browser.customtabs.CustomTabsIntent
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.ikyvortex.vortexmusic.constants.AccountEmailKey
 import com.ikyvortex.vortexmusic.constants.AccountNameKey
 import com.ikyvortex.vortexmusic.streak.MusicJourneyManager
 import com.ikyvortex.vortexmusic.streak.StreakManager
 import com.ikyvortex.vortexmusic.ui.screens.VortexLoggedInKey
 import com.ikyvortex.vortexmusic.utils.dataStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
-import java.security.SecureRandom
 
 val VortexGoogleAvatarKey = stringPreferencesKey("vortexGoogleAvatarUrl")
-val VortexGoogleRefreshTokenKey = stringPreferencesKey("vortexGoogleRefreshToken")
+val VortexAuthProviderKey = stringPreferencesKey("vortexAuthProvider")
+
+/** Penanda sesi dari Google Sign-In native. Sesi lama (email/password / browser) tidak memakai nilai ini. */
+const val AUTH_PROVIDER_GOOGLE_NATIVE = "google_native"
 
 /**
- * Login Google asli via Supabase Auth (OAuth 2.0 + PKCE).
- * Alur: Custom Tab -> Google -> Supabase -> vortexmusic://google-auth?code=... -> tukar code jadi sesi.
+ * Native Android Google Sign-In (Credential Manager): pop-up pilih akun Google bawaan HP,
+ * tanpa browser dan tanpa Supabase. Nama aplikasi di notifikasi Google = nama di OAuth consent screen.
  */
 object GoogleAuthManager {
-    private const val SUPABASE_URL = "https://aglwqdrunfsepsrvfjma.supabase.co"
-    private const val SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFnbHdxZHJ1bmZzZXBzcnZmam1hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzMTAzNjQsImV4cCI6MjExMDg4NjM2NH0.auoxFHN4mm7gS44Lgk1sr1LeaHSefb_z7s987DaJ2Yg"
-    const val REDIRECT_URI = "vortexmusic://google-auth"
-    private const val PREFS = "vortex_google_auth"
-    private const val KEY_VERIFIER = "pkce_verifier"
+    /** OAuth Client ID bertipe "Web application" dari Google Cloud Console. */
+    const val WEB_CLIENT_ID = "795039742422-96pklgnudmpo9ido754lgqpucla1vcfi.apps.googleusercontent.com"
 
-    data class Profile(
-        val name: String,
-        val email: String,
-        val avatarUrl: String,
-        val refreshToken: String,
-    )
+    data class Profile(val name: String, val email: String, val avatarUrl: String)
 
-    private fun randomVerifier(): String {
-        val bytes = ByteArray(48)
-        SecureRandom().nextBytes(bytes)
-        return Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-    }
-
-    private fun challengeOf(verifier: String): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII))
-        return Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-    }
-
-    /** Membuka halaman login Google. Mengembalikan false jika tidak ada browser. */
-    fun startLogin(context: Context): Boolean {
-        val verifier = randomVerifier()
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_VERIFIER, verifier).apply()
-
-        val uri = Uri.parse("$SUPABASE_URL/auth/v1/authorize").buildUpon()
-            .appendQueryParameter("provider", "google")
-            .appendQueryParameter("redirect_to", REDIRECT_URI)
-            .appendQueryParameter("code_challenge", challengeOf(verifier))
-            .appendQueryParameter("code_challenge_method", "s256")
-            .build()
-
-        val viaTab = runCatching {
-            val tab = CustomTabsIntent.Builder().setShowTitle(true).build()
-            tab.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            tab.launchUrl(context, uri)
-        }.isSuccess
-        if (viaTab) return true
-
-        return runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.isSuccess
-    }
-
-    /** Tukar `code` dari redirect menjadi sesi Supabase + profil Google (nama, email, foto). */
-    suspend fun exchangeCode(context: Context, code: String): Result<Profile> = withContext(Dispatchers.IO) {
-        runCatching {
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val verifier = prefs.getString(KEY_VERIFIER, null)
-                ?: error("Sesi login kedaluwarsa. Silakan coba lagi.")
-
-            val conn = (URL("$SUPABASE_URL/auth/v1/token?grant_type=pkce").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                connectTimeout = 15_000
-                readTimeout = 20_000
-                setRequestProperty("apikey", SUPABASE_ANON_KEY)
-                setRequestProperty("Content-Type", "application/json")
+    suspend fun signIn(activity: Activity): Result<Profile> {
+        if (WEB_CLIENT_ID.startsWith("PASTE_")) {
+            return Result.failure(IllegalStateException("Web Client ID Google belum dipasang di GoogleAuthManager.kt."))
+        }
+        return try {
+            val request = GetCredentialRequest.Builder()
+                .addCredentialOption(GetSignInWithGoogleOption.Builder(WEB_CLIENT_ID).build())
+                .build()
+            val result = CredentialManager.create(activity).getCredential(activity, request)
+            val cred = result.credential
+            if (cred is CustomCredential && cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                val g = GoogleIdTokenCredential.createFrom(cred.data)
+                val email = g.id.lowercase()
+                val name = (g.displayName ?: g.givenName).orEmpty().ifBlank { email.substringBefore("@") }
+                Result.success(Profile(name = name, email = email, avatarUrl = g.profilePictureUri?.toString().orEmpty()))
+            } else {
+                Result.failure(IllegalStateException("Jenis kredensial tidak didukung."))
             }
-            val body = JSONObject().put("auth_code", code).put("code_verifier", verifier)
-            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-
-            val status = conn.responseCode
-            if (status !in 200..299) {
-                val err = conn.errorStream?.bufferedReader()?.readText().orEmpty()
-                val msg = runCatching {
-                    val j = JSONObject(err)
-                    j.optString("error_description").ifBlank { j.optString("msg") }.ifBlank { j.optString("message") }
-                }.getOrDefault("")
-                error(msg.ifBlank { "Login Google gagal (kode $status)." })
-            }
-
-            val json = JSONObject(conn.inputStream.bufferedReader().readText())
-            val user = json.optJSONObject("user") ?: error("Data akun Google tidak ditemukan.")
-            val meta = user.optJSONObject("user_metadata") ?: JSONObject()
-            val email = user.optString("email").ifBlank { meta.optString("email") }
-            if (email.isBlank()) error("Akun Google tidak memiliki email.")
-            val name = meta.optString("full_name")
-                .ifBlank { meta.optString("name") }
-                .ifBlank { email.substringBefore("@") }
-            val avatar = meta.optString("avatar_url").ifBlank { meta.optString("picture") }
-
-            prefs.edit().remove(KEY_VERIFIER).apply()
-            Profile(
-                name = name,
-                email = email.lowercase(),
-                avatarUrl = avatar,
-                refreshToken = json.optString("refresh_token"),
-            )
+        } catch (e: GetCredentialCancellationException) {
+            Result.failure(IllegalStateException("Login dibatalkan."))
+        } catch (e: NoCredentialException) {
+            Result.failure(IllegalStateException("Tidak ada akun Google di perangkat. Tambahkan akun Google di Pengaturan HP."))
+        } catch (e: GetCredentialException) {
+            Result.failure(IllegalStateException("Login Google gagal: ${e.errorMessage ?: e.type}"))
+        } catch (e: GoogleIdTokenParsingException) {
+            Result.failure(IllegalStateException("Data akun Google tidak valid."))
         }
     }
 
-    /** Aktifkan sesi/profil langsung (tanpa persetujuan manual). */
+    /** Simpan profil lalu aktifkan sesi. VortexLoggedInKey diaktifkan paling akhir. */
     suspend fun saveSession(context: Context, profile: Profile) {
         context.dataStore.edit { p ->
-            p[VortexLoggedInKey] = true
             p[AccountNameKey] = profile.name
             p[AccountEmailKey] = profile.email
             p[VortexGoogleAvatarKey] = profile.avatarUrl
-            p[VortexGoogleRefreshTokenKey] = profile.refreshToken
+            p[VortexAuthProviderKey] = AUTH_PROVIDER_GOOGLE_NATIVE
         }
         StreakManager.loadAndEvaluate(context)
         MusicJourneyManager.loadState(context)
+        context.dataStore.edit { p -> p[VortexLoggedInKey] = true }
     }
 }

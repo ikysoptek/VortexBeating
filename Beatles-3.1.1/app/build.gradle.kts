@@ -392,6 +392,9 @@ dependencies {
 
     // Ktor for networking
     implementation(libs.browser)
+    implementation(libs.credentials)
+    implementation(libs.credentials.play.services)
+    implementation(libs.googleid)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.okhttp)

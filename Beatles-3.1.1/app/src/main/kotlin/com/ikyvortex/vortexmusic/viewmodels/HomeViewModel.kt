@@ -313,13 +313,7 @@ fun markWrappedAsSeen() {
             launch {
                 forgottenFavorites.value = database.forgottenFavorites().first().filterVideoSongs(hideVideoSongs).shuffled().take(20)
             }
-            launch {
-                val fromTimeStamp = System.currentTimeMillis() - 86400000 * 7 * 2
-                val keepListeningSongs = database.mostPlayedSongs(fromTimeStamp, limit = 15, offset = 5).first().filterVideoSongs(hideVideoSongs).filter { it.song.thumbnailUrl != null }.shuffled().take(10)
-                val keepListeningAlbums = database.mostPlayedAlbums(fromTimeStamp, limit = 8, offset = 2).first().filter { it.album.thumbnailUrl != null }.shuffled().take(5)
-                val keepListeningArtists = database.mostPlayedArtists(fromTimeStamp).first().filter { it.artist.isYouTubeArtist && it.artist.thumbnailUrl != null }.shuffled().take(5)
-                keepListening.value = (keepListeningSongs + keepListeningAlbums + keepListeningArtists).shuffled()
-            }
+            // keepListening kini disinkronkan real-time dari database.events() di init {}
 
             // Account playlists - independent
             launch {
@@ -613,6 +607,25 @@ fun markWrappedAsSeen() {
     }
 
     init {
+        // Sinkronisasi real-time "Lanjutkan mendengarkan" dari riwayat pemutaran terbaru
+        viewModelScope.launch(Dispatchers.IO) {
+            combine(
+                database.events(),
+                context.dataStore.data
+                    .map { it[HideVideoSongsKey] ?: false }
+                    .distinctUntilChanged()
+            ) { events, hideVideoSongs ->
+                events
+                    .asSequence()
+                    .map { it.song }
+                    .filter { !hideVideoSongs || !it.song.isVideo }
+                    .distinctBy { it.id }
+                    .take(20)
+                    .toList()
+            }.collectLatest { recentSongs ->
+                keepListening.value = recentSongs
+            }
+        }
         // Load home data whenever the effective YouTube session changes. Login writes cookie,
         // visitor data, and dataSyncId separately, so waiting on cookie alone can load stale
         // guest content until the app is restarted.

@@ -411,7 +411,7 @@ fun ProfileScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 8.dp,
-                bottom = bottomPadding + 24.dp
+                bottom = bottomPadding + 92.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

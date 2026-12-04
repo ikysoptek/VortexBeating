@@ -2136,14 +2136,15 @@ fun BottomSheetPlayer(
                                         val dh = ih * sc
                                         clipRect(0f, 0f, size.width, topH) {
                                             translate((size.width - dw) / 2f, 0f) {
-                                                with(coverBackdropPainter) { draw(Size(dw, dh), 0.62f) }
+                                                with(coverBackdropPainter) { draw(Size(dw, dh), 0.86f) }
                                             }
                                         }
                                         drawRect(
                                             brush = Brush.verticalGradient(
-                                                0f to coverBackdropBg.copy(alpha = 0.50f),
-                                                0.20f to Color.Transparent,
-                                                0.45f to coverBackdropBg.copy(alpha = 0.35f),
+                                                0f to coverBackdropBg.copy(alpha = 0.42f),
+                                                0.18f to Color.Transparent,
+                                                0.52f to coverBackdropBg.copy(alpha = 0.28f),
+                                                0.82f to coverBackdropBg.copy(alpha = 0.82f),
                                                 1f to coverBackdropBg,
                                                 startY = 0f,
                                                 endY = topH

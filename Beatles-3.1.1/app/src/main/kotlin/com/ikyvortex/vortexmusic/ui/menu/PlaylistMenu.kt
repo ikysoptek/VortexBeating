@@ -472,7 +472,7 @@ fun PlaylistMenu(
                         add(
                             Material3MenuItemData(
                                 title = { Text(text = stringResource(R.string.edit)) },
-                                description = { Text(text = stringResource(R.string.edit_desc)) },
+                                description = { Text(text = stringResource(R.string.edit_desc, playlist.playlist.name)) },
                                 icon = {
                                     Icon(
                                         painter = painterResource(R.drawable.edit),
@@ -555,7 +555,7 @@ fun PlaylistMenu(
                         add(
                             Material3MenuItemData(
                                 title = { Text(text = stringResource(R.string.delete)) },
-                                description = { Text(text = stringResource(R.string.delete_desc)) },
+                                description = { Text(text = stringResource(R.string.delete_desc, playlist.playlist.name)) },
                                 icon = {
                                     Icon(
                                         painter = painterResource(R.drawable.delete),

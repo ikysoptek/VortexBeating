@@ -85,42 +85,39 @@ constructor(
         ) { query, filter, hideVideoSongs ->
             Triple(query, filter, hideVideoSongs)
         }.flatMapLatest { (query, filter, hideVideoSongs) ->
-            if (query.isEmpty()) {
-                flowOf(LocalSearchResult("", filter, emptyMap()))
-            } else {
-                when (filter) {
-                    LocalFilter.ALL ->
-                        combine(
-                            database.searchSongs(query, PREVIEW_SIZE),
-                            database.searchAlbums(query, PREVIEW_SIZE),
-                            database.searchArtists(query, PREVIEW_SIZE),
-                            database.searchPlaylists(query, PREVIEW_SIZE),
-                        ) { songs, albums, artists, playlists ->
-                            val filteredSongs = if (hideVideoSongs) songs.filter { !it.song.isVideo } else songs
-                            filteredSongs + albums + artists + playlists
-                        }
-
-                    LocalFilter.SONG -> database.searchSongs(query).map { songs ->
-                        if (hideVideoSongs) songs.filter { !it.song.isVideo } else songs
+            val previewLimit = if (query.isEmpty()) 10 else PREVIEW_SIZE
+            when (filter) {
+                LocalFilter.ALL ->
+                    combine(
+                        database.searchSongs(query, previewLimit),
+                        database.searchAlbums(query, previewLimit),
+                        database.searchArtists(query, previewLimit),
+                        database.searchPlaylists(query, previewLimit),
+                    ) { songs, albums, artists, playlists ->
+                        val filteredSongs = if (hideVideoSongs) songs.filter { !it.song.isVideo } else songs
+                        filteredSongs + albums + artists + playlists
                     }
-                    LocalFilter.ALBUM -> database.searchAlbums(query)
-                    LocalFilter.ARTIST -> database.searchArtists(query)
-                    LocalFilter.PLAYLIST -> database.searchPlaylists(query)
-                }.map { list ->
-                    LocalSearchResult(
-                        query = query,
-                        filter = filter,
-                        map =
-                        list.groupBy {
-                            when (it) {
-                                is Song -> LocalFilter.SONG
-                                is Album -> LocalFilter.ALBUM
-                                is Artist -> LocalFilter.ARTIST
-                                is Playlist -> LocalFilter.PLAYLIST
-                            }
-                        },
-                    )
+
+                LocalFilter.SONG -> database.searchSongs(query).map { songs ->
+                    if (hideVideoSongs) songs.filter { !it.song.isVideo } else songs
                 }
+                LocalFilter.ALBUM -> database.searchAlbums(query)
+                LocalFilter.ARTIST -> database.searchArtists(query)
+                LocalFilter.PLAYLIST -> database.searchPlaylists(query)
+            }.map { list ->
+                LocalSearchResult(
+                    query = query,
+                    filter = filter,
+                    map =
+                    list.groupBy {
+                        when (it) {
+                            is Song -> LocalFilter.SONG
+                            is Album -> LocalFilter.ALBUM
+                            is Artist -> LocalFilter.ARTIST
+                            is Playlist -> LocalFilter.PLAYLIST
+                        }
+                    },
+                )
             }
         }.stateIn(
             viewModelScope,

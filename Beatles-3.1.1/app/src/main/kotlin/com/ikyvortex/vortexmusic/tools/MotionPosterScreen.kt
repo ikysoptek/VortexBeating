@@ -430,7 +430,7 @@ fun MotionPosterScreen(
                                         status = "Menyiapkan audio lagu… (bisa 10–60 dtk kalau lagu belum tersimpan)"
                                         runCatching {
                                             com.ikyvortex.vortexmusic.lyricvideo.LyricVideoShareUtils.resolveAudioClip(
-                                                context = ctx, mediaId = selectedMediaId!!, startTimeMs = startMs, durationMs = durMs,
+                                                context = ctx, mediaId = selectedMediaId!!, startTimeMs = startMs, durationMs = durMs + (if (codeOnly) LyricTiming.EXTRA_MS else 0L),
                                                 downloadCache = playerConnection?.service?.downloadCache,
                                                 playerCache = playerConnection?.service?.playerCache,
                                             )

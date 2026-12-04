@@ -281,8 +281,8 @@ class MotionPainter(private val ctx: Context) {
     private fun drawPastel3DCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams) {
         val isWide = w > h
         val u = min(w, h) / 720f
-        // Lirik berhenti di akhir klip; segmen Penutup Terminal berjalan SETELAH klip (tMs > durMs)
-        val curSongMs = startMs + min(tMs, durMs.toFloat() - 1f).toLong() + LyricTiming.LEAD_MS
+        // Biarkan lirik terakhir selesai 100% selama jeda TAIL_MS sebelum outro terminal
+        val curSongMs = startMs + min(tMs, durMs.toFloat() + LyricTiming.TAIL_MS - 1f).toLong() + LyricTiming.LEAD_MS
         val sec = tMs / 1000f
         val dark = m.codeTheme == 3
 
@@ -1553,10 +1553,10 @@ class MotionPainter(private val ctx: Context) {
             Pair("▸ ✦ deg-degan: true ✨", Color.rgb(245, 158, 11))
         )
         val hypePills = arrayOf(
-            Pair("▸ 🔥 bass: boosted ⚡", Color.rgb(249, 115, 22)),
-            Pair("▸ ✓ goyang() aktif 🎶", Color.rgb(16, 185, 129)),
-            Pair("▸ ⚡ tempo: on beat 🪩", Color.rgb(14, 165, 233)),
-            Pair("▸ ✦ drop: terdeteksi 🚀", Color.rgb(168, 85, 247))
+            Pair("▸ 🔥 bass naik terus", Color.rgb(249, 115, 22)),
+            Pair("▸ 🪩 tempo ngunci banget", Color.rgb(16, 185, 129)),
+            Pair("▸ ♪ drop sebentar lagi 🚀", Color.rgb(14, 165, 233)),
+            Pair("▸ ⚡ vibe lagi puncak ✨", Color.rgb(168, 85, 247))
         )
         val generalPills = arrayOf(
             Pair("▸ ✓ function() siap ✨", Color.rgb(16, 185, 129)),
@@ -2243,7 +2243,7 @@ internal object LyricTiming {
 }
 
 private object TypingAudioMixer {
-    fun mix(ctx: Context, srcAudio: File, startMs: Long, durMs: Long, lyrics: List<Pair<Long, String>>, outroMs: Long = 0L): File? {
+    fun mix(ctx: Context, srcAudio: File, startMs: Long, durMs: Long, lyrics: List<Pair<Long, String>>, outroMs: Long = 0L, includeClicks: Boolean = true): File? {
         val outFile = File(ctx.cacheDir, "vortex_code_mix_${System.currentTimeMillis()}.m4a")
         val ex = MediaExtractor()
         var dec: MediaCodec? = null
@@ -2251,7 +2251,7 @@ private object TypingAudioMixer {
         var mux: MediaMuxer? = null
         return try {
             val clickMs = ArrayList<Long>()
-            val realLyrics = lyrics.filter { (_, txt) -> LyricTiming.isTypeable(txt) }
+            val realLyrics = if (includeClicks) lyrics.filter { (_, txt) -> LyricTiming.isTypeable(txt) } else emptyList()
             for (i in realLyrics.indices) {
                 val (lineMs, text) = realLyrics[i]
                 if (lineMs > startMs + durMs) break
@@ -2276,7 +2276,7 @@ private object TypingAudioMixer {
             val fadeStartMs = if (outroMs > 0L) durMs + LyricTiming.TAIL_MS else -1L
             val fadeLenMs = max(1L, outroMs - LyricTiming.TAIL_MS)
             var ot = durMs + LyricTiming.TAIL_MS + 120L
-            while (outroMs > 0L && ot < durMs + outroMs - 140L) {
+            while (includeClicks && outroMs > 0L && ot < durMs + outroMs - 140L) {
                 clickMs.add(ot)
                 ot += 68L
             }
@@ -2536,8 +2536,8 @@ object MotionExporter {
         }
 
         var mixedAudio: File? = audioFile
-        if (audioFile != null && params.style == MotionStyle.CODE && params.keySound) {
-            val mixed = TypingAudioMixer.mix(ctx, audioFile, startMs, durMs, params.lyrics, renderMs - durMs)
+        if (audioFile != null && params.style == MotionStyle.CODE && (params.keySound || renderMs > durMs)) {
+            val mixed = TypingAudioMixer.mix(ctx, audioFile, startMs, durMs, params.lyrics, renderMs - durMs, includeClicks = params.keySound)
             if (mixed != null) mixedAudio = mixed
         }
 

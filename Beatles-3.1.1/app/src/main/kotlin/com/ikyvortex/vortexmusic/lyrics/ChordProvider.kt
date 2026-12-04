@@ -58,7 +58,7 @@ object ChordProvider {
 
             var parsed: Map<Int, String> = emptyMap()
             val enough = maxOf(2, sampleLines.size / 6)
-            for (attempt in 0 until 3) {
+            kotlinx.coroutines.withTimeoutOrNull(7_000L) { for (attempt in 0 until 1) {
                 val raw = runCatching {
                     when (attempt) {
                         0 -> postJson(
@@ -77,7 +77,7 @@ object ChordProvider {
                 val candidate = parseChordMap(extractText(raw))
                 if (candidate.size > parsed.size) parsed = candidate
                 if (parsed.size >= enough) break
-            }
+            } }
 
             var isEstimate = false
             if (parsed.isEmpty()) {
@@ -105,8 +105,8 @@ object ChordProvider {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             doOutput = true
-            connectTimeout = 15_000
-            readTimeout = 35_000
+            connectTimeout = 4_000
+            readTimeout = 6_000
             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             setRequestProperty("User-Agent", "VortexMusic/4.2")
         }

@@ -159,9 +159,9 @@ object ILoveImgClient {
 
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(25, TimeUnit.SECONDS)
-            .readTimeout(45, TimeUnit.SECONDS)
-            .writeTimeout(45, TimeUnit.SECONDS)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(9, TimeUnit.SECONDS)
+            .writeTimeout(9, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
             .build()
@@ -218,7 +218,7 @@ object ILoveImgClient {
             }
 
             var lastError: Throwable? = null
-            for (server in session.servers.take(3)) {
+            for (server in session.servers.take(1)) {
                 try {
                     val baseUrl = "https://$server$HOST_SUFFIX"
 
@@ -328,7 +328,7 @@ class HybridBackgroundRemover : BackgroundRemover {
     }
 
     override suspend fun removeBackgroundDirect(bitmap: Bitmap): Bitmap? {
-        return ILoveImgClient.removeBackground(bitmap)
+        return kotlinx.coroutines.withTimeoutOrNull(10_000L) { ILoveImgClient.removeBackground(bitmap) }
     }
 
     private suspend fun runRawMask(bmp: Bitmap): FloatArray {

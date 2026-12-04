@@ -410,6 +410,20 @@
                 android:resource="@xml/liquid_glass_wide_widget_info" />
         </receiver>
 
+        <!-- Streak Flame Widget (2x2) -->
+        <receiver
+            android:name=".widget.StreakWidgetReceiver"
+            android:exported="true"
+            android:label="Vortex Streak Api">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/streak_widget_info" />
+        </receiver>
+
         <!-- Music alarm receiver -->
         <receiver
             android:name=".alarm.AlarmReceiver"

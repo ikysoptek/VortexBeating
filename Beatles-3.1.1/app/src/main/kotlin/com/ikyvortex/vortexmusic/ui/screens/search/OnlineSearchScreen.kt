@@ -103,6 +103,30 @@ fun OnlineSearchScreen(
     val viewState by viewModel.viewState.collectAsState()
 
     val lazyListState = rememberLazyListState()
+    val trendingSongsState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<SongItem>>(emptyList()) }
+    val loadingTrendingState = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (trendingSongsState.value.isEmpty()) {
+            loadingTrendingState.value = true
+            trendingSongsState.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val primary = runCatching {
+                    com.ikyvortex.innertube.YouTube.search(
+                        "Lagu Pop Indonesia Trending",
+                        com.ikyvortex.innertube.YouTube.SearchFilter.FILTER_SONG
+                    ).getOrNull()?.items?.filterIsInstance<SongItem>().orEmpty()
+                }.getOrDefault(emptyList())
+                if (primary.isNotEmpty()) primary.take(15)
+                else runCatching {
+                    com.ikyvortex.innertube.YouTube.search(
+                        "Top Hits",
+                        com.ikyvortex.innertube.YouTube.SearchFilter.FILTER_SONG
+                    ).getOrNull()?.items?.filterIsInstance<SongItem>().orEmpty().take(15)
+                }.getOrDefault(emptyList())
+            }
+            loadingTrendingState.value = false
+        }
+    }
 
     LaunchedEffect(Unit) {
         snapshotFlow { lazyListState.firstVisibleItemScrollOffset }
@@ -367,6 +391,84 @@ fun OnlineSearchScreen(
                     .background(if (pureBlack && !com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current) Color.Black else MaterialTheme.colorScheme.surface).softPaperLines()
                     .animateItem()
             )
+        }
+
+        if (query.isBlank()) {
+            item(key = "online_trending_header") {
+                Text(
+                    text = "Sedang Trending & Rekomendasi",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
+                )
+            }
+            if (loadingTrendingState.value && trendingSongsState.value.isEmpty()) {
+                item(key = "online_trending_loading") {
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator()
+                    }
+                }
+            }
+            items(trendingSongsState.value, key = { "trending_${it.id}" }) { song ->
+                YouTubeListItem(
+                    item = song,
+                    isActive = mediaMetadata?.id == song.id,
+                    isPlaying = isPlaying,
+                    trailingContent = {
+                        IconButton(
+                            onClick = {
+                                menuState.show {
+                                    YouTubeSongMenu(
+                                        song = song,
+                                        navController = navController,
+                                        onDismiss = {
+                                            menuState.dismiss()
+                                            onDismiss()
+                                        }
+                                    )
+                                }
+                            }
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.more_vert),
+                                contentDescription = null
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .combinedClickable(
+                            onClick = {
+                                if (song.id == mediaMetadata?.id) {
+                                    playerConnection.togglePlayPause()
+                                } else {
+                                    playerConnection.playQueue(
+                                        YouTubeQueue.radio(song.toMediaMetadata())
+                                    )
+                                    onDismiss()
+                                }
+                            },
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                menuState.show {
+                                    YouTubeSongMenu(
+                                        song = song,
+                                        navController = navController,
+                                        onDismiss = {
+                                            menuState.dismiss()
+                                            onDismiss()
+                                        }
+                                    )
+                                }
+                            }
+                        )
+                        .background(if (pureBlack && !com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current) Color.Black else MaterialTheme.colorScheme.surface).softPaperLines()
+                        .animateItem()
+                )
+            }
         }
     }
 }

@@ -142,7 +142,7 @@ fun SettingsScreen(
 
     var showTokenEditor by rememberSaveable { mutableStateOf(false) }
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
-    var selectedTab by rememberSaveable { mutableStateOf(SettingsTab.GENERAL) }
+    var selectedTab by rememberSaveable { mutableStateOf(SettingsTab.ALL) }
     val contentScrollState = rememberScrollState()
 
     LaunchedEffect(selectedTab) {

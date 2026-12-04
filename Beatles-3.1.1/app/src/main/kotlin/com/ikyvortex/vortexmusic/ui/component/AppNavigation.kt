@@ -594,7 +594,7 @@ fun AppNavigationBar(
                         // Bubble dimensions with surface-tension velocity stretch:
                         val restW = (slotW - 8.dp.toPx()).coerceAtLeast(62.dp.toPx())
                         val expandedW = (slotW + 16.dp.toPx()).coerceAtMost(usableW * 0.52f)
-                        val velocityStretchW = 14.dp.toPx() * speedMag * exp
+                        val velocityStretchW = 24.dp.toPx() * speedMag * exp
                         val bubbleW = restW + (expandedW - restW) * exp + velocityStretchW
 
                         val restH = (barH - 12.dp.toPx()).coerceAtLeast(42.dp.toPx())
@@ -619,9 +619,9 @@ fun AppNavigationBar(
                         // =========================================================================
                         // Center is nearly 100% see-through ("bening") so background content shines right through
                         val barBgColor = if (isDark) {
-                            Color(0xFF0A101D).copy(alpha = if (isGlass) 0.06f else 0.90f)
+                            Color(0xFF0E1320).copy(alpha = if (isGlass) 0.34f else 0.90f)
                         } else {
-                            Color.White.copy(alpha = if (isGlass) 0.10f else 0.92f)
+                            Color.White.copy(alpha = if (isGlass) 0.42f else 0.92f)
                         }
                         drawRoundRect(
                             color = barBgColor,
@@ -778,9 +778,9 @@ fun AppNavigationBar(
 
                         // Ultra-transparent ("bening") droplet fill both at rest and when expanded!
                         val bubbleFillColor = if (isDark) {
-                            Color.White.copy(alpha = 0.04f + 0.03f * exp)
+                            Color.White.copy(alpha = 0.14f + 0.08f * exp)
                         } else {
-                            Color.White.copy(alpha = 0.14f + 0.06f * exp)
+                            Color.White.copy(alpha = 0.30f + 0.10f * exp)
                         }
                         drawRoundRect(
                             color = bubbleFillColor,

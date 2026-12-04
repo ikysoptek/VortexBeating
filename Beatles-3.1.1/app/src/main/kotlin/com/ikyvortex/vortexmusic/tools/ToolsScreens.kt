@@ -150,23 +150,84 @@ internal fun VxHeader(title: String, subtitle: String?, onBack: () -> Unit) {
 
 @Composable
 fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
-    var group by remember { mutableStateOf(ToolsRegistry.groups.firstOrNull() ?: ToolGroup.AI) }
+    var selectedGroup by remember { mutableStateOf<ToolGroup?>(null) }
+    val displayedTools = remember(selectedGroup) {
+        val base = if (selectedGroup == null) ToolsRegistry.all else ToolsRegistry.inGroup(selectedGroup!!)
+        base.sortedBy { it.title.lowercase() }
+    }
+    val rows = remember(displayedTools) { displayedTools.chunked(2) }
+
     VxScreen(asTab = asTab) {
         if (!asTab) VxHeader("Vortex Tools", "${ToolsConfig.BRAND} • scraper & API", onBack = { navController.popBackStack() })
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ToolsRegistry.groups.forEach { g -> VxChip(g.label, g == group) { group = g } }
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            VxChip("Semua", selectedGroup == null) { selectedGroup = null }
+            ToolsRegistry.groups.forEach { g ->
+                VxChip(g.label, g == selectedGroup) { selectedGroup = g }
+            }
         }
-        Spacer(Modifier.height(10.dp))
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(ToolsRegistry.inGroup(group), key = { it.id }) { t ->
-                VxCard(Modifier.fillMaxWidth(), onClick = { navController.navigate("tools/${t.id}") }) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(t.title, color = vxFg(), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
-                            
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(
+            Modifier.fillMaxSize().padding(horizontal = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(rows.size, key = { idx -> rows[idx].joinToString("_") { it.id } }) { rowIdx ->
+                val pair = rows[rowIdx]
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    pair.forEach { t ->
+                        VxCard(
+                            modifier = Modifier.weight(1f).height(122.dp),
+                            onClick = { navController.navigate("tools/${t.id}") }
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(14.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(vxFg().copy(alpha = 0.10f))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        text = t.group.label,
+                                        color = vxSub(),
+                                        fontFamily = SoftMonoFont,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        text = t.title,
+                                        color = vxFg(),
+                                        fontFamily = SoftSansFont,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.5.sp,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = t.desc,
+                                        color = vxSub(),
+                                        fontFamily = SoftSansFont,
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 15.sp,
+                                        maxLines = 2,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
-                        Spacer(Modifier.height(2.dp))
-                        Text(t.desc, color = vxSub(), fontFamily = SoftSansFont, fontSize = 12.5.sp)
+                    }
+                    if (pair.size == 1) {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
             }

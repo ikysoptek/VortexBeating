@@ -856,9 +856,25 @@ class MainActivity : ComponentActivity() {
                         if (!playerBottomSheetState.isDismissed) {
                             playerBottomSheetState.dismiss()
                         }
-                    } else {
+                    } else if (player.isPlaying) {
                         if (playerBottomSheetState.isDismissed) {
                             playerBottomSheetState.collapseSoft()
+                        }
+                    }
+                }
+
+                // Mode bersih saat diam: sembunyikan mini-player otomatis ketika musik tidak diputar
+                val isPlayingCleanMode by (playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
+                LaunchedEffect(isPlayingCleanMode, playerBottomSheetState.isExpanded, playerConnection) {
+                    if (playerConnection == null) return@LaunchedEffect
+                    if (isPlayingCleanMode) {
+                        if (playerBottomSheetState.isDismissed) {
+                            playerBottomSheetState.collapseSoft()
+                        }
+                    } else if (!playerBottomSheetState.isExpanded && !playerBottomSheetState.isDismissed) {
+                        delay(2500L)
+                        if (!playerConnection.isPlaying.value && !playerBottomSheetState.isExpanded) {
+                            playerBottomSheetState.dismiss()
                         }
                     }
                 }
@@ -1518,7 +1534,7 @@ class MainActivity : ComponentActivity() {
                             .zIndex(90f)
                     ) {
                         com.ikyvortex.vortexmusic.tools.VmcAiFloating(
-                            visible = !playerBottomSheetState.isExpanded && currentRoute != "vmc_ai",
+                            visible = !playerBottomSheetState.isExpanded && currentRoute != "vmc_ai" && currentRoute != "wrapped",
                             onOpen = { navController.navigate("vmc_ai") }
                         )
                     }

@@ -162,7 +162,7 @@ fun VmcAiFloating(visible: Boolean, onOpen: () -> Unit) {
             .align(Alignment.BottomEnd)
             .padding(end = 10.dp, bottom = 150.dp)
             .offset { IntOffset(ox.roundToInt(), oy.roundToInt()) }
-            .size(54.dp)
+            .size(38.dp)
             .pointerInput(maxWpx, maxHpx) {
                 detectDragGestures { change, drag ->
                     change.consume()
@@ -174,7 +174,7 @@ fun VmcAiFloating(visible: Boolean, onOpen: () -> Unit) {
         val shaped = if (soft) fabMod.softNeo(fill = SoftPalette.Yellow, ink = ink, corner = 18.dp, border = 3.dp, shadow = 4.dp)
         else fabMod.background(Color_AccentBg, CircleShape).crystalLiquidGlassSurface(CircleShape)
         Box(shaped, contentAlignment = Alignment.Center) {
-            Text(VmcAi.NAME, color = if (soft) SoftPalette.Ink else androidx.compose.ui.graphics.Color.White, fontFamily = SoftDisplayFont, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+            Text(VmcAi.NAME, color = if (soft) SoftPalette.Ink else androidx.compose.ui.graphics.Color.White, fontFamily = SoftDisplayFont, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
         }
     }
 }
@@ -220,7 +220,7 @@ fun VmcAiChatScreen(navController: NavController) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(VmcAi.NAME, color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-                Text(VmcAi.FULL_NAME, color = vxSub(), fontFamily = SoftSansFont, fontSize = 12.sp)
+                Text(VmcAi.FULL_NAME, color = vxSub(), fontFamily = SoftSansFont, fontSize = 10.sp)
             }
             if (msgs.isNotEmpty()) Box(Modifier.crystalLiquidGlassSurface(RoundedCornerShape(50)).clickable { msgs.clear() }.padding(horizontal = 14.dp, vertical = 8.dp)) {
                 Text("Hapus", color = fg, fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -252,7 +252,7 @@ fun VmcAiChatScreen(navController: NavController) {
             }
             Spacer(Modifier.width(8.dp))
             Box(
-                Modifier.size(50.dp)
+                Modifier.size(38.dp)
                     .then(if (soft) Modifier.softNeo(fill = SoftPalette.Yellow, ink = ink, corner = 18.dp, border = 2.5.dp, shadow = 3.dp) else Modifier.background(MaterialTheme.colorScheme.primary, CircleShape))
                     .clickable { val t = input; input = ""; send(t) },
                 contentAlignment = Alignment.Center,

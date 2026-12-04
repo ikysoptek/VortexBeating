@@ -1225,8 +1225,7 @@ fun HomeScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Dengar
-Kilas Balikmu",
+                                        text = "Dengar\nKilas Balikmu",
                                         color = bentoSub,
                                         fontSize = 11.5.sp,
                                         lineHeight = 14.sp,

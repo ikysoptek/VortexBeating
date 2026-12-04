@@ -924,6 +924,7 @@ private fun EditorStep(vm: PosterViewModel) {
     var message by remember { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var showMotionChoice by remember { mutableStateOf(false) }
 
     LaunchedEffect(vm.hasVideoCharacter) {
         if (!vm.hasVideoCharacter) return@LaunchedEffect
@@ -984,12 +985,13 @@ private fun EditorStep(vm: PosterViewModel) {
         }
     }
 
-    fun doSaveVideo() {
+    fun doSaveVideo(asLivePhoto: Boolean) {
         if (busy) return
         busy = true
         scope.launch {
+            val dur = if (asLivePhoto) 4f else 8f
             val ok = try {
-                PosterVideoExporter.exportFrames(context, durationSec = 4f, fps = 24) { tSec ->
+                PosterVideoExporter.exportFrames(context, durationSec = dur, fps = 24, preferMotionPhoto = asLivePhoto) { tSec ->
                     PosterVideoState.timeSec = tSec
                     if (tSec == 0f) {
                         androidx.compose.runtime.withFrameNanos { }
@@ -1089,11 +1091,11 @@ private fun EditorStep(vm: PosterViewModel) {
                     Text("Bagikan")
                 }
                 OutlinedButton(
-                    onClick = ::doSaveVideo,
+                    onClick = { showMotionChoice = true },
                     enabled = !busy,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Live")
+                    Text("Live/Vid")
                 }
                 Button(
                     onClick = ::doSave,
@@ -1115,6 +1117,24 @@ private fun EditorStep(vm: PosterViewModel) {
             }
         }
         }
+    }
+
+    if (showMotionChoice) {
+        AlertDialog(
+            onDismissRequest = { showMotionChoice = false },
+            title = { Text("Pilih Format Ekspor") },
+            text = { Text("Simpan poster bergerak sebagai Foto Live (Motion Photo, otomatis fallback MP4 jika tidak didukung) atau langsung sebagai Video MP4.") },
+            confirmButton = {
+                TextButton(onClick = { showMotionChoice = false; doSaveVideo(asLivePhoto = true) }) {
+                    Text("Foto Live")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMotionChoice = false; doSaveVideo(asLivePhoto = false) }) {
+                    Text("Video MP4")
+                }
+            },
+        )
     }
 
     if (message != null) {

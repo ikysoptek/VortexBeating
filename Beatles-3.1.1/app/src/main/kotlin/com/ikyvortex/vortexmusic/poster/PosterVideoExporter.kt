@@ -32,6 +32,7 @@ object PosterVideoExporter {
         context: Context,
         durationSec: Float = 8f,
         fps: Int = 24,
+        preferMotionPhoto: Boolean = true,
         captureFrame: suspend (timeSec: Float) -> Bitmap?,
     ): Boolean {
         val first = captureFrame(0f) ?: return false
@@ -126,9 +127,9 @@ object PosterVideoExporter {
                 if (muxerStarted) mux.stop()
                 mux.release(); muxer = null
 
-                // Coba Live Photo (Motion Photo). Jika gagal/tidak didukung -> otomatis simpan MP4 biasa.
+                // Jika mode Live Photo: coba Motion Photo dulu, gagal -> otomatis fallback ke MP4.
                 PosterVideoState.lastMotionPhoto = false
-                if (runCatching { saveMotionPhoto(context, first, tmpFile) }.getOrDefault(false)) {
+                if (preferMotionPhoto && runCatching { saveMotionPhoto(context, first, tmpFile) }.getOrDefault(false)) {
                     PosterVideoState.lastMotionPhoto = true
                     return@withContext true
                 }

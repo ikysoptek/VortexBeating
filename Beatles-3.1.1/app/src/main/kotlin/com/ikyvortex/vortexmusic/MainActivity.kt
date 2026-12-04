@@ -507,7 +507,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val (darkTheme, onDarkThemeChange) = rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.OFF)
+        val (darkTheme, onDarkThemeChange) = rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.ON)
         val useDarkTheme = remember(darkTheme) {
             darkTheme != DarkMode.OFF
         }

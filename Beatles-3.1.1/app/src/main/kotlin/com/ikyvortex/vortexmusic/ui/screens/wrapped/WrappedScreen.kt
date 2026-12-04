@@ -170,7 +170,6 @@ fun WrappedScreenContent(navController: NavController) {
             WrappedScreenType.TopSongReveal,
             WrappedScreenType.Top5Songs,
             WrappedScreenType.TotalAlbums,
-            WrappedScreenType.TopAlbumReveal,
             WrappedScreenType.Top5Albums,
             WrappedScreenType.TotalArtists,
             WrappedScreenType.TopArtistReveal,
@@ -331,11 +330,13 @@ fun WrappedScreenContent(navController: NavController) {
 
                     is WrappedScreenType.TopArtistReveal -> WrappedTopArtistScreen(
                         topArtist = state.topArtists.firstOrNull(),
+                        fallbackThumb = state.artistFallbackThumbs[state.topArtists.firstOrNull()?.id],
                         isVisible = pagerState.currentPage == page
                     )
 
                     is WrappedScreenType.Top5Artists -> WrappedTop5ArtistsScreen(
                         topArtists = state.topArtists,
+                        fallbackThumbs = state.artistFallbackThumbs,
                         isVisible = pagerState.currentPage == page
                     )
 

@@ -389,7 +389,7 @@ fun OriginalLyrics(
         defaultValue = PlayerBackgroundStyle.DEFAULT
     )
 
-    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.OFF)
+    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.ON)
     val isSystemInDarkTheme = isSystemInDarkTheme()
     val useDarkTheme = remember(darkTheme, isSystemInDarkTheme) {
         if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
@@ -785,20 +785,23 @@ fun OriginalLyrics(
     val showChords = com.ikyvortex.vortexmusic.lyrics.LyricsChordState.showChords
     val chordTranspose = com.ikyvortex.vortexmusic.lyrics.LyricsChordState.transpose
     val chordLoading = com.ikyvortex.vortexmusic.lyrics.LyricsChordState.loading
-    var chordMap: Map<Int, String> by remember { mutableStateOf(emptyMap()) }
-    LaunchedEffect(showChords, mediaMetadata?.id, lines) {
+    var chordMap: Map<Int, String> by remember(mediaMetadata?.id) { mutableStateOf(emptyMap()) }
+    LaunchedEffect(showChords, mediaMetadata?.id, lines.size) {
         if (!showChords) return@LaunchedEffect
         val meta = mediaMetadata ?: return@LaunchedEffect
         if (lines.isEmpty()) return@LaunchedEffect
         com.ikyvortex.vortexmusic.lyrics.LyricsChordState.loading = true
-        chordMap = com.ikyvortex.vortexmusic.lyrics.ChordProvider.getChordsForLyrics(
-            mediaId = meta.id,
-            title = meta.title,
-            artist = meta.artists.joinToString(", ") { it.name },
-            lines = lines.mapIndexed { idx, entry -> idx to entry.text }
-        )
-        com.ikyvortex.vortexmusic.lyrics.LyricsChordState.hasChords = chordMap.isNotEmpty()
-        com.ikyvortex.vortexmusic.lyrics.LyricsChordState.loading = false
+        try {
+            chordMap = com.ikyvortex.vortexmusic.lyrics.ChordProvider.getChordsForLyrics(
+                mediaId = meta.id,
+                title = meta.title,
+                artist = meta.artists.joinToString(", ") { it.name },
+                lines = lines.mapIndexed { idx, entry -> idx to entry.text }
+            )
+            com.ikyvortex.vortexmusic.lyrics.LyricsChordState.hasChords = chordMap.isNotEmpty()
+        } finally {
+            com.ikyvortex.vortexmusic.lyrics.LyricsChordState.loading = false
+        }
     }
     var isSelectionModeActive by rememberSaveable { mutableStateOf(false) }
     val selectedIndices = remember { mutableStateListOf<Int>() }
@@ -1424,6 +1427,7 @@ fun OriginalLyrics(
                                     color = androidx.compose.ui.graphics.Color(0xFF38BDF8),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.ExtraBold,
+                                    fontStyle = if (com.ikyvortex.vortexmusic.lyrics.LyricsChordState.estimated) androidx.compose.ui.text.font.FontStyle.Italic else null,
                                     maxLines = 1,
                                     modifier = Modifier.padding(bottom = 2.dp),
                                 )

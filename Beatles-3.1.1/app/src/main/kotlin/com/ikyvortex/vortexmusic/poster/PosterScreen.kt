@@ -1000,7 +1000,7 @@ private fun EditorStep(vm: PosterViewModel) {
                 PosterVideoState.timeSec = null
             }
             busy = false
-            message = if (ok) "Video poster (8 dtk) tersimpan di Galeri (Movies/VortexMusic)" else "Gagal mengekspor video poster"
+            message = if (ok) (if (PosterVideoState.lastMotionPhoto) "Live Photo (Motion Photo) tersimpan di Galeri (Pictures/VortexMusic)" else "Video poster (8 dtk) tersimpan di Galeri (Movies/VortexMusic)") else "Gagal mengekspor video poster"
         }
     }
 

@@ -173,7 +173,7 @@ fun MotionPosterScreen(
     params.cardWidth = cardW; params.corner = corner; params.glow = glow; params.blur = blur; params.dim = dim; params.bpm = bpm
 
     val durMs = (durSec * 1000).toLong()
-    val previewMs = durMs + (if (codeOnly) LyricTiming.OUTRO_MS else 0L)
+    val previewMs = durMs + (if (codeOnly) LyricTiming.EXTRA_MS else 0L)
     val maxStart = ((totalMs - durMs) / 1000f).coerceAtLeast(0f)
     val startMs = (startSec.coerceAtMost(maxStart) * 1000).toLong()
     val assets = remember(cover, background) { MotionAssets(cover, background) }
@@ -328,10 +328,6 @@ fun MotionPosterScreen(
                         VxChip("16:9 Layar Lebar", wideRatio) { wideRatio = true }
                         VxChip("9:16 Vertikal", !wideRatio) { wideRatio = false }
                         VxChip("Neon Code", codeTheme <= 1) { if (codeTheme > 1) codeTheme = 0 }
-                        if (codeTheme <= 1) {
-                            VxChip("• Cyber", codeTheme == 0) { codeTheme = 0 }
-                            VxChip("• Warm", codeTheme == 1) { codeTheme = 1 }
-                        }
                         VxChip("Pastel Light", codeTheme == 2) { codeTheme = 2 }
                         VxChip("Dark Neon Glow", codeTheme == 3) { codeTheme = 3 }
                         VxChip(if (keySound) "Suara Ketik: ON" else "Suara Ketik: OFF", keySound) { keySound = !keySound }
@@ -339,6 +335,14 @@ fun MotionPosterScreen(
                         MotionStyle.values().filter { it != MotionStyle.CODE }.forEach { s ->
                             VxChip(s.label, s == style) { style = s }
                         }
+                    }
+                }
+            }
+            if (codeOnly && codeTheme <= 1) {
+                item {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        VxChip("Varian: Cyber", codeTheme == 0) { codeTheme = 0 }
+                        VxChip("Varian: Warm", codeTheme == 1) { codeTheme = 1 }
                     }
                 }
             }

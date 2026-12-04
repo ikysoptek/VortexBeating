@@ -109,9 +109,9 @@ fun PosterCard(
 
     val baseColor = card.color?.let { Color(it) }
     val cardBg = if (baseColor != null) {
-        baseColor.copy(alpha = 0.88f)
+        baseColor.copy(alpha = 0.34f)
     } else {
-        Color(0xE0111216) // Smoked glass acrylic transparan elegan sesuai referensi
+        Color(0x33FFFFFF) // Smoked glass acrylic transparan elegan sesuai referensi
     }
     val textColor = Color.White
     val cornerRadius = dp(0.082f)
@@ -129,9 +129,9 @@ fun PosterCard(
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFFB8BDC7).copy(alpha = 0.70f),
-                            Color(0xFF565A62).copy(alpha = 0.65f),
-                            Color(0xFF2B2E34).copy(alpha = 0.70f),
+                            Color(0xFFB8BDC7).copy(alpha = 0.28f),
+                            Color(0xFF565A62).copy(alpha = 0.16f),
+                            Color(0xFF2B2E34).copy(alpha = 0.12f),
                         )
                     )
                 )
@@ -143,6 +143,7 @@ fun PosterCard(
                 .shadow(dp(0.035f), shape, clip = false)
                 .clip(shape)
                 .background(cardBg)
+                .background(Brush.verticalGradient(listOf(Color(0x14000000), Color(0x59000000))))
                 .border(
                     BorderStroke(
                         dp(0.009f),
@@ -468,9 +469,9 @@ fun PosterCardVertical(
 
     val baseColor = card.color?.let { Color(it) }
     val cardBg = if (baseColor != null) {
-        baseColor.copy(alpha = 0.88f)
+        baseColor.copy(alpha = 0.34f)
     } else {
-        Color(0xE0111216) // Translucent smoked acrylic glass persis referensi kartu Vortex Music
+        Color(0x33FFFFFF) // Translucent smoked acrylic glass persis referensi kartu Vortex Music
     }
     val textColor = Color.White
     val cornerRadius = dp(0.095f)
@@ -496,9 +497,9 @@ fun PosterCardVertical(
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFFC4C9D2),
-                            Color(0xFF6B7079),
-                            Color(0xFF34373D),
+                            Color(0x55C4C9D2),
+                            Color(0x286B7079),
+                            Color(0x1434373D),
                         )
                     )
                 )
@@ -516,6 +517,7 @@ fun PosterCardVertical(
                 .shadow(dp(0.050f), shape, clip = false)
                 .clip(shape)
                 .background(cardBg)
+                .background(Brush.verticalGradient(listOf(Color(0x14000000), Color(0x59000000))))
                 .border(
                     width = dp(0.011f),
                     brush = Brush.linearGradient(

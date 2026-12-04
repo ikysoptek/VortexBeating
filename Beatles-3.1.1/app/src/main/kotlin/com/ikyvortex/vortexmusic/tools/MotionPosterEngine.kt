@@ -326,9 +326,10 @@ class MotionPainter(private val ctx: Context) {
 
         // Penutup Terminal di akhir video
         val outroDur = LyricTiming.OUTRO_MS.toFloat()
-        val outroStart = durMs.toFloat()
+        val outroStart = durMs.toFloat() + LyricTiming.TAIL_MS
         val outroElapsed = (tMs - outroStart).coerceAtLeast(0f)
         val slideProg = (outroElapsed / 320f).coerceIn(0f, 1f)
+        val termClock = outroElapsed * 1.65f // ketikan terminal dipadatkan agar muat di 1,5 dtk
         val slideEase = 1f - (1f - slideProg) * (1f - slideProg) * (1f - slideProg)
 
         val snakeTitle = m.title.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { "vortex_track" }.take(20)
@@ -463,37 +464,37 @@ class MotionPainter(private val ctx: Context) {
 
         // Inline pill dinamis sesuai vibe lirik (sad / love / hype-pop-dangdut / umum) + emoji
         val sadPills = arrayOf(
-            Pair("▸ ✕ kamu: undefined 😳", Color.rgb(239, 68, 68)),
-            Pair("▸ ⚠ hati: not found 🥺", Color.rgb(245, 158, 11)),
-            Pair("▸ ↻ kenangan: bocor 💔", Color.rgb(244, 63, 94)),
-            Pair("▸ ⚠ overthinking() aktif 🌧️", Color.rgb(168, 85, 247)),
-            Pair("▸ ✕ rindu: tak terkirim 😢", Color.rgb(100, 116, 139))
+            Pair("▸ // masih kepikiran 🥀", Color.rgb(100, 116, 139)),
+            Pair("▸ ⚠ kenangan: belum terhapus 🌧️", Color.rgb(168, 85, 247)),
+            Pair("▸ ✕ kamu: not found 🥺", Color.rgb(239, 68, 68)),
+            Pair("▸ ↻ nunggu kabar… 🌙", Color.rgb(14, 165, 233)),
+            Pair("▸ // yang pergi tak kembali 🕊️", Color.rgb(100, 116, 139)),
+            Pair("▸ ✕ rindu: timeout 😔", Color.rgb(244, 63, 94))
         )
         val lovePills = arrayOf(
-            Pair("▸ ✓ cinta() siap 💖", Color.rgb(16, 185, 129)),
-            Pair("▸ ♥ signal: locked 100% 😍", Color.rgb(236, 72, 153)),
-            Pair("▸ { rasa: 'sayang' } 💘", Color.rgb(124, 58, 237)),
-            Pair("▸ ✦ deg-degan: true ✨", Color.rgb(245, 158, 11)),
-            Pair("▸ ✓ hati.connect() 🫶", Color.rgb(14, 165, 233))
+            Pair("▸ ♥ degup: terlalu kencang 💓", Color.rgb(236, 72, 153)),
+            Pair("▸ { rasa: 'sayang' } 💗", Color.rgb(124, 58, 237)),
+            Pair("▸ ✓ cuma kamu 🌷", Color.rgb(16, 185, 129)),
+            Pair("▸ // pipi merona 🫣", Color.rgb(244, 63, 94)),
+            Pair("▸ ✦ hati: tersambung ✨", Color.rgb(245, 158, 11))
         )
         val hypePills = arrayOf(
-            Pair("▸ 🔥 bass: boosted ⚡", Color.rgb(249, 115, 22)),
-            Pair("▸ ✓ goyang() aktif 🎶", Color.rgb(16, 185, 129)),
-            Pair("▸ ⚡ tempo: on beat 🪩", Color.rgb(14, 165, 233)),
-            Pair("▸ ✦ drop: terdeteksi 🚀", Color.rgb(168, 85, 247)),
-            Pair("▸ ✓ kendang: sinkron 🥁", Color.rgb(236, 72, 153))
+            Pair("▸ 🔥 bass naik terus", Color.rgb(249, 115, 22)),
+            Pair("▸ 🪩 tempo ngunci, ikut goyang", Color.rgb(236, 72, 153)),
+            Pair("▸ ♪ drop sebentar lagi 🚀", Color.rgb(168, 85, 247)),
+            Pair("▸ ⚡ semua tangan ke atas 🙌", Color.rgb(14, 165, 233)),
+            Pair("▸ 🥁 kendang masuk, gas 🔥", Color.rgb(16, 185, 129))
         )
         val generalPills = arrayOf(
-            Pair("▸ ✓ function() siap ✨", Color.rgb(16, 185, 129)),
-            Pair("▸ ⚡ beat: terkalibrasi 🎧", Color.rgb(14, 165, 233)),
-            Pair("▸ ⚠ js(6133): tak dibaca 👀", Color.rgb(245, 158, 11)),
-            Pair("▸ ✕ galat: tak terdefinisi 😅", Color.rgb(239, 68, 68)),
-            Pair("▸ ↻ loop: infinite ♾️", Color.rgb(124, 58, 237)),
-            Pair("▸ ✓ sinkron 100% 🚀", Color.rgb(5, 150, 105))
+            Pair("▸ // catatan kecil ✍️", Color.rgb(100, 116, 139)),
+            Pair("▸ ♪ nadanya pas 🎧", Color.rgb(14, 165, 233)),
+            Pair("▸ ✦ baris ini enak banget ✨", Color.rgb(168, 85, 247)),
+            Pair("▸ // dengerin sampai habis 🌿", Color.rgb(16, 185, 129)),
+            Pair("▸ ♫ jangan di-skip 🎶", Color.rgb(245, 158, 11))
         )
-        val reSad = Regex("(rindu|miss|cry|tangis|air mata|luka|hurt|sad|pergi|gone|leave|alone|sepi|pain|broken|hilang|maaf|sorry|sakit|kecewa|lupa|galau|nangis|tinggal|sendiri|bohong|dusta|patah|kenang)")
-        val reLove = Regex("(cinta|love|sayang|hati|heart|baby|babe|kiss|peluk|forever|selamanya|manis|kasih|rindu|sweet|dear|mine|milikku|jatuh|senyum|cantik|ganteng)")
-        val reHype = Regex("(joget|goyang|dance|party|malam|night|beat|bass|gas|asik|tarik|loud|fire|lit|jump|musik|dangdut|koplo|kendang|hura|ayo|bang|sayonara|oke|mantap|pop|disko|club|pesta)")
+        val reSad = Regex("(rindu|miss|cry|tangis|air mata|luka|hurt|sad|pergi|gone|leave|alone|sepi|pain|broken|hilang|maaf|sorry|sakit|kecewa|lupa|galau|nangis|tinggal|sendiri|bohong|dusta|patah|kenang|hujan|rain|hening|sunyi|tenang|mimpi|dream|tidur|sleep|quiet|lonely|tears|goodbye|farewell|memories|ingat|remember|kosong|empty|dingin|cold)")
+        val reLove = Regex("(cinta|love|sayang|hati|heart|baby|babe|kiss|peluk|forever|selamanya|manis|kasih|sweet|dear|mine|milikku|jatuh|senyum|cantik|ganteng|darling)")
+        val reHype = Regex("(joget|goyang|dance|party|beat|bass|gas|asik|loud|fire|lit|jump|dangdut|koplo|kendang|hura|disko|club|pesta|clap|turn up)")
         fun countVibe(re: Regex, s: String): Int = re.findAll(s).count()
         val allLow = rawLyrics.joinToString(" ") { it.second.lowercase() }
         val sadN = countVibe(reSad, allLow); val loveN = countVibe(reLove, allLow); val hypeN = countVibe(reHype, allLow)
@@ -506,12 +507,14 @@ class MotionPainter(private val ctx: Context) {
         fun pickPill3D(rawLine: String, lineNum: Int): Pair<String, Int> {
             val low = rawLine.lowercase()
             val idx = lineNum + titleSeed
-            val lineVibe = when {
+            var lineVibe = when {
                 reSad.containsMatchIn(low) -> 1
                 reLove.containsMatchIn(low) -> 2
                 reHype.containsMatchIn(low) -> 3
                 else -> if (lineNum % 3 == 0) 0 else songVibe
             }
+            // Lagu sedih/tenang/romantis: jangan pernah muncul pill heboh
+            if (lineVibe == 3 && (songVibe == 1 || songVibe == 2)) lineVibe = songVibe
             return when (lineVibe) {
                 1 -> sadPills[idx % sadPills.size]
                 2 -> lovePills[idx % lovePills.size]
@@ -650,7 +653,7 @@ class MotionPainter(private val ctx: Context) {
         val tFitY = bcy * (1f - sFit) + ((areaT + areaB) / 2f - bcy)
 
         // Mode macro: zoom besar, kursor dijaga di titik fokus, jendela selalu menutupi layar (tanpa ruang kosong)
-        val macroZ = 1.85f * (1f + 0.10f * sin(sec * 0.33f))
+        val macroZ = 2.30f * (1f + 0.05f * sin(sec * 0.33f))
         val sMacro = fitS * macroZ * (1f - 0.05f * (1f - typePush)) * breathe
         fun axisT(s: Float, minP: Float, maxP: Float, cur: Float, target: Float, screen: Float, lowGuard: Float?): Float {
             val sMin = s * minP; val sMax = s * maxP
@@ -673,19 +676,19 @@ class MotionPainter(private val ctx: Context) {
 
         // Teks dengan bloom lembut (Dark Neon). Pada Pastel = teks biasa.
         val glowBlur = android.graphics.BlurMaskFilter(max(2f, codeFs * 0.42f), android.graphics.BlurMaskFilter.Blur.NORMAL)
-        fun glowText(str: String, gx: Float, gy: Float, col: Int) {
-            if (!dark) { tp.color = col; c.drawText(str, gx, gy, tp); return }
+        fun glowText(str: String, gx: Float, gy: Float, col: Int, k: Float = 1f) {
+            if (!dark) { tp.color = col; tp.alpha = (255f * k).toInt().coerceIn(0, 255); c.drawText(str, gx, gy, tp); return }
             val r = Color.red(col); val g = Color.green(col); val b = Color.blue(col)
             tp.style = Paint.Style.FILL_AND_STROKE
             tp.maskFilter = glowBlur
             tp.strokeWidth = codeFs * 0.12f
-            tp.color = Color.argb(170, r, g, b); c.drawText(str, gx, gy, tp)
+            tp.color = Color.argb((170 * k).toInt(), r, g, b); c.drawText(str, gx, gy, tp)
             tp.maskFilter = null
             tp.strokeWidth = codeFs * 0.06f
-            tp.color = Color.argb(60, r, g, b); c.drawText(str, gx, gy, tp)
+            tp.color = Color.argb((60 * k).toInt(), r, g, b); c.drawText(str, gx, gy, tp)
             tp.style = Paint.Style.FILL
             tp.strokeWidth = 0f
-            tp.color = lighten(col, 0.30f); c.drawText(str, gx, gy, tp)
+            tp.color = lighten(col, 0.30f); tp.alpha = (255f * k).toInt().coerceIn(0, 255); c.drawText(str, gx, gy, tp)
         }
 
         // ---------- Render jendela melayang ----------
@@ -873,7 +876,7 @@ class MotionPainter(private val ctx: Context) {
                     p.style = Paint.Style.FILL
                 }
 
-                glowText(drawStr, x, curY, tk.col)
+                glowText(drawStr, x, curY, tk.col, if (le.isActive || le.lineNum >= actLineNum) 1f else 0.55f)
 
                 if (tk.sq > 0 && tw > 8f * u) {
                     val sqPath = Path()
@@ -1167,8 +1170,8 @@ class MotionPainter(private val ctx: Context) {
             tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = logFs
 
             fun typedSlice(full: String, startMsLocal: Float, durMsLocal: Float): Pair<String, Boolean> {
-                if (outroElapsed < startMsLocal) return "" to false
-                val pr = ((outroElapsed - startMsLocal) / durMsLocal).coerceIn(0f, 1f)
+                if (termClock < startMsLocal) return "" to false
+                val pr = ((termClock - startMsLocal) / durMsLocal).coerceIn(0f, 1f)
                 val cnt = (full.length * pr).toInt().coerceIn(0, full.length)
                 return full.substring(0, cnt) to (pr < 1f)
             }
@@ -1181,7 +1184,7 @@ class MotionPainter(private val ctx: Context) {
             val prefix = "~/$artistSlug ➜ "
             val cmdFull = "bun run $camelTitle.js"
             val (cmdShown, cmdTyping) = typedSlice(cmdFull, 120f, 520f)
-            if (outroElapsed >= 120f) {
+            if (termClock >= 120f) {
                 tp.color = Color.rgb(38, 255, 152); c.drawText(prefix, tLeft, ly, tp)
                 val wp = tp.measureText(prefix)
                 tp.color = Color.rgb(248, 250, 252); c.drawText(cmdShown, tLeft + wp, ly, tp)
@@ -1216,7 +1219,7 @@ class MotionPainter(private val ctx: Context) {
             if (byShown.isNotEmpty()) {
                 tp.typeface = boldMono; tp.textSize = (if (isWide) 15f else 15.5f) * u
                 tp.color = Color.rgb(244, 114, 182); c.drawText(byShown, tLeft, ly, tp)
-                if (byTyping || outroElapsed >= 1880f) drawTermCursor(tLeft + tp.measureText(byShown), ly)
+                if (byTyping || termClock >= 1880f) drawTermCursor(tLeft + tp.measureText(byShown), ly)
             }
 
             val sbTop = termBot - statusH
@@ -1325,9 +1328,9 @@ class MotionPainter(private val ctx: Context) {
             idx
         } else -1
 
-        // Penutup Terminal: segmen setelah lirik terakhir selesai
+        // Penutup Terminal: setelah lirik selesai + jeda instrumen
         val outroDur = LyricTiming.OUTRO_MS.toFloat()
-        val outroStart = durMs.toFloat()
+        val outroStart = durMs.toFloat() + LyricTiming.TAIL_MS
         val outroElapsed = (tMs - outroStart).coerceAtLeast(0f)
         val slideProg = (outroElapsed / 320f).coerceIn(0f, 1f)
         val slideEase = 1f - (1f - slideProg) * (1f - slideProg) * (1f - slideProg)
@@ -1895,8 +1898,8 @@ class MotionPainter(private val ctx: Context) {
             tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = logFs
 
             fun typedSlice(full: String, startMsLocal: Float, durMsLocal: Float): Pair<String, Boolean> {
-                if (outroElapsed < startMsLocal) return "" to false
-                val pr = ((outroElapsed - startMsLocal) / durMsLocal).coerceIn(0f, 1f)
+                if (outroElapsed * 1.65f < startMsLocal) return "" to false
+                val pr = ((outroElapsed * 1.65f - startMsLocal) / durMsLocal).coerceIn(0f, 1f)
                 val cnt = (full.length * pr).toInt().coerceIn(0, full.length)
                 return full.substring(0, cnt) to (pr < 1f)
             }
@@ -1910,7 +1913,7 @@ class MotionPainter(private val ctx: Context) {
             val prefix = "~/$artistSlug ➜ "
             val cmdFull = "bun run $camelTitle.js"
             val (cmdShown, cmdTyping) = typedSlice(cmdFull, 120f, 520f)
-            if (outroElapsed >= 120f) {
+            if (outroElapsed * 1.65f >= 120f) {
                 tp.color = Color.rgb(38, 255, 152)
                 c.drawText(prefix, tLeft, ly, tp)
                 val wp = tp.measureText(prefix)
@@ -1951,7 +1954,7 @@ class MotionPainter(private val ctx: Context) {
                 tp.typeface = boldMono; tp.textSize = (if (isWide) 15f else 15.5f) * u
                 tp.color = if (isWarm) Color.rgb(255, 215, 0) else if (isLight) Color.rgb(244, 114, 182) else Color.rgb(0, 229, 255)
                 c.drawText(byShown, tLeft, ly, tp)
-                if (byTyping || outroElapsed >= 1880f) drawTermCursor(tLeft + tp.measureText(byShown), ly)
+                if (byTyping || outroElapsed * 1.65f >= 1880f) drawTermCursor(tLeft + tp.measureText(byShown), ly)
             }
 
             val sbTop = termBot - statusH
@@ -2219,8 +2222,10 @@ object AudioSegment {
  */
 internal object LyricTiming {
     const val LEAD_MS = 0L
-    /** Segmen Penutup Terminal ditambahkan SETELAH lirik terakhir selesai (di luar durasi klip lirik). */
-    const val OUTRO_MS = 3000L
+    /** Jeda instrumen setelah lirik terakhir selesai (lagu tetap berjalan), lalu outro terminal. */
+    const val TAIL_MS = 2200L
+    const val OUTRO_MS = 1500L
+    const val EXTRA_MS = TAIL_MS + OUTRO_MS
 
     fun isTypeable(text: String): Boolean {
         val clean = text.trim()
@@ -2267,14 +2272,16 @@ private object TypingAudioMixer {
                     kStep++
                 }
             }
-            // Suara ketikan Penutup Terminal: hanya di segmen tambahan setelah lirik terakhir
-            var ot = durMs + 120L
+            // Suara ketikan Penutup Terminal: hanya di segmen outro; audio lagu di-fade-out halus
+            val fadeStartMs = if (outroMs > 0L) durMs + LyricTiming.TAIL_MS else -1L
+            val fadeLenMs = max(1L, outroMs - LyricTiming.TAIL_MS)
+            var ot = durMs + LyricTiming.TAIL_MS + 120L
             while (outroMs > 0L && ot < durMs + outroMs - 140L) {
                 clickMs.add(ot)
                 ot += 68L
             }
             clickMs.sort()
-            if (clickMs.isEmpty()) return null
+            if (clickMs.isEmpty() && fadeStartMs < 0L) return null
 
             ex.setDataSource(srcAudio.absolutePath)
             var aIdx = -1; var fmt: MediaFormat? = null
@@ -2393,6 +2400,27 @@ private object TypingAudioMixer {
                             cp++
                         }
 
+                        if (fadeStartMs >= 0L) {
+                            val fStart = fadeStartMs * sr / 1000L
+                            val fLen = max(1L, fadeLenMs * sr / 1000L)
+                            if (framesFed + totalFrames > fStart) {
+                                for (f in 0 until totalFrames) {
+                                    val absF = framesFed + f
+                                    if (absF < fStart) continue
+                                    val g = (1f - (absF - fStart).toFloat() / fLen.toFloat()).coerceIn(0f, 1f)
+                                    for (cIdx in 0 until ch) {
+                                        val bOff = (f * ch + cIdx) * 2
+                                        val sLo = bytes[bOff].toInt() and 0xFF
+                                        val sHi = bytes[bOff + 1].toInt() shl 8
+                                        val orig = (sLo or sHi).toShort().toInt()
+                                        val faded = (orig * g).toInt().coerceIn(-32768, 32767)
+                                        bytes[bOff] = (faded and 0xFF).toByte()
+                                        bytes[bOff + 1] = ((faded ushr 8) and 0xFF).toByte()
+                                    }
+                                }
+                            }
+                        }
+
                         var off = 0
                         while (off < bytes.size) {
                             val ei = enc!!.dequeueInputBuffer(10_000)
@@ -2444,7 +2472,7 @@ object MotionExporter {
         audioUri: Uri?, startMs: Long, durMs: Long, totalMs: Long,
         w: Int = 1080, h: Int = 1920, fps: Int = 30, audioClip: File? = null, onProgress: (Float) -> Unit,
     ): Uri = withContext(Dispatchers.Default) {
-        val outroMs = if (params.style == MotionStyle.CODE) LyricTiming.OUTRO_MS else 0L
+        val outroMs = if (params.style == MotionStyle.CODE) LyricTiming.EXTRA_MS else 0L
         val renderMs = durMs + outroMs
         var audioFile: File? = null
         var ownsAudio = false

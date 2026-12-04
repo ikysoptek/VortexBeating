@@ -312,7 +312,7 @@ fun AppNavigationBar(
             isTapMorphing = true
         } else if (morphTriggerToken > 0) {
             isTapMorphing = true
-            delay(380L)
+            delay(560L)
             isTapMorphing = false
         }
     }
@@ -332,7 +332,7 @@ fun AppNavigationBar(
             )
         } else {
             spring(
-                dampingRatio = 0.74f,
+                dampingRatio = 0.82f,
                 stiffness = Spring.StiffnessMediumLow
             )
         },
@@ -340,7 +340,7 @@ fun AppNavigationBar(
     )
 
     val animatedVelocityNorm by animateFloatAsState(
-        targetValue = if (isInteracting) rawVelocityNorm.coerceIn(-1f, 1f) else 0f,
+        targetValue = if (isInteracting) rawVelocityNorm.coerceIn(-1f, 1f) else (targetFractionalIndex - animatedIndex).coerceIn(-1f, 1f),
         animationSpec = spring(
             dampingRatio = 0.72f,
             stiffness = Spring.StiffnessMedium

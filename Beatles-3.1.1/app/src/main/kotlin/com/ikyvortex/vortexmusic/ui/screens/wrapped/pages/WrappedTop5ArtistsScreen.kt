@@ -51,8 +51,9 @@ import com.ikyvortex.vortexmusic.ui.theme.bbh_bartle
 import kotlinx.coroutines.delay
 
 @Composable
-fun WrappedTop5ArtistsScreen(topArtists: List<Artist>, isVisible: Boolean) {
+fun WrappedTop5ArtistsScreen(topArtists: List<Artist>, isVisible: Boolean, fallbackThumbs: Map<String, String> = emptyMap()) {
     var visible by remember { mutableStateOf(false) }
+    val failedThumbIds = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateListOf<String>() }
 
     LaunchedEffect(isVisible) {
         if (isVisible) {
@@ -114,7 +115,8 @@ fun WrappedTop5ArtistsScreen(topArtists: List<Artist>, isVisible: Boolean) {
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 AsyncImage(
-                                    model = artist.artist.thumbnailUrl,
+                                    model = if (artist.id in failedThumbIds) fallbackThumbs[artist.id] else (artist.artist.thumbnailUrl?.takeIf { it.isNotBlank() } ?: fallbackThumbs[artist.id]),
+                                    onError = { if (artist.id !in failedThumbIds) failedThumbIds.add(artist.id) },
                                     contentDescription = "Artist image",
                                     modifier = Modifier
                                         .size(54.dp)

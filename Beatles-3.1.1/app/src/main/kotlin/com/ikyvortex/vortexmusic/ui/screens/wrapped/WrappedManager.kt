@@ -328,6 +328,15 @@ class WrappedManager(
             }
             val topArtistAlbumsResult = topArtistAlbumsDeferred.await()
 
+            // Fallback foto artis: cover lagu teratas milik artis tsb (dipakai jika foto artis kosong/gagal dimuat)
+            val artistFallbackThumbs = topArtistsResult.mapNotNull { a ->
+                val thumb = runCatching {
+                    databaseDao.artistSongs(a.id, ArtistSongSortType.PLAY_TIME, true, fromTimestamp, toTimestamp, 1)
+                        .first().firstOrNull()?.thumbnailUrl
+                }.getOrNull()
+                if (thumb.isNullOrBlank()) null else a.id to thumb
+            }.toMap()
+
             _state.update {
                 it.copy(
                     accountInfo = results[0] as AccountInfo?,
@@ -340,6 +349,7 @@ class WrappedManager(
                     totalAlbums = results[6] as Int,
                     totalMinutes = currentMinutes,
                     topArtistAlbums = topArtistAlbumsResult,
+                    artistFallbackThumbs = artistFallbackThumbs,
                     listeningByDayOfWeek = listeningByDayOfWeek,
                     listeningByTimeOfDay = listeningByTimeOfDay,
                     repeatOffenderSong = repeatOffenderSong,

@@ -135,6 +135,10 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import androidx.palette.graphics.Palette
 import coil3.compose.AsyncImage
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import coil3.compose.rememberAsyncImagePainter
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -233,7 +237,7 @@ fun BottomSheetPlayer(
     )
 
     val isSystemInDarkTheme = isSystemInDarkTheme()
-    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.OFF)
+    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.ON)
     val useDarkTheme = remember(darkTheme, isSystemInDarkTheme) {
         if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
     }
@@ -2112,10 +2116,42 @@ fun BottomSheetPlayer(
                     }
 
                     else -> {
+                        // Cover full-bleed: gambar memenuhi bagian atas & memudar halus ke area kontrol
+                        val coverBackdropModel = mediaMetadata?.let { resolveArtworkUrl(it.thumbnailUrl?.toHighQualityThumbnail(), it.id) }
+                        val coverBackdropPainter = rememberAsyncImagePainter(model = coverBackdropModel)
+                        val coverBackdropBg = bottomSheetBackgroundColor
+                        val coverBackdropOn = !showInlineLyrics && !hidePlayerThumbnail
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .fillMaxSize()
+                                .drawBehind {
+                                    if (!coverBackdropOn) return@drawBehind
+                                    val iw = coverBackdropPainter.intrinsicSize.width
+                                    val ih = coverBackdropPainter.intrinsicSize.height
+                                    val topH = size.height * 0.66f
+                                    if (iw > 0f && ih > 0f && iw.isFinite() && ih.isFinite()) {
+                                        val sc = maxOf(size.width / iw, topH / ih)
+                                        val dw = iw * sc
+                                        val dh = ih * sc
+                                        clipRect(0f, 0f, size.width, topH) {
+                                            translate((size.width - dw) / 2f, 0f) {
+                                                with(coverBackdropPainter) { draw(Size(dw, dh), 0.62f) }
+                                            }
+                                        }
+                                        drawRect(
+                                            brush = Brush.verticalGradient(
+                                                0f to coverBackdropBg.copy(alpha = 0.50f),
+                                                0.20f to Color.Transparent,
+                                                0.45f to coverBackdropBg.copy(alpha = 0.35f),
+                                                1f to coverBackdropBg,
+                                                startY = 0f,
+                                                endY = topH
+                                            ),
+                                            size = Size(size.width, topH)
+                                        )
+                                    }
+                                }
                                 .windowInsetsPadding(WindowInsets.systemBars)
                                 .padding(bottom = 16.dp)
                                 .animateContentSize(),

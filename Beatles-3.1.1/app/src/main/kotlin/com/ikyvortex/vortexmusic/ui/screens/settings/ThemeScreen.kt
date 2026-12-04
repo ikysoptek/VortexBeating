@@ -123,7 +123,7 @@ fun ThemeScreen(
     val playerConnection = LocalPlayerConnection.current
     val mediaMetadata by (playerConnection?.mediaMetadata ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) }).collectAsState()
 
-    val (darkMode, onDarkModeChange) = rememberEnumPreference(DarkModeKey, DarkMode.OFF)
+    val (darkMode, onDarkModeChange) = rememberEnumPreference(DarkModeKey, DarkMode.ON)
     val (visualStyle, onVisualStyleChange) = rememberEnumPreference(
         AppVisualStyleKey,
         AppVisualStyle.LIQUID_GLASS

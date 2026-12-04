@@ -1021,8 +1021,8 @@
     <string name="download_playlist_desc">Unduh semua lagu di daftar putar</string>
     <string name="download_in_progress_desc">Pengunduhan sedang berlangsung</string>
     <string name="remove_download_playlist_desc">Hapus lagu yang diunduh</string>
-    <string name="edit_desc">Edit %s</string>
-    <string name="delete_desc">Hapus %s</string>
+    <string name="edit_desc">Edit daftar putar</string>
+    <string name="delete_desc">Hapus daftar putar</string>
     <string name="share_desc">Bagikan %s</string>
     <string name="add_to_queue_desc">Tambahkan ke antrean</string>
     <string name="play_next_desc">Putar berikutnya</string>

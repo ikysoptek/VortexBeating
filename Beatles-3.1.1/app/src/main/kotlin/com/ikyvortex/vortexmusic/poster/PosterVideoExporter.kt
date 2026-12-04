@@ -23,6 +23,7 @@ import kotlin.math.max
 
 object PosterVideoState {
     var timeSec by mutableStateOf<Float?>(null)
+    var lastMotionPhoto by mutableStateOf(false)
 }
 
 object PosterVideoExporter {
@@ -125,6 +126,12 @@ object PosterVideoExporter {
                 if (muxerStarted) mux.stop()
                 mux.release(); muxer = null
 
+                // Coba Live Photo (Motion Photo). Jika gagal/tidak didukung -> otomatis simpan MP4 biasa.
+                PosterVideoState.lastMotionPhoto = false
+                if (runCatching { saveMotionPhoto(context, first, tmpFile) }.getOrDefault(false)) {
+                    PosterVideoState.lastMotionPhoto = true
+                    return@withContext true
+                }
                 val name = "VortexPoster_HD_${System.currentTimeMillis()}.mp4"
                 val values = ContentValues().apply {
                     put(MediaStore.Video.Media.DISPLAY_NAME, name)
@@ -153,6 +160,59 @@ object PosterVideoExporter {
             runCatching { muxer?.release() }
             runCatching { outBmp.recycle() }
             runCatching { tmpFile.delete() }
+        }
+    }
+
+    /** Motion Photo (format Google): JPEG + XMP + klip MP4 tersemat di akhir berkas. */
+    private fun saveMotionPhoto(context: Context, still: Bitmap, mp4: File): Boolean {
+        if (!mp4.exists() || mp4.length() <= 0L) return false
+        val bos = java.io.ByteArrayOutputStream()
+        if (!still.compress(Bitmap.CompressFormat.JPEG, 95, bos)) return false
+        val jpeg = bos.toByteArray()
+        if (jpeg.size < 4 || jpeg[0] != 0xFF.toByte() || jpeg[1] != 0xD8.toByte()) return false
+        val videoLen = mp4.length()
+        val xmp = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">" +
+            "<rdf:Description rdf:about=\"\" xmlns:GCamera=\"http://ns.google.com/photos/1.0/camera/\" " +
+            "xmlns:Container=\"http://ns.google.com/photos/1.0/container/\" xmlns:Item=\"http://ns.google.com/photos/1.0/container/item/\" " +
+            "GCamera:MotionPhoto=\"1\" GCamera:MotionPhotoVersion=\"1\" GCamera:MotionPhotoPresentationTimestampUs=\"0\">" +
+            "<Container:Directory><rdf:Seq>" +
+            "<rdf:li rdf:parseType=\"Resource\"><Container:Item Item:Mime=\"image/jpeg\" Item:Semantic=\"Primary\" Item:Length=\"0\" Item:Padding=\"0\"/></rdf:li>" +
+            "<rdf:li rdf:parseType=\"Resource\"><Container:Item Item:Mime=\"video/mp4\" Item:Semantic=\"MotionPhoto\" Item:Length=\"" + videoLen + "\" Item:Padding=\"0\"/></rdf:li>" +
+            "</rdf:Seq></Container:Directory></rdf:Description></rdf:RDF></x:xmpmeta>"
+        val header = "http://ns.adobe.com/xap/1.0/\u0000".toByteArray(Charsets.US_ASCII)
+        val payload = header + xmp.toByteArray(Charsets.UTF_8)
+        val segLen = payload.size + 2
+        if (segLen > 65535) return false
+        val app1 = byteArrayOf(0xFF.toByte(), 0xE1.toByte(), (segLen shr 8).toByte(), (segLen and 0xFF).toByte())
+
+        val name = "VortexPoster_Live_${System.currentTimeMillis()}.jpg"
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/VortexMusic")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+        return try {
+            resolver.openOutputStream(uri)?.use { out ->
+                out.write(jpeg, 0, 2)
+                out.write(app1)
+                out.write(payload)
+                out.write(jpeg, 2, jpeg.size - 2)
+                mp4.inputStream().use { it.copyTo(out) }
+            } ?: throw IllegalStateException("stream null")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            }
+            true
+        } catch (e: Exception) {
+            runCatching { resolver.delete(uri, null, null) }
+            false
         }
     }
 

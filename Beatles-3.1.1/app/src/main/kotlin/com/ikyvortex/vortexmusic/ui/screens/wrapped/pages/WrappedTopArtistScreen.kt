@@ -51,8 +51,9 @@ import com.ikyvortex.vortexmusic.ui.utils.resize
 import kotlinx.coroutines.delay
 
 @Composable
-fun WrappedTopArtistScreen(topArtist: Artist?, isVisible: Boolean) {
+fun WrappedTopArtistScreen(topArtist: Artist?, isVisible: Boolean, fallbackThumb: String? = null) {
     var visible by remember { mutableStateOf(false) }
+    var thumbFailed by remember { mutableStateOf(false) }
 
     LaunchedEffect(isVisible) {
         if (isVisible) {
@@ -124,7 +125,8 @@ fun WrappedTopArtistScreen(topArtist: Artist?, isVisible: Boolean) {
                         }
                 ) {
                     AsyncImage(
-                        model = topArtist?.artist?.thumbnailUrl?.resize(512, 512),
+                        model = (if (thumbFailed) fallbackThumb else (topArtist?.artist?.thumbnailUrl?.takeIf { it.isNotBlank() } ?: fallbackThumb))?.resize(512, 512),
+                        onError = { thumbFailed = true },
                         contentDescription = stringResource(id = R.string.wrapped_top_artist_image_content_description),
                         modifier = Modifier
                             .size(244.dp)

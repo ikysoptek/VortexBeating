@@ -102,12 +102,12 @@ enum class SettingsTab(
     @StringRes val titleRes: Int,
     @DrawableRes val iconRes: Int,
 ) {
+    ALL(R.string.settings_tab_all, R.drawable.list),
     GENERAL(R.string.settings_section_general, R.drawable.tune),
     APPEARANCE(R.string.settings_section_ui, R.drawable.palette),
     PLAYER_CONTENT(R.string.settings_section_player_content, R.drawable.play),
     PRIVACY_STORAGE(R.string.settings_section_privacy_data, R.drawable.security),
     SYSTEM(R.string.settings_section_system, R.drawable.info),
-    ALL(R.string.settings_tab_all, R.drawable.list),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

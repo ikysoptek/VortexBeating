@@ -23,6 +23,7 @@ data class WrappedState(
     val trackMap: Map<WrappedScreenType, String?> = emptyMap(),
     val playlistCreationState: PlaylistCreationState = PlaylistCreationState.Idle,
     val topArtistAlbums: List<Album> = emptyList(),
+    val artistFallbackThumbs: Map<String, String> = emptyMap(), // artistId -> cover lagu teratas artis
     // New stats
     val listeningByDayOfWeek: Map<Int, Long> = emptyMap(), // dayOfWeek(1=Mon..7=Sun) -> minutes
     val listeningByTimeOfDay: Map<String, Long> = emptyMap(), // "Morning"|"Afternoon"|"Evening"|"Night" -> minutes

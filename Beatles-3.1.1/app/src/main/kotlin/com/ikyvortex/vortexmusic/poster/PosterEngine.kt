@@ -323,6 +323,110 @@ object ILoveImgClient {
  * 1. Mengutamakan iLoveIMG Cloud AI (`https://www.iloveimg.com/remove-background`) tanpa API key.
  * 2. Jika offline / gagal jaringan, otomatis fallback ke ML Kit 2-Stage Coarse-to-Fine + Color Affinity.
  */
+
+object EzRemoveClient {
+    private const val CREATE_URL = "https://api.ezremove.ai/api/ez-remove/v3/background-remove/create-job"
+    private const val GET_URL = "https://api.ezremove.ai/api/ez-remove/v3/background-remove/get-job/"
+    private const val PRODUCT_SERIAL = "5382f8a0338a3262b3c04d5aa3633396"
+    private const val UA = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36"
+
+    private val client: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .build()
+    }
+
+    suspend fun removeBackground(source: Bitmap): Bitmap? = withContext(Dispatchers.IO) {
+        try {
+            val uploadBmp = if (max(source.width, source.height) > 1080) {
+                val sc = 1080f / max(source.width, source.height)
+                Bitmap.createScaledBitmap(source, max(1, (source.width * sc).toInt()), max(1, (source.height * sc).toInt()), true)
+            } else source
+            val jpegBytes = ByteArrayOutputStream().use { bos ->
+                uploadBmp.compress(Bitmap.CompressFormat.JPEG, 90, bos)
+                bos.toByteArray()
+            }
+            if (uploadBmp !== source) uploadBmp.recycle()
+
+            val form = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("mode", "general_v2")
+                .addFormDataPart("image_file", "image.jpg", jpegBytes.toRequestBody("image/jpeg".toMediaType()))
+                .build()
+
+            val createReq = Request.Builder()
+                .url(CREATE_URL)
+                .header("Product-Serial", PRODUCT_SERIAL)
+                .header("User-Agent", UA)
+                .header("Referer", "https://ezremove.ai/")
+                .header("Origin", "https://ezremove.ai")
+                .header("Accept", "application/json, text/plain, */*")
+                .post(form)
+                .build()
+
+            val jobId = client.newCall(createReq).execute().use { resp ->
+                if (!resp.isSuccessful) throw IllegalStateException("EzRemove create HTTP ${resp.code}")
+                val j = JSONObject(resp.body?.string().orEmpty())
+                j.optJSONObject("result")?.optString("job_id").orEmpty()
+            }
+            if (jobId.isBlank()) throw IllegalStateException("EzRemove job_id kosong")
+
+            var downloadUrl = ""
+            for (attempt in 0 until 20) {
+                kotlinx.coroutines.delay(2000L)
+                val pollReq = Request.Builder()
+                    .url("$GET_URL$jobId")
+                    .header("Content-Type", "application/json; charset=UTF-8")
+                    .header("User-Agent", UA)
+                    .header("Referer", "https://ezremove.ai/")
+                    .get()
+                    .build()
+
+                val resObj = client.newCall(pollReq).execute().use { resp ->
+                    if (!resp.isSuccessful) null
+                    else JSONObject(resp.body?.string().orEmpty()).optJSONObject("result")
+                } ?: continue
+
+                val status = resObj.optInt("status", -1)
+                if (status == 2) {
+                    downloadUrl = resObj.optJSONObject("output")?.optJSONArray("preview")?.optString(0).orEmpty()
+                    break
+                } else if (status != 1) {
+                    throw IllegalStateException(resObj.optString("error", "EzRemove gagal"))
+                }
+            }
+            if (downloadUrl.isBlank()) return@withContext null
+
+            val pngBytes = client.newCall(
+                Request.Builder().url(downloadUrl).header("User-Agent", UA).get().build()
+            ).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext null
+                resp.body?.bytes()
+            } ?: return@withContext null
+
+            val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+            var decoded = BitmapFactory.decodeByteArray(pngBytes, 0, pngBytes.size, opts) ?: return@withContext null
+            if (decoded.width != source.width || decoded.height != source.height) {
+                val scaled = Bitmap.createScaledBitmap(decoded, source.width, source.height, true)
+                if (scaled !== decoded) decoded.recycle()
+                decoded = scaled
+            }
+            if (decoded.config != Bitmap.Config.ARGB_8888) {
+                val copy = decoded.copy(Bitmap.Config.ARGB_8888, false)
+                if (copy != null) { decoded.recycle(); decoded = copy }
+            }
+            Timber.d("EzRemove background removal berhasil (${decoded.width}x${decoded.height})")
+            decoded
+        } catch (e: Throwable) {
+            Timber.w(e, "EzRemove gagal, fallback ke remover berikutnya")
+            null
+        }
+    }
+}
+
 class HybridBackgroundRemover : BackgroundRemover {
     private val segmenter by lazy {
         Segmentation.getClient(
@@ -333,7 +437,8 @@ class HybridBackgroundRemover : BackgroundRemover {
     }
 
     override suspend fun removeBackgroundDirect(bitmap: Bitmap): Bitmap? {
-        return kotlinx.coroutines.withTimeoutOrNull(22_000L) { ILoveImgClient.removeBackground(bitmap) }
+        return kotlinx.coroutines.withTimeoutOrNull(35_000L) { EzRemoveClient.removeBackground(bitmap) }
+            ?: kotlinx.coroutines.withTimeoutOrNull(12_000L) { ILoveImgClient.removeBackground(bitmap) }
     }
 
     private suspend fun runRawMask(bmp: Bitmap): FloatArray {

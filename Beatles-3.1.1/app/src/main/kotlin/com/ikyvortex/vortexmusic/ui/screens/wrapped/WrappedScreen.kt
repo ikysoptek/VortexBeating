@@ -219,10 +219,10 @@ fun WrappedScreenContent(navController: NavController) {
         }
     }
 
-    LaunchedEffect(pagerState.currentPage, state.trackMap) {
-        if (state.trackMap.isNotEmpty()) {
-            val currentScreen = screens[pagerState.currentPage]
-            audioService?.playTrack(state.trackMap[currentScreen])
+    val wrappedTopSongId = state.topSongs.firstOrNull()?.id ?: state.trackMap.values.firstOrNull()
+    LaunchedEffect(wrappedTopSongId) {
+        if (!wrappedTopSongId.isNullOrBlank()) {
+            audioService?.playTrack(wrappedTopSongId)
         }
     }
 

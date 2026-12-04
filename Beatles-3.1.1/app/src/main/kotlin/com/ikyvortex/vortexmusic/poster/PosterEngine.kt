@@ -159,9 +159,9 @@ object ILoveImgClient {
 
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(9, TimeUnit.SECONDS)
-            .writeTimeout(9, TimeUnit.SECONDS)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(18, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
             .build()
@@ -212,13 +212,18 @@ object ILoveImgClient {
     suspend fun removeBackground(source: Bitmap): Bitmap? = withContext(Dispatchers.IO) {
         try {
             val session = fetchSession()
+            val uploadBmp = if (max(source.width, source.height) > 900) {
+                val sc = 900f / max(source.width, source.height)
+                Bitmap.createScaledBitmap(source, max(1, (source.width * sc).toInt()), max(1, (source.height * sc).toInt()), true)
+            } else source
             val jpegBytes = ByteArrayOutputStream().use { bos ->
-                source.compress(Bitmap.CompressFormat.JPEG, 94, bos)
+                uploadBmp.compress(Bitmap.CompressFormat.JPEG, 88, bos)
                 bos.toByteArray()
             }
+            if (uploadBmp !== source) uploadBmp.recycle()
 
             var lastError: Throwable? = null
-            for (server in session.servers.take(1)) {
+            for (server in session.servers.take(2)) {
                 try {
                     val baseUrl = "https://$server$HOST_SUFFIX"
 
@@ -328,7 +333,7 @@ class HybridBackgroundRemover : BackgroundRemover {
     }
 
     override suspend fun removeBackgroundDirect(bitmap: Bitmap): Bitmap? {
-        return kotlinx.coroutines.withTimeoutOrNull(10_000L) { ILoveImgClient.removeBackground(bitmap) }
+        return kotlinx.coroutines.withTimeoutOrNull(22_000L) { ILoveImgClient.removeBackground(bitmap) }
     }
 
     private suspend fun runRawMask(bmp: Bitmap): FloatArray {

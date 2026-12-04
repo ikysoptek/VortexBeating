@@ -13,7 +13,9 @@ import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
 object LyricsChordState {
-    var showChords by mutableStateOf(false)
+    var showChords: Boolean
+        get() = false
+        set(_) {}
     var transpose by mutableIntStateOf(0)
     var loading by mutableStateOf(false)
     var hasChords by mutableStateOf(false)

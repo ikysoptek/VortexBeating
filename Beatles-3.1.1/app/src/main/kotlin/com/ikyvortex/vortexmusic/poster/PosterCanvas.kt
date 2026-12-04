@@ -1211,16 +1211,16 @@ fun PosterContent(
                                 val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "cardGlow")
                                 inf.animateFloat(
                                     initialValue = 0f,
-                                    targetValue = 4.2f,
+                                    targetValue = 2.8f,
                                     animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                                        androidx.compose.animation.core.tween(4200, easing = androidx.compose.animation.core.LinearEasing),
+                                        androidx.compose.animation.core.tween(2800, easing = androidx.compose.animation.core.LinearEasing),
                                     ),
                                     label = "cardGlowT",
                                 )
                             } else null
                             val cardGlowMod = Modifier.drawWithContent {
                                 drawContent()
-                                val period = 4.2f
+                                val period = 2.8f
                                 val tGlow = vt ?: glowClock?.value ?: 0f
                                 val rad = size.width * 0.095f
                                 val cr = androidx.compose.ui.geometry.CornerRadius(rad, rad)

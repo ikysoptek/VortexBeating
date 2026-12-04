@@ -471,7 +471,7 @@ fun SongListItem(
             title = song.song.title,
             subtitle = joinByBullet(
                 song.artists.joinToString { it.name },
-                makeTimeString(song.song.duration * 1000L)
+                if (song.song.duration > 0) makeTimeString(song.song.duration * 1000L) else ""
             ),
             badges = badges,
             thumbnailContent = {
@@ -541,7 +541,7 @@ fun SongGridItem(
         Text(
             text = joinByBullet(
                 song.artists.joinToString { it.name },
-                makeTimeString(song.song.duration * 1000L)
+                if (song.song.duration > 0) makeTimeString(song.song.duration * 1000L) else ""
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1008,7 +1008,7 @@ fun MediaMetadataListItem(
             buildAnnotatedString {
                 append(mediaMetadata.artists.joinToString { it.name })
                 append(" • ")
-                append(makeTimeString(mediaMetadata.duration * 1000L))
+                append(if (mediaMetadata.duration > 0) makeTimeString(mediaMetadata.duration * 1000L) else "")
                 append(" • ")
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
                     append(mediaMetadata.suggestedBy)
@@ -1018,7 +1018,7 @@ fun MediaMetadataListItem(
             AnnotatedString(
                 joinByBullet(
                     mediaMetadata.artists.joinToString { it.name },
-                    makeTimeString(mediaMetadata.duration * 1000L)
+                    if (mediaMetadata.duration > 0) makeTimeString(mediaMetadata.duration * 1000L) else ""
                 )
             )
         },

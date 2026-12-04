@@ -989,7 +989,7 @@ private fun EditorStep(vm: PosterViewModel) {
         if (busy) return
         busy = true
         scope.launch {
-            val dur = if (asLivePhoto) 4f else 8f
+            val dur = if (asLivePhoto) 6f else 8f
             val ok = try {
                 PosterVideoExporter.exportFrames(context, durationSec = dur, fps = 24, preferMotionPhoto = asLivePhoto) { tSec ->
                     PosterVideoState.timeSec = tSec

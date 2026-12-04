@@ -795,17 +795,16 @@ class PosterViewModel @Inject constructor(
         }
         if (readyPhotos.firstOrNull()?.finalBitmap != null) {
             val (initCx, initCy) = characterInitialCenterMode2(0)
-            list.add(
-                PosterElement(
-                    id = UUID.randomUUID().toString(),
-                    kind = ElementKind.CUTOUT,
-                    refIndex = 0,
-                    cx = initCx,
-                    cy = initCy,
-                    group = null,
-                    fill = false,
-                )
+            val cutEl = PosterElement(
+                id = UUID.randomUUID().toString(),
+                kind = ElementKind.CUTOUT,
+                refIndex = 0,
+                cx = initCx,
+                cy = initCy,
+                group = null,
+                fill = false,
             )
+            list.add(if (hasPhoto) 1 else 0, cutEl)
         }
         elements = list
         selectedId = null

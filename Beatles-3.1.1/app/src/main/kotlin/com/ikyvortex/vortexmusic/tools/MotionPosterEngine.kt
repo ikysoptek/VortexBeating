@@ -544,7 +544,7 @@ class MotionPainter(private val ctx: Context) {
         val indentW = 22f * u
         val codeFs = (if (isWide) 26f else 25f) * u
         val lineGap = codeFs * 1.62f
-        val visRight = codeRight - 34f * u
+        val visRight = codeRight - (if (isWide) 52f else 68f) * u
 
         tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = codeFs
         val charW = tp.measureText("M")
@@ -653,7 +653,7 @@ class MotionPainter(private val ctx: Context) {
         val tFitY = bcy * (1f - sFit) + ((areaT + areaB) / 2f - bcy)
 
         // Mode macro: zoom besar, kursor dijaga di titik fokus, jendela selalu menutupi layar (tanpa ruang kosong)
-        val macroZ = 2.30f * (1f + 0.05f * sin(sec * 0.33f))
+        val macroZ = (if (isWide) 2.15f else 1.78f) * (1f + 0.04f * sin(sec * 0.33f))
         val sMacro = fitS * macroZ * (1f - 0.05f * (1f - typePush)) * breathe
         fun axisT(s: Float, minP: Float, maxP: Float, cur: Float, target: Float, screen: Float, lowGuard: Float?): Float {
             val sMin = s * minP; val sMax = s * maxP
@@ -663,9 +663,9 @@ class MotionPainter(private val ctx: Context) {
             if (lowGuard != null) { val g = -(s * lowGuard); if (g <= hi) lo = max(lo, g) }
             return (target - s * cur).coerceIn(lo, hi)
         }
-        val targetX = w * (if (isWide) 0.50f else 0.56f)
+        val targetX = w * (if (isWide) 0.58f else 0.62f)
         val targetY = h * (if (isWide) 0.50f else 0.52f)
-        val tMacroX = axisT(sMacro, minWX, maxWX, cp[0], targetX, w.toFloat(), gp[0])
+        val tMacroX = axisT(sMacro, minWX, maxWX, cp[0], targetX, w.toFloat(), null)
         val tMacroY = axisT(sMacro, minWY, maxWY, cp[1], targetY, h.toFloat(), null)
 
         val sFinal = lerp(sMacro, sFit, slideEase)
@@ -1485,7 +1485,7 @@ class MotionPainter(private val ctx: Context) {
         }
 
         // Smooth Horizontal Pan balik ke kiri (anti-teleport)
-        val rightLimitX = w * 0.78f
+        val rightLimitX = w * (if (isWide) 0.72f else 0.64f)
         val curRawX = entries.lastOrNull()?.let { measureLineCursorX(it) } ?: codeStartX
         val targetPanX = if (curRawX > rightLimitX) -(curRawX - rightLimitX) else 0f
         val prevPanX = if (entries.size >= 2) {

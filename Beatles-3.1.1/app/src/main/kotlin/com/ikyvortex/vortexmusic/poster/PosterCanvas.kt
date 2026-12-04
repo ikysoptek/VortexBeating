@@ -1307,11 +1307,11 @@ fun PosterContent(
 @Composable
 private fun BoxScope.WatermarkMode2(cw: Float, ch: Float) {
     val density = LocalDensity.current
-    val badge = with(density) { (cw * 0.088f).toDp() }
-    val padBottom = with(density) { (ch * 0.026f).toDp() }
-    val textSp = with(density) { (cw * 0.064f).toSp() }
-    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.024f).toDp() })
-    val borderW = with(density) { (cw * 0.0055f).toDp() }
+    val badge = with(density) { (cw * 0.056f).toDp() }
+    val padBottom = with(density) { (ch * 0.022f).toDp() }
+    val textSp = with(density) { (cw * 0.042f).toSp() }
+    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.016f).toDp() })
+    val borderW = with(density) { (cw * 0.0038f).toDp() }
 
     Row(
         modifier = Modifier

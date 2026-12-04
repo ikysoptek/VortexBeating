@@ -911,153 +911,47 @@ fun HomeScreen(
                     }
                 }
 
-                // 2. 2-Column Compact Quick-Play Grid (6 items = 3 rows x 2 columns)
-                if (compactGridItems.isNotEmpty()) {
-                    item(key = "home_compact_quick_grid") {
-                        val rows = remember(compactGridItems) { compactGridItems.chunked(2) }
-                        val cardBg = if (isEditorial) {
-                            if (isDark) Color(0xFF121216) else Color(0xFFF3EFE7)
-                        } else {
-                            if (isDark) Color(0xFF15161A) else Color(0xFFF2F3F7)
-                        }
-                        val cardBorder = if (isEditorial) {
-                            if (isDark) Color(0xFFF5F2EB).copy(alpha = 0.18f) else Color(0xFF111111).copy(alpha = 0.18f)
-                        } else {
-                            if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
-                        }
-                        val textColor = MaterialTheme.colorScheme.onSurface
-                        val isSoftHome = com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current
-                        val softInk = com.ikyvortex.vortexmusic.ui.theme.SoftPalette.ink(isDark)
-                        val cornerDp = if (isSoftHome) 16.dp else if (isEditorial) 6.dp else 10.dp
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .padding(bottom = 8.dp)
-                                .animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            rows.forEach { pair ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    pair.forEach { entry ->
-                                        val cardShape = RoundedCornerShape(cornerDp)
-                                        val softPalette = if (isDark) {
-                                            com.ikyvortex.vortexmusic.ui.theme.SoftPalette.PastelsDark
-                                        } else {
-                                            com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Pastels
-                                        }
-                                        val softTile = softPalette[
-                                            compactGridItems.indexOf(entry).coerceAtLeast(0) % softPalette.size
-                                        ]
-                                        Row(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(56.dp)
-                                                .then(
-                                                    if (isSoftHome) {
-                                                        Modifier.drawBehind {
-                                                            val off = 3.dp.toPx()
-                                                            drawRoundRect(
-                                                                color = softInk,
-                                                                topLeft = androidx.compose.ui.geometry.Offset(off, off),
-                                                                size = size,
-                                                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()),
-                                                            )
-                                                        }
-                                                    } else Modifier
-                                                )
-                                                .clip(cardShape)
-                                                .background(if (isSoftHome) softTile else cardBg, cardShape)
-                                                .border(
-                                                    width = if (isSoftHome) 2.5.dp else if (entry.isActive) 1.4.dp else if (isEditorial) 1.dp else 0.8.dp,
-                                                    color = if (isSoftHome) softInk else if (entry.isActive) {
-                                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                                                    } else {
-                                                        cardBorder
-                                                    },
-                                                    shape = cardShape
-                                                )
-                                                .combinedClickable(
-                                                    onClick = entry.onClick,
-                                                    onLongClick = entry.onLongClick
-                                                ),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(56.dp)
-                                                    .clip(RoundedCornerShape(topStart = cornerDp, bottomStart = cornerDp))
-                                                    .background(
-                                                        if (isDark) Color(0xFF202228) else Color(0xFFE2E4EC)
-                                                    ),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (!entry.thumbnailUrl.isNullOrBlank()) {
-                                                    AsyncImage(
-                                                        model = entry.thumbnailUrl,
-                                                        contentDescription = entry.title,
-                                                        contentScale = ContentScale.Crop,
-                                                        modifier = Modifier.fillMaxSize()
-                                                    )
-                                                } else {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.music_note),
-                                                        contentDescription = null,
-                                                        tint = textColor.copy(alpha = 0.5f),
-                                                        modifier = Modifier.size(22.dp)
-                                                    )
-                                                }
-                                            }
-
-                                            Text(
-                                                text = entry.title,
-                                                color = textColor,
-                                                fontSize = 12.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                lineHeight = 15.5.sp,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .padding(horizontal = 10.dp)
-                                            )
-                                        }
-                                    }
-                                    if (pair.size == 1) {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
-                                }
+                // 2b. Swipeable Hero Card Besar (Lagu Sedang Diputar + Riwayat Terbaru)
+                item(key = "home_editorial_hero_pager") {
+                    val heroItems = remember(mediaMetadata?.id, mediaMetadata?.title, mediaMetadata?.thumbnailUrl, keepListening, compactGridItems) {
+                        val list = mutableListOf<CompactQuickPlayCardItem>()
+                        val seen = mutableSetOf<String>()
+                        mediaMetadata?.let { meta ->
+                            if (seen.add(meta.id)) {
+                                list.add(
+                                    CompactQuickPlayCardItem(
+                                        id = meta.id,
+                                        title = meta.title,
+                                        thumbnailUrl = meta.thumbnailUrl,
+                                        isActive = true,
+                                        onClick = { playerConnection.togglePlayPause() },
+                                        onLongClick = {}
+                                    )
+                                )
                             }
                         }
-                    }
-                }
-
-                // 2b. Swipeable Editorial Hero Card (Lagu yang sedang / terakhir diputar)
-                if (compactGridItems.isNotEmpty()) {
-                    item(key = "home_editorial_hero_pager") {
-                        val heroItems = remember(compactGridItems, mediaMetadata?.id) {
-                            compactGridItems.take(5)
+                        compactGridItems.forEach { item ->
+                            if (list.size < 6 && seen.add(item.id)) list.add(item)
                         }
+                        list
+                    }
+                    if (heroItems.isNotEmpty()) {
                         val pagerState = rememberPagerState(pageCount = { heroItems.size })
-                        val heroShape = RoundedCornerShape(22.dp)
+                        LaunchedEffect(mediaMetadata?.id) {
+                            if (mediaMetadata != null && pagerState.currentPage != 0) pagerState.animateScrollToPage(0)
+                        }
+                        val heroShape = RoundedCornerShape(24.dp)
                         HorizontalPager(
                             state = pagerState,
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             pageSpacing = 12.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp, bottom = 8.dp)
-                                .animateItem()
+                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp).animateItem()
                         ) { page ->
                             val item = heroItems[page]
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(186.dp)
+                                    .height(268.dp)
                                     .clip(heroShape)
                                     .background(if (isDark) Color(0xFF14161D) else Color(0xFFE7EAF2))
                                     .border(1.dp, if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f), heroShape)
@@ -1072,59 +966,48 @@ fun HomeScreen(
                                     )
                                 }
                                 Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                colors = listOf(
-                                                    Color.Black.copy(alpha = 0.08f),
-                                                    Color.Black.copy(alpha = 0.72f)
-                                                )
-                                            )
-                                        )
+                                    modifier = Modifier.fillMaxSize().background(
+                                        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.05f), Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.76f)))
+                                    )
                                 )
-                                // Bar frosted glass di bagian bawah foto
                                 Row(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .fillMaxWidth()
-                                        .padding(10.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(Color(0xB312151E))
-                                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        .padding(12.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(Color(0xB810131C))
+                                        .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(18.dp))
+                                        .padding(horizontal = 14.dp, vertical = 11.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                         Text(
-                                            text = if (item.isActive) "Sedang Diputar" else "Putar Cepat",
-                                            color = Color.White.copy(alpha = 0.72f),
-                                            fontSize = 10.5.sp,
+                                            text = if (item.isActive) "Sedang Diputar" else "Baru Saja Diputar",
+                                            color = Color.White.copy(alpha = 0.76f),
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1
                                         )
                                         Text(
                                             text = item.title,
                                             color = Color.White,
-                                            fontSize = 14.sp,
+                                            fontSize = 15.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     Box(
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(CircleShape)
-                                            .background(Color.White.copy(alpha = 0.20f), CircleShape),
+                                        modifier = Modifier.size(38.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             painter = painterResource(if (item.isActive && isPlaying) R.drawable.pause else R.drawable.play),
                                             contentDescription = "Putar",
                                             tint = Color.White,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(19.dp)
                                         )
                                     }
                                 }
@@ -1264,7 +1147,14 @@ fun HomeScreen(
                                     .clip(bentoShape)
                                     .background(bentoBg, bentoShape)
                                     .border(1.dp, bentoBorder, bentoShape)
-                                    .clickable { navController.navigate(Screens.Profile.route) }
+                                    .clickable {
+                                        val startDestId = navController.graph.startDestinationId
+                                        navController.navigate(Screens.Profile.route) {
+                                            popUpTo(startDestId) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
                                 Row(
@@ -1509,70 +1399,6 @@ fun HomeScreen(
                         }
                     }
                 }
-
-                item(key = "wrapped_card") {
-                    AnimatedVisibility(visible = shouldShowWrappedCard) {
-                        val accentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                                .combinedClickable(
-                                    onClick = {
-                                        if (isWrappedDataReady) {
-                                            navController.navigate("wrapped")
-                                        }
-                                    }
-                                ),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            ),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(20.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isWrappedDataReady) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            text = stringResource(R.string.wrapped_ready_title, WrappedConstants.displayMonthYear),
-                                            style = MaterialTheme.typography.headlineLarge.copy(
-                                                fontFamily = com.ikyvortex.vortexmusic.ui.theme.bbh_bartle,
-                                                textAlign = TextAlign.Center
-                                            ),
-                                            color = accentColor,
-                                        )
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Text(
-                                            text = stringResource(R.string.wrapped_ready_subtitle),
-                                            style = MaterialTheme.typography.bodyLarge.copy(
-                                                textAlign = TextAlign.Center
-                                            ),
-                                            color = accentColor.copy(alpha = 0.8f),
-                                        )
-                                        Spacer(modifier = Modifier.height(14.dp))
-                                        Button(onClick = {
-                                            navController.navigate("wrapped")
-                                        }) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.play),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Buka Ringkasan")
-                                        }
-                                    }
-                                } else {
-                                    ContainedLoadingIndicator()
-                                }
-                            }
-                        }
-                    }
-                }
-
 
                 // Speed Dial Section
                 speedDialItems.takeIf { it.isNotEmpty() }?.let { speedDialItemsList ->

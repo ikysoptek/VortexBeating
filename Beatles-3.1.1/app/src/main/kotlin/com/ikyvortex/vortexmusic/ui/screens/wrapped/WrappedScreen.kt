@@ -167,17 +167,11 @@ fun WrappedScreenContent(navController: NavController) {
             WrappedScreenType.MinutesTease,
             WrappedScreenType.MinutesReveal,
             WrappedScreenType.TotalSongs,
-            WrappedScreenType.TopSongReveal,
             WrappedScreenType.Top5Songs,
-            WrappedScreenType.TotalArtists,
-            WrappedScreenType.TopArtistReveal,
-            WrappedScreenType.Top5Artists,
-            WrappedScreenType.DayOfWeek,
-            WrappedScreenType.TimeOfDay,
-            WrappedScreenType.RepeatOffender,
-            WrappedScreenType.DiscoveryScore,
-            WrappedScreenType.Comparison,
             WrappedScreenType.ShareCard,
+            WrappedScreenType.TotalArtists,
+            WrappedScreenType.Top5Artists,
+            WrappedScreenType.TopArtistReveal,
             WrappedScreenType.Playlist,
             WrappedScreenType.Conclusion
         )
@@ -196,9 +190,7 @@ fun WrappedScreenContent(navController: NavController) {
             progressPage = page
         }
         val type = screens[page]
-        val manual = type is WrappedScreenType.Welcome ||
-            type is WrappedScreenType.ShareCard ||
-            type is WrappedScreenType.Playlist ||
+        val manual = type is WrappedScreenType.Playlist ||
             type is WrappedScreenType.Conclusion
         if (manual) {
             storyProgress.snapTo(1f)
@@ -269,123 +261,23 @@ fun WrappedScreenContent(navController: NavController) {
                 modifier = Modifier.fillMaxSize()
             ) { page ->
                 when (screens[page]) {
-                    is WrappedScreenType.Welcome -> WrappedIntro {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(page = 1)
-                        }
-                    }
-
-                    is WrappedScreenType.MinutesTease -> WrappedMinutesTease(
-                        isVisible = pagerState.currentPage == page,
-                        onNavigateForward = {
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(page = 2)
-                            }
-                        }
-                    )
-
-                    is WrappedScreenType.MinutesReveal -> WrappedMinutesScreen(
-                        range = Pair(messagePair.tease, messagePair.reveal),
-                        totalMinutes = state.totalMinutes,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.TotalSongs -> WrappedTotalSongsScreen(
-                        uniqueSongCount = state.uniqueSongCount,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.TopSongReveal -> WrappedTopSongScreen(
-                        topSong = state.topSongs.firstOrNull(),
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.Top5Songs -> WrappedTop5SongsScreen(
-                        topSongs = state.topSongs,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.TotalAlbums -> WrappedTotalAlbumsScreen(
-                        uniqueAlbumCount = state.totalAlbums,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.TopAlbumReveal -> WrappedTopAlbumScreen(
-                        topAlbum = state.topAlbum,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.Top5Albums -> WrappedTop5AlbumsScreen(
-                        topAlbums = state.top5Albums,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.TotalArtists -> WrappedTotalArtistsScreen(
-                        uniqueArtistCount = state.uniqueArtistCount,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.TopArtistReveal -> WrappedTopArtistScreen(
-                        topArtist = state.topArtists.firstOrNull(),
-                        fallbackThumb = state.artistFallbackThumbs[state.topArtists.firstOrNull()?.id],
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.Top5Artists -> WrappedTop5ArtistsScreen(
-                        topArtists = state.topArtists,
-                        fallbackThumbs = state.artistFallbackThumbs,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.TopArtistAlbums -> WrappedTopArtistAlbumsScreen(
-                        topArtistName = state.topArtists.firstOrNull()?.artist?.name,
-                        topArtistAlbums = state.topArtistAlbums,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.DayOfWeek -> WrappedDayOfWeekScreen(
-                        listeningByDayOfWeek = state.listeningByDayOfWeek,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.TimeOfDay -> WrappedTimeOfDayScreen(
-                        listeningByTimeOfDay = state.listeningByTimeOfDay,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.RepeatOffender -> WrappedRepeatOffenderScreen(
-                        repeatOffenderSong = state.repeatOffenderSong,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.DiscoveryScore -> WrappedDiscoveryScoreScreen(
-                        discoveryScore = state.discoveryScore,
-                        uniqueArtistCount = state.uniqueArtistCount,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.Comparison -> WrappedComparisonScreen(
-                        currentMinutes = state.totalMinutes,
-                        previousMonthMinutes = state.previousMonthMinutes,
-                        currentUniqueSongs = state.uniqueSongCount,
-                        previousMonthUniqueSongs = state.previousMonthUniqueSongs,
-                        currentUniqueArtists = state.uniqueArtistCount,
-                        previousMonthUniqueArtists = state.previousMonthUniqueArtists,
-                        monthOverMonthChange = state.monthOverMonthChange,
-                        isVisible = pagerState.currentPage == page
-                    )
-
-                    is WrappedScreenType.ShareCard -> WrappedShareCardScreen(
-                        state = state,
-                        isVisible = pagerState.currentPage == page
-                    )
-
+                    is WrappedScreenType.Welcome -> Wrapped3DIntroSlide(state = state, isVisible = pagerState.currentPage == page)
+                    is WrappedScreenType.MinutesTease -> Wrapped3DAlbumWallSlide(state = state, isVisible = pagerState.currentPage == page)
+                    is WrappedScreenType.MinutesReveal -> Wrapped3DMinutesSlide(state = state, isGlobalRankSlide = false, isVisible = pagerState.currentPage == page)
+                    is WrappedScreenType.TotalSongs -> Wrapped3DMinutesSlide(state = state, isGlobalRankSlide = true, isVisible = pagerState.currentPage == page)
+                    is WrappedScreenType.Top5Songs -> Wrapped3DTop5SongsSlide(state = state, isVisible = pagerState.currentPage == page)
+                    is WrappedScreenType.ShareCard -> Wrapped3DSocialCardSlide(state = state, isVisible = pagerState.currentPage == page)
+                    is WrappedScreenType.TotalArtists -> Wrapped3DArtistsRevealIntroSlide(state = state, isVisible = pagerState.currentPage == page)
+                    is WrappedScreenType.Top5Artists -> Wrapped3DHoloCardsSlide(state = state, isVisible = pagerState.currentPage == page)
+                    is WrappedScreenType.TopArtistReveal -> Wrapped3DVinylSleeveSlide(state = state, isVisible = pagerState.currentPage == page)
                     is WrappedScreenType.Playlist -> PlaylistPage()
                     is WrappedScreenType.Conclusion -> ConclusionPage(onClose = { navController.popBackStack() })
+                    else -> ConclusionPage(onClose = { navController.popBackStack() })
                 }
             }
 
-            // Top Story Progress & Controls Overlay (pure monochrome white)
+            val activeSlideType = screens[pagerState.currentPage]
+            val overlayFg = if (activeSlideType is WrappedScreenType.Top5Songs || activeSlideType is WrappedScreenType.Playlist || activeSlideType is WrappedScreenType.Conclusion) Color.White else Color(0xFF14161A)
             androidx.compose.foundation.layout.Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -413,13 +305,13 @@ fun WrappedScreenContent(navController: NavController) {
                                 .weight(1f)
                                 .height(3.dp)
                                 .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(Color.White.copy(alpha = 0.28f))
+                                .background(overlayFg.copy(alpha = 0.24f))
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxHeight()
                                     .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                                    .background(Color.White)
+                                    .background(overlayFg)
                             )
                         }
                     }
@@ -437,7 +329,7 @@ fun WrappedScreenContent(navController: NavController) {
                         Icon(
                             painter = painterResource(id = R.drawable.close),
                             contentDescription = stringResource(R.string.close),
-                            tint = Color.White
+                            tint = overlayFg
                         )
                     }
 
@@ -449,7 +341,7 @@ fun WrappedScreenContent(navController: NavController) {
                         Icon(
                             painter = painterResource(id = iconRes),
                             contentDescription = contentDesc,
-                            tint = Color.White
+                            tint = overlayFg
                         )
                     }
                 }

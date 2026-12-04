@@ -2129,22 +2129,22 @@ fun BottomSheetPlayer(
                                     if (!coverBackdropOn) return@drawBehind
                                     val iw = coverBackdropPainter.intrinsicSize.width
                                     val ih = coverBackdropPainter.intrinsicSize.height
-                                    val topH = size.height * 0.66f
+                                    val topH = size.height * 0.68f
                                     if (iw > 0f && ih > 0f && iw.isFinite() && ih.isFinite()) {
                                         val sc = maxOf(size.width / iw, topH / ih)
                                         val dw = iw * sc
                                         val dh = ih * sc
                                         clipRect(0f, 0f, size.width, topH) {
                                             translate((size.width - dw) / 2f, 0f) {
-                                                with(coverBackdropPainter) { draw(Size(dw, dh), 0.86f) }
+                                                with(coverBackdropPainter) { draw(Size(dw, dh), 1.0f) }
                                             }
                                         }
                                         drawRect(
                                             brush = Brush.verticalGradient(
-                                                0f to coverBackdropBg.copy(alpha = 0.42f),
-                                                0.18f to Color.Transparent,
-                                                0.52f to coverBackdropBg.copy(alpha = 0.28f),
-                                                0.82f to coverBackdropBg.copy(alpha = 0.82f),
+                                                0f to coverBackdropBg.copy(alpha = 0.45f),
+                                                0.20f to Color.Transparent,
+                                                0.58f to Color.Transparent,
+                                                0.84f to coverBackdropBg.copy(alpha = 0.78f),
                                                 1f to coverBackdropBg,
                                                 startY = 0f,
                                                 endY = topH
@@ -2189,32 +2189,26 @@ fun BottomSheetPlayer(
                                 // Spacer to balance right side (since right side has 2 icons: Equalizer + 3-dot)
                                 Spacer(modifier = Modifier.width(4.dp))
 
-                                // Center: "SEDANG DIPUTAR" + Artist/Context Subtitle
                                 Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.weight(1f)
+                                    horizontalAlignment = Alignment.Start,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                                 ) {
                                     Text(
-                                        text = if (listenTogetherRoleState?.value != RoomRole.NONE && listenTogetherRoleState?.value != null) {
-                                            "LISTEN TOGETHER"
-                                        } else {
-                                            "SEDANG DIPUTAR"
-                                        },
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = 1.6.sp,
-                                        color = TextBackgroundColor.copy(alpha = 0.62f),
+                                        text = if (listenTogetherRoleState?.value != RoomRole.NONE && listenTogetherRoleState?.value != null) "Dengar Bersama" else "Sedang Diputar",
+                                        fontFamily = com.ikyvortex.vortexmusic.ui.theme.SoftDisplayFont,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     if (subtitleText.isNotBlank()) {
-                                        Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = subtitleText,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextBackgroundColor,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = Color.White.copy(alpha = 0.78f),
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis
@@ -2375,122 +2369,15 @@ fun BottomSheetPlayer(
                                         val cardFgColor = if (isEditorial) TextBackgroundColor else if (lyricsCardSoft) com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Ink else Color.White
                                         val cardPillShape = if (isEditorial) RoundedCornerShape(8.dp) else RoundedCornerShape(50)
                                         val cardBtnShape = if (isEditorial) RoundedCornerShape(6.dp) else CircleShape
-                                        // INLINE LYRICS CARD
+                                        // INLINE LYRICS FULL (tanpa kotak sempit & tanpa header dobel)
                                         Column(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .padding(horizontal = PlayerHorizontalPadding, vertical = 4.dp)
-                                                .crystalLiquidGlassSurface(shape = RoundedCornerShape(26.dp), isHighlighted = true)
-                                                .then(
-                                                    // scrim gelap agar teks putih selalu terbaca di atas kaca terang
-                                                    if (!lyricsCardSoft && !isEditorial) Modifier.background(Color(0xFF0B0F1A).copy(alpha = 0.58f), RoundedCornerShape(26.dp)) else Modifier
-                                                )
+                                            modifier = Modifier.fillMaxSize()
                                         ) {
-                                            // Card Header: Small Album Art + Title/Artist on Left | [|] Cover pill + Lyrics 3-dot on Right
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)
-                                            ) {
-                                                if (hidePlayerThumbnail) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(42.dp)
-                                                            .clip(RoundedCornerShape(if (isEditorial) 6.dp else 10.dp))
-                                                            .background(cardFgColor.copy(alpha = 0.1f)),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Icon(
-                                                            painter = painterResource(R.drawable.music_note),
-                                                            contentDescription = null,
-                                                            tint = cardFgColor,
-                                                            modifier = Modifier.size(20.dp)
-                                                        )
-                                                    }
-                                                } else {
-                                                    AsyncImage(
-                                                        model = resolveArtworkUrl(meta.thumbnailUrl?.toHighQualityThumbnail(), meta.id),
-                                                        contentDescription = null,
-                                                        contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
-                                                        modifier = Modifier
-                                                            .size(42.dp)
-                                                            .clip(RoundedCornerShape(if (isEditorial) 6.dp else 10.dp))
-                                                    )
-                                                }
-
-                                                Spacer(modifier = Modifier.width(12.dp))
-
-                                                Column(
-                                                    modifier = Modifier.weight(1f)
-                                                ) {
-                                                    Text(
-                                                        text = meta.title,
-                                                        fontSize = 15.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = cardFgColor,
-                                                        maxLines = 1,
-                                                        softWrap = false,
-                                                        overflow = TextOverflow.Clip,
-                                                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2500, spacing = MarqueeSpacing(48.dp), velocity = 30.dp)
-                                                    )
-                                                    Text(
-                                                        text = meta.artists.joinToString { it.name },
-                                                        fontSize = 12.sp,
-                                                        color = cardFgColor.copy(alpha = 0.65f),
-                                                        maxLines = 1,
-                                                        softWrap = false,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-
-                                                Spacer(modifier = Modifier.width(8.dp))
-
-                                                // [|] Cover Pill Button
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    modifier = Modifier
-                                                        .clip(cardPillShape)
-                                                        .background(cardFgColor.copy(alpha = 0.08f))
-                                                        .border(1.dp, cardFgColor.copy(alpha = 0.18f), cardPillShape)
-                                                        .clickable { onShowInlineLyricsChange(false) }
-                                                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                                                ) {
-                                                    SplitCardIcon(tint = cardFgColor)
-                                                    Text(
-                                                        text = "Cover",
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = cardFgColor
-                                                    )
-                                                }
-
-                                                // Lyrics 3-dot Menu Button
-                                                IconButton(
-                                                    onClick = { openLyricsMenu() },
-                                                    modifier = Modifier.size(34.dp)
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.more_vert),
-                                                        contentDescription = stringResource(R.string.more_options),
-                                                        tint = cardFgColor.copy(alpha = 0.8f),
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            }
-
-                                            HorizontalDivider(
-                                                color = cardFgColor.copy(alpha = 0.10f),
-                                                thickness = 1.dp,
-                                                modifier = Modifier.padding(horizontal = 16.dp)
-                                            )
-
-                                            // Scrollable Synced Lyrics inside Card
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .fillMaxWidth()
+                                                    .padding(horizontal = 8.dp)
                                             ) {
                                                 InlineLyricsView(
                                                     mediaMetadata = meta,
@@ -2498,12 +2385,6 @@ fun BottomSheetPlayer(
                                                     sliderPositionProvider = { sliderPosition }
                                                 )
                                             }
-
-                                            HorizontalDivider(
-                                                color = cardFgColor.copy(alpha = 0.10f),
-                                                thickness = 1.dp,
-                                                modifier = Modifier.padding(horizontal = 16.dp)
-                                            )
 
                                             // Card Footer: Sync [-][+] Pill on Left | Provider Switcher in Center | "Lirik Penuh" Pill on Right
                                             Row(
@@ -2661,53 +2542,11 @@ fun BottomSheetPlayer(
                                             }
                                         }
                                     } else {
-                                        // COVER MODE
                                         Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier.fillMaxSize()
-                                        ) {
-                                            Thumbnail(
-                                                sliderPositionProvider = sliderPositionProvider,
-                                                modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
-                                                isPlayerExpanded = isExpandedProvider,
-                                                isListenTogetherGuest = isListenTogetherGuest,
-                                                showHeader = false,
-                                            )
-
-                                            // Floating "[|] Lirik" quick pill overlaid at bottom-right of cover
-                                            val overlayPillShape = if (isEditorial) RoundedCornerShape(8.dp) else RoundedCornerShape(50)
-                                            val overlayPillBg = if (isEditorial) {
-                                                bottomSheetBackgroundColor.copy(alpha = 0.90f)
-                                            } else {
-                                                Color.Black.copy(alpha = 0.68f)
-                                            }
-                                            val overlayPillBorder = if (isEditorial) {
-                                                TextBackgroundColor.copy(alpha = 0.25f)
-                                            } else {
-                                                Color.White.copy(alpha = 0.22f)
-                                            }
-                                            val overlayPillFg = if (isEditorial) TextBackgroundColor else Color.White
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                modifier = Modifier
-                                                    .align(Alignment.BottomEnd)
-                                                    .padding(end = PlayerHorizontalPadding + 16.dp, bottom = 22.dp)
-                                                    .clip(overlayPillShape)
-                                                    .background(overlayPillBg)
-                                                    .border(1.dp, overlayPillBorder, overlayPillShape)
-                                                    .clickable { onShowInlineLyricsChange(true) }
-                                                    .padding(horizontal = 14.dp, vertical = 7.dp)
-                                            ) {
-                                                SplitCardIcon(tint = overlayPillFg)
-                                                Text(
-                                                    text = "Lirik",
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = overlayPillFg
-                                                )
-                                            }
-                                        }
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .nestedScroll(state.preUpPostDownNestedScrollConnection)
+                                        )
                                     }
                                 }
                             }

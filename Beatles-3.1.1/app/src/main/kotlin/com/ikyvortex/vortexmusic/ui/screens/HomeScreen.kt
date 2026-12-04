@@ -156,6 +156,7 @@ import com.ikyvortex.vortexmusic.streak.StreakManager
 import com.ikyvortex.vortexmusic.streak.StreakTier
 import com.ikyvortex.vortexmusic.ui.component.LevelEmblemIcon
 import com.ikyvortex.vortexmusic.ui.component.StreakFlameIcon
+import com.ikyvortex.vortexmusic.ui.component.StreakDetailModalDialog
 import com.ikyvortex.vortexmusic.ui.component.LocalBottomSheetPageState
 import com.ikyvortex.vortexmusic.ui.component.LocalMenuState
 import com.ikyvortex.vortexmusic.ui.component.NavigationTitle
@@ -1035,8 +1036,106 @@ fun HomeScreen(
                     }
                 }
 
+                // 2b. Swipeable Editorial Hero Card (Lagu yang sedang / terakhir diputar)
+                if (compactGridItems.isNotEmpty()) {
+                    item(key = "home_editorial_hero_pager") {
+                        val heroItems = remember(compactGridItems, mediaMetadata?.id) {
+                            compactGridItems.take(5)
+                        }
+                        val pagerState = rememberPagerState(pageCount = { heroItems.size })
+                        val heroShape = RoundedCornerShape(22.dp)
+                        HorizontalPager(
+                            state = pagerState,
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            pageSpacing = 12.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, bottom = 8.dp)
+                                .animateItem()
+                        ) { page ->
+                            val item = heroItems[page]
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(186.dp)
+                                    .clip(heroShape)
+                                    .background(if (isDark) Color(0xFF14161D) else Color(0xFFE7EAF2))
+                                    .border(1.dp, if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f), heroShape)
+                                    .clickable { item.onClick() }
+                            ) {
+                                if (!item.thumbnailUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = item.thumbnailUrl,
+                                        contentDescription = item.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.Black.copy(alpha = 0.08f),
+                                                    Color.Black.copy(alpha = 0.72f)
+                                                )
+                                            )
+                                        )
+                                )
+                                // Bar frosted glass di bagian bawah foto
+                                Row(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .padding(10.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(Color(0xB312151E))
+                                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                        Text(
+                                            text = if (item.isActive) "Sedang Diputar" else "Putar Cepat",
+                                            color = Color.White.copy(alpha = 0.72f),
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = item.title,
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.20f), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(if (item.isActive && isPlaying) R.drawable.pause else R.drawable.play),
+                                            contentDescription = "Putar",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 3. Asymmetric 2-Column Bento Grid: Wrapped & Mix | Level Ikon Musik (GIF Sayap) + Streak
                 item(key = "home_streak_card") {
+                    var showHomeStreakModal by remember { mutableStateOf(false) }
                     LaunchedEffect(Unit) {
                         StreakManager.ensureInitialized(context)
                         MusicJourneyManager.ensureInitialized(context)
@@ -1212,7 +1311,7 @@ Kilas Balikmu",
                                 }
                             }
 
-                            // Bawah: Kartu Streak Harian
+                            // Bawah: Kartu Streak Harian (ketuk untuk buka detail Terpanjang / Total / Pemulihan)
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1220,7 +1319,7 @@ Kilas Balikmu",
                                     .clip(bentoShape)
                                     .background(bentoBg, bentoShape)
                                     .border(1.dp, bentoBorder, bentoShape)
-                                    .clickable { navController.navigate(Screens.Profile.route) }
+                                    .clickable { showHomeStreakModal = true }
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
                                 Row(
@@ -1257,6 +1356,12 @@ Kilas Balikmu",
                                 }
                             }
                         }
+                    }
+                    if (showHomeStreakModal) {
+                        StreakDetailModalDialog(
+                            state = streakState,
+                            onDismiss = { showHomeStreakModal = false }
+                        )
                     }
                 }
 

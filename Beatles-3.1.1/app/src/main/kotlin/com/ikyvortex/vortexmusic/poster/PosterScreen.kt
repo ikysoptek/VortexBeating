@@ -989,7 +989,7 @@ private fun EditorStep(vm: PosterViewModel) {
         busy = true
         scope.launch {
             val ok = try {
-                PosterVideoExporter.exportFrames(context, durationSec = 8f, fps = 24) { tSec ->
+                PosterVideoExporter.exportFrames(context, durationSec = 4f, fps = 24) { tSec ->
                     PosterVideoState.timeSec = tSec
                     if (tSec == 0f) {
                         androidx.compose.runtime.withFrameNanos { }
@@ -1093,7 +1093,7 @@ private fun EditorStep(vm: PosterViewModel) {
                     enabled = !busy,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("Video")
+                    Text("Live")
                 }
                 Button(
                     onClick = ::doSave,

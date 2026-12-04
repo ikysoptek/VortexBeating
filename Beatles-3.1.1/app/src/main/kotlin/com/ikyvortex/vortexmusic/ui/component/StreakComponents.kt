@@ -869,15 +869,35 @@ fun StreakDetailModalDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     StreakStatBox(
-                        label = "Hari Ini",
-                        value = if (state.listenedToday) "Selesai ✓" else "Belum",
-                        valueColor = if (state.listenedToday) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                        label = "Terpanjang",
+                        value = "${state.longestStreak}",
+                        valueColor = Color.White,
                         modifier = Modifier.weight(1f)
                     )
                     StreakStatBox(
-                        label = "Rekor Terbaik",
-                        value = "${state.longestStreak} Hari",
+                        label = "Total hari",
+                        value = "${maxOf(state.totalDays, state.historyEpochDays.size, state.currentStreak)}",
                         valueColor = Color.White,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StreakStatBox(
+                        label = "Pemulihan",
+                        value = "${state.recoveryRemaining}/${state.recoveryMax}",
+                        valueColor = animatedCore,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    StreakStatBox(
+                        label = "Hari Ini",
+                        value = if (state.listenedToday) "Selesai ✓" else "Belum",
+                        valueColor = if (state.listenedToday) Color(0xFF4ADE80) else Color(0xFFFBBF24),
                         modifier = Modifier.weight(1f)
                     )
                     StreakStatBox(
@@ -887,6 +907,12 @@ fun StreakDetailModalDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Pemulihan otomatis menjaga streak saat terlewat (3/3 di bawah 30 hari, 5/5 saat ≥30 hari, reset tiap bulan).",
+                    fontSize = 10.5.sp,
+                    color = Color(0xFF9EA4B3)
+                )
 
                 Spacer(modifier = Modifier.height(14.dp))
 

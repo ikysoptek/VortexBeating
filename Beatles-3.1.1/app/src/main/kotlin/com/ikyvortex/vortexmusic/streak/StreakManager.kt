@@ -221,6 +221,10 @@ data class StreakState(
     val todayEpochDay: Long = LocalDate.now().toEpochDay(),
     val freezeReset: Boolean = false,
     val animationTriggerToken: Int = 0,
+    val totalDays: Int = 0,
+    val recoveryRemaining: Int = 3,
+    val recoveryMax: Int = 3,
+    val recoveryMonthKey: String = "",
 ) {
     val listenedToday: Boolean
         get() = lastListenEpochDay == todayEpochDay && currentStreak > 0
@@ -262,6 +266,16 @@ object StreakManager {
 
     private val _state = MutableStateFlow(StreakState())
     val state: StateFlow<StreakState> = _state.asStateFlow()
+
+    private fun currentMonthKey(): String {
+        val d = LocalDate.now()
+        return "%04d-%02d".format(d.year, d.monthValue)
+    }
+
+    private fun maxRecoveryForStreak(streak: Int): Int = if (streak >= 30) 5 else 3
+
+    private fun recoveryPrefs(context: Context) =
+        context.getSharedPreferences("vortex_streak_recovery_v1", Context.MODE_PRIVATE)
 
     fun ensureInitialized(context: Context) {
         val appContext = context.applicationContext
@@ -325,9 +339,26 @@ object StreakManager {
             }
         }
 
-        // Reset at 00:00 if more than 1 day has elapsed since lastListenEpochDay (unless freezeReset is active)
+        val recPrefs = recoveryPrefs(appContext)
+        val monthNow = currentMonthKey()
+        val savedMonth = recPrefs.getString("month_key", "").orEmpty()
+        var recMax = maxRecoveryForStreak(if (isDev) maxOf(count, DEV_MAX_STREAK) else count)
+        var recRem = if (savedMonth != monthNow) {
+            recMax
+        } else {
+            recPrefs.getInt("rec_rem", recMax).coerceIn(0, recMax)
+        }
+        val savedTotal = recPrefs.getInt("total_days", 0)
+
+        // Reset at 00:00 if more than 1 day has elapsed: gunakan kuota Pemulihan otomatis jika masih cukup
         if (!freezeReset && lastDay >= 0L && today - lastDay > 1L && count > 0) {
-            count = 0
+            val missedDays = (today - lastDay - 1L).toInt()
+            if (missedDays <= recRem) {
+                recRem -= missedDays
+                lastDay = today - 1L
+            } else {
+                count = 0
+            }
         }
 
         if (isDev) {
@@ -336,9 +367,15 @@ object StreakManager {
             lastDay = today
             freezeReset = true
             history = (history + today).toSortedSet()
+            recMax = 5
+            recRem = 5
         } else {
             longest = maxOf(longest, count)
+            recMax = maxRecoveryForStreak(count)
+            recRem = recRem.coerceIn(0, recMax)
         }
+
+        val totalDays = maxOf(savedTotal, history.size, count, longest)
 
         val newState = StreakState(
             currentStreak = count,
@@ -349,6 +386,10 @@ object StreakManager {
             todayEpochDay = today,
             freezeReset = freezeReset,
             animationTriggerToken = 0,
+            totalDays = totalDays,
+            recoveryRemaining = recRem,
+            recoveryMax = recMax,
+            recoveryMonthKey = monthNow,
         )
         _state.value = newState
         persistState(appContext, newState)
@@ -437,6 +478,16 @@ object StreakManager {
                 .filter { today - it <= 365L }
                 .toSortedSet()
 
+            val monthNow = currentMonthKey()
+            val newRecMax = maxRecoveryForStreak(newStreak)
+            val newRecRem = when {
+                isDev -> 5
+                loaded.recoveryMonthKey != monthNow -> newRecMax
+                newRecMax > loaded.recoveryMax -> (loaded.recoveryRemaining + (newRecMax - loaded.recoveryMax)).coerceAtMost(newRecMax)
+                else -> loaded.recoveryRemaining.coerceIn(0, newRecMax)
+            }
+            val newTotalDays = maxOf(loaded.totalDays + 1, newHistory.size, newStreak, newLongest)
+
             val updated = loaded.copy(
                 previousStreak = loaded.currentStreak,
                 currentStreak = newStreak,
@@ -446,6 +497,10 @@ object StreakManager {
                 todayEpochDay = today,
                 freezeReset = if (isDev) true else loaded.freezeReset,
                 animationTriggerToken = loaded.animationTriggerToken + 1,
+                totalDays = newTotalDays,
+                recoveryRemaining = newRecRem,
+                recoveryMax = newRecMax,
+                recoveryMonthKey = monthNow,
             )
             _state.value = updated
             persistState(appContext, updated)
@@ -530,6 +585,13 @@ object StreakManager {
                 prefs[StreakHistoryEpochDaysKey] = historyCsv
                 prefs[StreakFreezeResetKey] = state.freezeReset
             }
+        }
+        runCatching {
+            recoveryPrefs(context).edit()
+                .putString("month_key", state.recoveryMonthKey.ifBlank { currentMonthKey() })
+                .putInt("rec_rem", state.recoveryRemaining)
+                .putInt("total_days", maxOf(state.totalDays, state.historyEpochDays.size, state.currentStreak))
+                .apply()
         }
         runCatching {
             val file = File(context.filesDir, STREAK_FILENAME)

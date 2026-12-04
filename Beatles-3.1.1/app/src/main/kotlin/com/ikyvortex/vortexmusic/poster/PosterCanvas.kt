@@ -1193,11 +1193,15 @@ fun PosterContent(
                             val vt = PosterVideoState.timeSec
                             val phase = el.refIndex * 1.45f
                             val cardFloatMod = if (vt != null) {
-                                // Gerak melayang pelan & halus (tidak liar/terlalu cepat)
-                                val dy = kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 5.6) + phase).toFloat() * 5.2f
-                                val sc = 1f + 0.006f * kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 6.2) + phase).toFloat()
+                                // Gerak melayang & ayunan lembut ala Live Photo viral
+                                val dy = kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 4.0) + phase).toFloat() * 6.5f
+                                val dx = kotlin.math.cos((vt * 2.0 * kotlin.math.PI / 4.0) + phase).toFloat() * 2.4f
+                                val rz = kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 4.0) + phase).toFloat() * 0.9f
+                                val sc = 1f + 0.008f * kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 4.0) + phase).toFloat()
                                 Modifier.graphicsLayer {
+                                    translationX = dx
                                     translationY = dy
+                                    rotationZ = rz
                                     scaleX = sc
                                     scaleY = sc
                                 }
@@ -1250,7 +1254,7 @@ fun PosterContent(
                                 PosterCardVertical(
                                     card = it,
                                     widthPx = bw,
-                                    sparkle = false,
+                                    sparkle = sparkle,
                                     rotY = el.rotY,
                                     sparkleStyle = el.sparkleStyle,
                                 )
@@ -1258,7 +1262,7 @@ fun PosterContent(
                                 PosterCard(
                                     card = it,
                                     widthPx = bw,
-                                    sparkle = false,
+                                    sparkle = sparkle,
                                 )
                             }
                                                     }

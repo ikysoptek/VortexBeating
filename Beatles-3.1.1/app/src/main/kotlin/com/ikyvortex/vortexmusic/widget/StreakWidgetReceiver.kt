@@ -86,7 +86,7 @@ class StreakWidgetReceiver : AppWidgetProvider() {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val flameBmp = renderFlameBitmap(days)
+        val flameBmp = FlameBitmapRenderer.render(days, 256)
 
         appWidgetIds.forEach { widgetId ->
             val views = RemoteViews(context.packageName, R.layout.widget_streak)

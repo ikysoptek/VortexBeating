@@ -210,6 +210,7 @@ data class StreakFlameVisual(
     val thicknessScale: Float = 1.0f,
     val isThickFlame: Boolean = false,
     val isUnlit: Boolean = false,
+    val days: Int = 0, // hari streak (hanya untuk visual api)
 )
 
 data class StreakState(
@@ -254,7 +255,7 @@ data class StreakState(
      * Flame visual is strictly determined by the current level's [StreakTier].
      */
     val activeFlame: StreakFlameVisual
-        get() = tier.toVisual()
+        get() = tier.toVisual().copy(days = currentStreak)
 }
 
 object StreakManager {

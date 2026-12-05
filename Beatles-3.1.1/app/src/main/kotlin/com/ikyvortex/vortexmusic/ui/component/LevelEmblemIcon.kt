@@ -59,30 +59,7 @@ fun LevelEmblemIcon(
     contentDescription: String? = null,
     contentScale: ContentScale = ContentScale.Fit,
 ) {
-    val context = LocalContext.current
-    val isGifEnabled by LevelGifManager.isGifEnabled.collectAsState()
-    val gifFile = remember(isGifEnabled, level) {
-        if (isGifEnabled) LevelGifManager.getLoopGifFile(context, level) else null
-    }
-
-    if (gifFile != null) {
-        AsyncImage(
-            model = ImageRequest.Builder(context)
-                .data(gifFile)
-                .crossfade(true)
-                .build(),
-            contentDescription = contentDescription,
-            modifier = modifier,
-            contentScale = contentScale,
-        )
-    } else {
-        Image(
-            painter = painterResource(staticResId),
-            contentDescription = contentDescription,
-            modifier = modifier,
-            contentScale = contentScale,
-        )
-    }
+    VortexLevelEmblem(level = level, modifier = modifier)
 }
 
 /**

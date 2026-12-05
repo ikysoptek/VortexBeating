@@ -3,7 +3,7 @@
  * Paket Tools Tambahan: AM V2 Verify (Premium), Canvas Kata Timothy (Maker),
  * Downloader (AIO, Douyin, MediaFire, SnackVideo, TeraBox, Videy, AN1, OpenAPK),
  * Meme (Backsound Meme), Info (MAL Manga, Plat Nomor, Resep, GSMArena, Info Negara),
- * Utilitas (Kode Pos).
+ * Utilitas (Kode Pos), Stalker (Stalk MLBB native).
  */
 package com.ikyvortex.vortexmusic.tools
 
@@ -558,6 +558,32 @@ object ExtraToolsPack {
                 Block.Heading("Kode Pos: ${input.str("form")} ($total hasil)"),
                 Block.Mono(sb.toString().trim()),
             ))
+        },
+
+        // 18. STALKER: Stalk MLBB (Native TCP SDP + GMS + MobaPay/SmileOne)
+        ToolDef(
+            id = "mlbb_stalk",
+            title = "Stalk MLBB",
+            desc = "Cek profil, rank, statistik, top hero, recent match & bonus First Top-Up 2x Mobile Legends",
+            group = ToolGroup.STALKER,
+            source = ToolSource.SCRAPER,
+            fields = listOf(
+                txt("roleId", "User ID MLBB", "123456789 atau 123456789 (1234)"),
+                txt("zoneId", "Zone / Server ID", "1234 (opsional jika sudah ditulis di User ID)", required = false),
+            ),
+        ) { _, input ->
+            val roleId = input.str("roleId")
+            val zoneId = input.str("zoneId").ifBlank { null }
+            val result = try {
+                MlbbStalker.stalk(roleIdInput = roleId, zoneIdInput = zoneId)
+            } catch (e: MlbbError) {
+                throw ToolException(e.message ?: "Format ID MLBB tidak valid.")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                throw ToolException("Gagal memuat data MLBB: ${e.message ?: e.javaClass.simpleName}")
+            }
+            ToolResult(MlbbStalker.formatBlocks(result))
         },
     )
 }

@@ -69,6 +69,10 @@
 # Protobuf
 -keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
 
+# Zstandard JNI (MLBB TCP protocol)
+-keep class com.github.luben.zstd.** { *; }
+-dontwarn com.github.luben.zstd.**
+
 # Kuromoji loads dictionary .bin files via Class.getResourceAsStream with
 # package-relative paths. If R8 obfuscates these classes/packages, release
 # builds look for the dictionaries under the obfuscated package and crash.

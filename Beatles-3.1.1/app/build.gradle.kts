@@ -425,6 +425,9 @@ dependencies {
     implementation(libs.protobuf.javalite)
     implementation(libs.protobuf.kotlin.lite)
 
+    // Zstandard (native Android AAR) for MLBB TCP game protocol compression
+    implementation("com.github.luben:zstd-jni:1.5.6-6@aar")
+
     coreLibraryDesugaring(libs.desugaring)
 
     implementation(libs.timber)

@@ -51,8 +51,11 @@ jobs:
         mv "$APK_FILE" Beatles-3.1.1/app/build/outputs/apk/fossMobileArm64/release/VortexMusic-Release.apk
 
     # 6. Ambil APK-nya
-    - name: Upload APK
-      uses: actions/upload-artifact@v4
-      with:
-        name: VortexMusic-Release.apk
-        path: Beatles-3.1.1/app/build/outputs/apk/fossMobileArm64/release/VortexMusic-Release.apk
+    - name: Upload APK ke Catbox
+      run: |
+        APK_FILE=$(find . -type f -name '*.apk' | head -n 1)
+        echo "Uploading: $APK_FILE"
+        URL=$(curl -fsS --retry 3 -F 'reqtype=fileupload' -F "fileToUpload=@$APK_FILE" https://catbox.moe/user/api.php)
+        echo "========================================="
+        echo "LINK DOWNLOAD APK: $URL"
+        echo "========================================="

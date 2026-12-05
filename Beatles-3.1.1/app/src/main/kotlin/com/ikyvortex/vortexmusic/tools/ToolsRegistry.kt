@@ -7,6 +7,7 @@
 package com.ikyvortex.vortexmusic.tools
 
 import java.io.File
+import org.json.JSONObject
 
 object ToolsRegistry {
 
@@ -181,6 +182,59 @@ object ToolsRegistry {
     }
 
     val all: List<ToolDef> = listOf(
+        ToolDef(
+            id = "am_v2_verify",
+            title = "Alight Motion Verify",
+            desc = "Verifikasi Magic Link Alight Motion (AM V2)",
+            group = ToolGroup.PREMIUM,
+            source = ToolSource.API,
+            fields = listOf(
+                choice("step", "Langkah", listOf("1. Kirim Magic Link", "2. Verifikasi Magic Link")),
+                txt("email", "Email Alight Motion", "nama@gmail.com"),
+                txt("magicLink", "Magic Link (khusus Langkah 2)", "Tempel link dari email (jangan diklik dulu)", required = false),
+            ),
+        ) { _, input ->
+            val step = input.str("step", "1. Kirim Magic Link")
+            val email = input.str("email")
+            if (!Regex("^[^\s@]+@[^\s@]+\.[^\s@]+$").matches(email)) {
+                throw ToolException("Format email tidak valid.")
+            }
+            val headers = mapOf(
+                "Content-Type" to "application/json",
+                "Accept" to "application/json",
+                "User-Agent" to "DILZX-AM-V2-CLI/1.0",
+            )
+            val isVerify = step.startsWith("2")
+            val payload = JSONObject().apply {
+                put("email", email)
+                put("apikey", "dilzx-9van")
+                if (isVerify) {
+                    val link = input.str("magicLink")
+                    if (link.isBlank()) throw ToolException("Masukkan Magic Link dari email dulu.")
+                    put("magicLink", link)
+                }
+            }
+            val endpoint = if (isVerify) "https://am.dilzx.web.id/api/am/v2/verify" else "https://am.dilzx.web.id/api/am/v2/send"
+            val r = Net.postJson(endpoint, payload.toString(), headers, 30_000)
+            val j = runCatching { Net.json(r) }.getOrNull()
+            if (r.code >= 400 || (j != null && j.has("success") && !j.optBoolean("success", true))) {
+                val errMsg = j?.optString("message")?.ifBlank { j.optString("error") }
+                    ?.ifBlank { "Gagal memproses permintaan (HTTP ${r.code})." }
+                    ?: "Server error (HTTP ${r.code})."
+                throw ToolException(errMsg)
+            }
+            val msg = j?.optString("message").orEmpty().ifBlank { "Permintaan berhasil diproses." }
+            val blocks = mutableListOf<Block>(
+                Block.Heading(if (isVerify) "Verifikasi AM V2 Berhasil" else "Magic Link Terkirim"),
+                Block.Para(msg),
+            )
+            if (!isVerify) {
+                blocks += Block.Para("Langkah berikutnya: buka kotak masuk email kamu, salin (copy) Magic Link-nya (JANGAN diklik dulu), lalu ubah Langkah ke '2. Verifikasi Magic Link' dan tempel link di sini.")
+            } else if (j != null) {
+                blocks += JsonRender.toBlocks(j)
+            }
+            ToolResult(blocks)
+        },
         // ---------------- DOWNLOADER ----------------
         scraper("tiktok", "TikTok Downloader", "Video tanpa watermark, audio & foto slide.", ToolGroup.DOWNLOADER,
             listOf(txt("url", "Link TikTok", "https://vt.tiktok.com/...")),

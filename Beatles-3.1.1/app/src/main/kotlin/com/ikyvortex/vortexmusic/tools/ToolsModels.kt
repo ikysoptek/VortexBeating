@@ -20,6 +20,7 @@ enum class ToolGroup(val label: String) {
     INFO("Info"),
     RANDOM("Random"),
     STALKER("Stalker"),
+    PREMIUM("Premium"),
 }
 
 enum class FieldType { TEXT, MULTILINE, NUMBER, IMAGE, CHOICE, BOOL }

@@ -289,7 +289,7 @@ object ToolsRegistry {
         scraper("artinama", "Arti Nama", "Makna dan asal usul sebuah nama.", ToolGroup.UTILITAS,
             listOf(txt("name", "Nama", "Budi")),
         ) { _, i -> NameScrapers.meaning(i.str("name")) },
-        scraper("nasaname", "NASA Name", "Nama kamu dari potret Bumi (Landsat).", ToolGroup.UTILITAS,
+        scraper("tools/nasa-landsat", "NASA Name", "Nama kamu dari potret Bumi (Landsat).", ToolGroup.UTILITAS,
             listOf(txt("name", "Nama", "Budi")),
         ) { _, i -> NameScrapers.nasa(i.str("name")) },
 
@@ -352,7 +352,7 @@ object ToolsRegistry {
         // ---------------- STALKER (API) ----------------
         api("s_roblox", "Stalk Roblox", "Profil publik Roblox.", ToolGroup.STALKER, "stalker/roblox", listOf(txt("query", "Username", "dallassalsm"))),
         api("s_tiktok", "Stalk TikTok", "Profil publik TikTok.", ToolGroup.STALKER, "stalker/tiktok", listOf(txt("username", "Username", "ikysoptek_"))),
-    )
+    ) + ExtraToolsPack.all
 
     val byId: Map<String, ToolDef> = all.associateBy { it.id }
     fun inGroup(g: ToolGroup): List<ToolDef> = all.filter { it.group == g }.sortedBy { it.title.lowercase() }

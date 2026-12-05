@@ -37,8 +37,8 @@ object PosterVideoExporter {
     ): Boolean {
         val first = captureFrame(0f) ?: return false
         val ratio = first.width.toFloat() / max(1, first.height).toFloat()
-        val rawW = 1080
-        val rawH = ((rawW / ratio).toInt().coerceIn(720, 1920)) / 2 * 2
+        val rawW = if (ratio > 1.05f) 1280 else 1080
+        val rawH = ((rawW / ratio).toInt().coerceIn(360, 1920)) / 2 * 2
         val width = rawW
         val height = rawH
         val totalFrames = (durationSec * fps).toInt().coerceAtLeast(24)

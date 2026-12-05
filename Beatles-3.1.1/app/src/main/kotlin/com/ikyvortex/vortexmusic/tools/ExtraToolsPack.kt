@@ -62,7 +62,7 @@ object ExtraToolsPack {
         ) { _, input ->
             val step = input.str("step", "1. Kirim Magic Link")
             val email = input.str("email")
-            if (!Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(email)) {
+            if (!Regex("""^[^\s@]+@[^\s@]+\.[^\s@]+$""").matches(email)) {
                 throw ToolException("Format email tidak valid.")
             }
             val headers = mapOf(

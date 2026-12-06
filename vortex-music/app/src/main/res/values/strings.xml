@@ -1397,4 +1397,17 @@
     <string name="widget_mi_card">Vortex Card 4×2 (Mi Style)</string>
     <string name="widget_mi_card_desc">Widget kartu musik modern 4×2 dengan 4 lagu terbaru dan pencarian cepat</string>
     <string name="widget_mi_quick_search">Cari lagu, artis, atau album…</string>
+
+    <!-- Redesigned Home Screen Widgets -->
+    <string name="widget_streak_label">Vortex Streak Api</string>
+    <string name="widget_streak_desc">Pantau nyala api streak musik harianmu langsung dari layar utama</string>
+    <string name="widget_photo_2x2">Galeri Foto 2×2</string>
+    <string name="widget_photo_2x3">Galeri Foto 2×3</string>
+    <string name="widget_photo_4x2">Galeri Foto 4×2</string>
+    <string name="widget_photo_4x4">Galeri Foto 4×4</string>
+    <string name="widget_photo_desc">Widget bingkai foto galeri kustom full-bleed tanpa teks bergaya MIUI</string>
+    <string name="widget_auralys_blur">Vortex Blur + Streak (4×2)</string>
+    <string name="widget_auralys_blur_desc">Pemutar musik modern berlatar cover blur halus dengan indikator api streak dan bar progres</string>
+    <string name="widget_auralys_blur_square">Vortex Blur + Streak (Kotak)</string>
+    <string name="widget_auralys_blur_square_desc">Widget musik kotak/potret berlatar cover blur halus dengan api streak dan kontrol lengkap</string>
 </resources>

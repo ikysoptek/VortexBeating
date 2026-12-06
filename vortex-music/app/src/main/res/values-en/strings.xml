@@ -1391,4 +1391,17 @@
     <string name="profile_shortcut_poster_desc">8–15s video with a music clip</string>
     <string name="profile_shortcut_settings_title">App Settings</string>
     <string name="profile_shortcut_settings_desc">Audio, lyrics, account, and backup settings</string>
+
+    <!-- Redesigned Home Screen Widgets -->
+    <string name="widget_streak_label">Vortex Streak Flame</string>
+    <string name="widget_streak_desc">Track your daily music listening streak flame right from the home screen</string>
+    <string name="widget_photo_2x2">Photo Gallery 2×2</string>
+    <string name="widget_photo_2x3">Photo Gallery 2×3</string>
+    <string name="widget_photo_4x2">Photo Gallery 4×2</string>
+    <string name="widget_photo_4x4">Photo Gallery 4×4</string>
+    <string name="widget_photo_desc">MIUI-style full-bleed borderless custom gallery photo widget</string>
+    <string name="widget_auralys_blur">Vortex Blur + Streak (4×2)</string>
+    <string name="widget_auralys_blur_desc">Modern blurred cover music player widget with streak flame badge and progress bar</string>
+    <string name="widget_auralys_blur_square">Vortex Blur + Streak (Square)</string>
+    <string name="widget_auralys_blur_square_desc">Compact square/portrait blurred cover music widget with streak flame and full controls</string>
 </resources>

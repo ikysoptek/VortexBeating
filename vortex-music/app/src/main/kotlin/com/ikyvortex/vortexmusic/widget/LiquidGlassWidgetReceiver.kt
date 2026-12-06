@@ -1,5 +1,5 @@
 /**
- * NanzBeatles Project (C) 2026
+ * Vortex Music Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.widget
@@ -36,8 +36,8 @@ class LiquidGlassWidgetReceiver : AppWidgetProvider() {
             } catch (_: Exception) {
             }
         } else {
+            val views = buildDefaultRemoteViews(context)
             appWidgetIds.forEach { widgetId ->
-                val views = buildDefaultRemoteViews(context)
                 appWidgetManager.updateAppWidget(widgetId, views)
             }
         }
@@ -62,6 +62,8 @@ class LiquidGlassWidgetReceiver : AppWidgetProvider() {
                 }
             } catch (_: Exception) {
             }
+        } else {
+            appWidgetManager.updateAppWidget(appWidgetId, buildDefaultRemoteViews(context))
         }
     }
 
@@ -74,10 +76,10 @@ class LiquidGlassWidgetReceiver : AppWidgetProvider() {
             ACTION_LIQUID_GLASS_NEXT,
             ACTION_LIQUID_GLASS_PREVIOUS -> {
                 val mappedAction = when (intent.action) {
-                    ACTION_LIQUID_GLASS_PLAY_PAUSE -> MusicWidgetReceiver.ACTION_PLAY_PAUSE
-                    ACTION_LIQUID_GLASS_LIKE -> MusicWidgetReceiver.ACTION_LIKE
-                    ACTION_LIQUID_GLASS_NEXT -> MusicWidgetReceiver.ACTION_NEXT
-                    ACTION_LIQUID_GLASS_PREVIOUS -> MusicWidgetReceiver.ACTION_PREVIOUS
+                    ACTION_LIQUID_GLASS_PLAY_PAUSE -> WidgetActions.ACTION_PLAY_PAUSE
+                    ACTION_LIQUID_GLASS_LIKE -> WidgetActions.ACTION_LIKE
+                    ACTION_LIQUID_GLASS_NEXT -> WidgetActions.ACTION_NEXT
+                    ACTION_LIQUID_GLASS_PREVIOUS -> WidgetActions.ACTION_PREVIOUS
                     else -> return
                 }
                 val serviceIntent = Intent(context, MusicService::class.java).apply {
@@ -107,7 +109,11 @@ class LiquidGlassWidgetReceiver : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_liquid_glass)
             views.setTextViewText(R.id.widget_glass_song_title, context.getString(R.string.no_song_playing))
             views.setTextViewText(R.id.widget_glass_artist_name, context.getString(R.string.tap_to_open))
-            views.setImageViewResource(R.id.widget_glass_play_pause, R.drawable.ic_widget_play)
+            views.setImageViewBitmap(
+                R.id.widget_glass_album_art,
+                WidgetBitmapUtils.renderFramedGlassCover(context, null, 240)
+            )
+            views.setImageViewResource(R.id.widget_glass_play_pause, R.drawable.ic_widget_play_black)
             views.setImageViewResource(R.id.widget_glass_like_button, R.drawable.ic_widget_heart_outline_nav)
             views.setProgressBar(R.id.widget_glass_progress, 10000, 0, false)
 
@@ -126,7 +132,7 @@ class LiquidGlassWidgetReceiver : AppWidgetProvider() {
             return views
         }
 
-        private fun getActionIntent(context: Context, action: String): PendingIntent {
+        fun getActionIntent(context: Context, action: String): PendingIntent {
             val intent = Intent(context, LiquidGlassWidgetReceiver::class.java).apply {
                 this.action = action
             }

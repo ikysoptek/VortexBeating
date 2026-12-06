@@ -215,12 +215,11 @@ import com.ikyvortex.vortexmusic.utils.decodeAudiobookPositions
 import com.ikyvortex.vortexmusic.utils.encodeAudiobookPositions
 import com.ikyvortex.vortexmusic.utils.get
 import com.ikyvortex.vortexmusic.utils.reportException
-import com.ikyvortex.vortexmusic.widget.CompactSquareWidgetReceiver
-import com.ikyvortex.vortexmusic.widget.CompactWideWidgetReceiver
+import com.ikyvortex.vortexmusic.widget.AuralysBlurWidgetReceiver
 import com.ikyvortex.vortexmusic.widget.LiquidGlassWidgetReceiver
 import com.ikyvortex.vortexmusic.widget.LiquidGlassWideWidgetReceiver
-import com.ikyvortex.vortexmusic.widget.MusicWidgetReceiver
 import com.ikyvortex.vortexmusic.widget.VortexMusicWidgetManager
+import com.ikyvortex.vortexmusic.widget.WidgetActions
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -1096,6 +1095,15 @@ class MusicService :
             updateNotification()
             updateWidgetUI(player.isPlaying)
         }
+
+        StreakManager.state
+            .map { it.currentStreak }
+            .distinctUntilChanged()
+            .collect(scope) {
+                if (playerInitialized.value) {
+                    updateWidgetUI(player.isPlaying)
+                }
+            }
 
         // Koreksi posisi lirik layar kunci tiap detik (anti-geser setelah seek / ganti kecepatan).
         scope.launch {
@@ -2256,6 +2264,8 @@ class MusicService :
                     update(it.song.toggleLibrary())
                 }
                 currentMediaMetadata.value = player.currentMetadata
+                delay(150)
+                updateWidgetUI(player.isPlaying)
             }
         }
     }
@@ -2285,6 +2295,8 @@ class MusicService :
                     }
                 }
                 currentMediaMetadata.value = player.currentMetadata
+                delay(150)
+                updateWidgetUI(player.isPlaying)
             }
         }
     }
@@ -2399,6 +2411,7 @@ class MusicService :
     ) {
         if (isInjectingVideoSource) return
         currentMediaMetadata.value = mediaItem?.metadata
+        updateWidgetUI(player.isPlaying)
         runCatching { enqueueNextAutomixItemIfNeeded() }
 
         if (sponsorBlockManager.enabled.value && !isVideoMode && !_isVideoSwitching.value && mediaItem?.mediaId != null) {
@@ -3621,7 +3634,7 @@ class MusicService :
             ACTION_PLAY_ALARM -> {
                 handleAlarmPlay()
             }
-            MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
+            WidgetActions.ACTION_PLAY_PAUSE -> {
                 if (player.isPlaying) player.pause() else player.play()
                 updateWidgetUI(player.isPlaying)
             }
@@ -3632,47 +3645,21 @@ class MusicService :
                     updateWidgetUI(player.isPlaying)
                 }
             }
-            MusicWidgetReceiver.ACTION_LIKE -> {
+            WidgetActions.ACTION_LIKE -> {
                 toggleLike()
             }
-            MusicWidgetReceiver.ACTION_NEXT -> {
+            WidgetActions.ACTION_NEXT -> {
                 player.seekToNext()
                 updateWidgetUI(player.isPlaying)
             }
-            MusicWidgetReceiver.ACTION_PREVIOUS -> {
+            WidgetActions.ACTION_PREVIOUS -> {
                 player.seekToPrevious()
                 updateWidgetUI(player.isPlaying)
             }
-            MusicWidgetReceiver.ACTION_UPDATE_WIDGET -> {
-                updateWidgetUI(player.isPlaying)
-            }
-            CompactSquareWidgetReceiver.ACTION_COMPACT_SQUARE_UPDATE -> {
-                updateWidgetUI(player.isPlaying)
-            }
-            CompactSquareWidgetReceiver.ACTION_COMPACT_SQUARE_PLAY_PAUSE -> {
-                if (player.isPlaying) player.pause() else player.play()
-                updateWidgetUI(player.isPlaying)
-            }
-            CompactSquareWidgetReceiver.ACTION_COMPACT_SQUARE_PREVIOUS -> {
-                player.seekToPrevious()
-                updateWidgetUI(player.isPlaying)
-            }
-            CompactSquareWidgetReceiver.ACTION_COMPACT_SQUARE_NEXT -> {
-                player.seekToNext()
-                updateWidgetUI(player.isPlaying)
-            }
-            CompactWideWidgetReceiver.ACTION_COMPACT_WIDE_UPDATE -> {
-                updateWidgetUI(player.isPlaying)
-            }
-            CompactWideWidgetReceiver.ACTION_COMPACT_WIDE_PLAY_PAUSE -> {
-                if (player.isPlaying) player.pause() else player.play()
-                updateWidgetUI(player.isPlaying)
-            }
-            CompactWideWidgetReceiver.ACTION_COMPACT_WIDE_LIKE -> {
-                toggleLike()
-            }
+            WidgetActions.ACTION_UPDATE_WIDGET,
             LiquidGlassWidgetReceiver.ACTION_LIQUID_GLASS_UPDATE,
-            LiquidGlassWideWidgetReceiver.ACTION_LIQUID_GLASS_WIDE_UPDATE -> {
+            LiquidGlassWideWidgetReceiver.ACTION_LIQUID_GLASS_WIDE_UPDATE,
+            AuralysBlurWidgetReceiver.ACTION_AURALYS_UPDATE -> {
                 updateWidgetUI(player.isPlaying)
             }
         }
@@ -3711,11 +3698,14 @@ class MusicService :
                 try {
                     val songData = currentSong.value
                     val song = songData?.song
-                    val songTitle = song?.title ?: getString(R.string.no_song_playing)
-                    val artistName = songData?.artists?.joinToString(", ") { it.name } ?: getString(R.string.tap_to_open)
-                    val isLiked = songData?.song?.liked == true
-
                     val meta = currentMediaMetadata.value
+                    val songTitle = song?.title ?: meta?.title ?: getString(R.string.no_song_playing)
+                    val artistName = songData?.artists?.joinToString(", ") { it.name }
+                        ?: meta?.artists?.joinToString(", ") { it.name }
+                        ?: getString(R.string.tap_to_open)
+                    val isLiked = songData?.song?.liked == true
+                    val artworkUrl = song?.thumbnailUrl ?: meta?.thumbnailUrl
+
                     LockscreenLyricsBridge.update(
                         mediaId = song?.id ?: player.currentMediaItem?.mediaId ?: meta?.id,
                         isPlaying = isPlaying,
@@ -3725,18 +3715,25 @@ class MusicService :
                         artist = songData?.artists?.joinToString(", ") { it.name }
                             ?: meta?.artists?.joinToString(", ") { it.name },
                         durationSec = song?.duration ?: meta?.duration ?: -1,
-                        thumbnailUrl = song?.thumbnailUrl ?: meta?.thumbnailUrl,
+                        thumbnailUrl = artworkUrl,
                         durationMs = player.duration.takeIf { it > 0L } ?: -1L,
                         speed = player.playbackParameters.speed,
                     )
 
+                    val resolvedDurationMs = when {
+                        player.duration != C.TIME_UNSET && player.duration > 0L -> player.duration
+                        (song?.duration ?: 0) > 0 -> song!!.duration * 1000L
+                        (meta?.duration ?: 0) > 0 -> meta!!.duration * 1000L
+                        else -> 0L
+                    }
+
                     widgetManager.updateWidgets(
                         title = songTitle,
                         artist = artistName,
-                        artworkUri = song?.thumbnailUrl,
+                        artworkUri = artworkUrl,
                         isPlaying = isPlaying,
                         isLiked = isLiked,
-                        duration = if (player.duration != C.TIME_UNSET) player.duration else 0,
+                        duration = resolvedDurationMs,
                         currentPosition = player.currentPosition
                     )
                 } catch (_: Exception) {

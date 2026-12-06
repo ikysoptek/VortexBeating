@@ -318,59 +318,18 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
-        <!-- Music Widget -->
-        <receiver
-            android:name=".widget.MusicWidgetReceiver"
+
+        <!-- Photo Widget Image Picker Activity -->
+        <activity
+            android:name=".widget.PhotoWidgetPickerActivity"
             android:exported="true"
-            android:label="@string/widget_music_player">
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.VortexMusic.Transparent">
             <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.PLAY_PAUSE" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.LIKE" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.NEXT" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.PREVIOUS" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.UPDATE_WIDGET" />
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/music_widget_info" />
-        </receiver>
-
-        <!-- Compact Square Widget -->
-        <receiver
-            android:name=".widget.CompactSquareWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_compact_square">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.COMPACT_SQUARE_PLAY_PAUSE" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.COMPACT_SQUARE_PREVIOUS" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.COMPACT_SQUARE_NEXT" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.COMPACT_SQUARE_UPDATE" />
-            </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/compact_square_widget_info" />
-        </receiver>
-
-        <!-- Compact Wide Widget -->
-        <receiver
-            android:name=".widget.CompactWideWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_compact_wide">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.COMPACT_WIDE_PLAY_PAUSE" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.COMPACT_WIDE_LIKE" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.COMPACT_WIDE_UPDATE" />
-            </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/compact_wide_widget_info" />
-        </receiver>
+        </activity>
 
         <!-- Liquid Glass Player Widget (4x2 Resizable) -->
         <receiver
@@ -414,7 +373,7 @@
         <receiver
             android:name=".widget.StreakWidgetReceiver"
             android:exported="true"
-            android:label="Vortex Streak Api">
+            android:label="@string/widget_streak_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -422,6 +381,97 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/streak_widget_info" />
+        </receiver>
+
+        <!-- Auralys Blur Music + Streak Widget (4x2 Landscape) -->
+        <receiver
+            android:name=".widget.AuralysBlurWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_auralys_blur">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_PLAY_PAUSE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_LIKE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_NEXT" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_PREVIOUS" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralys_blur_widget_info" />
+        </receiver>
+
+        <!-- Auralys Blur Music + Streak Widget (2x2 / 3x2 Kotak / Portrait) -->
+        <receiver
+            android:name=".widget.AuralysBlurSquareWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_auralys_blur_square">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_PLAY_PAUSE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_LIKE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_NEXT" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_PREVIOUS" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralys_blur_square_widget_info" />
+        </receiver>
+
+        <!-- MIUI-Style Custom Gallery Photo Widgets (4 Sizes) -->
+        <receiver
+            android:name=".widget.PhotoWidget2x2Receiver"
+            android:exported="true"
+            android:label="@string/widget_photo_2x2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/photo_widget_2x2_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PhotoWidget2x3Receiver"
+            android:exported="true"
+            android:label="@string/widget_photo_2x3">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/photo_widget_2x3_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PhotoWidget4x2Receiver"
+            android:exported="true"
+            android:label="@string/widget_photo_4x2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/photo_widget_4x2_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PhotoWidget4x4Receiver"
+            android:exported="true"
+            android:label="@string/widget_photo_4x4">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/photo_widget_4x4_info" />
         </receiver>
 
         <!-- Music alarm receiver -->

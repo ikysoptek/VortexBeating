@@ -136,7 +136,7 @@ import com.ikyvortex.vortexmusic.playback.MusicService
 import com.ikyvortex.vortexmusic.ui.theme.VortexMusicTheme
 import com.ikyvortex.vortexmusic.utils.dataStore
 import com.ikyvortex.vortexmusic.utils.get
-import com.ikyvortex.vortexmusic.widget.MusicWidgetReceiver
+import com.ikyvortex.vortexmusic.widget.WidgetActions
 import dagger.hilt.android.AndroidEntryPoint
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -522,9 +522,9 @@ class LockscreenLyricsAccessibilityService : AccessibilityService() {
             val controls = makeView {
                 LockscreenPlayerCard(
                     artworkFlow = artworkState,
-                    onPrevious = { sendMusicAction(MusicWidgetReceiver.ACTION_PREVIOUS) },
-                    onPlayPause = { sendMusicAction(MusicWidgetReceiver.ACTION_PLAY_PAUSE) },
-                    onNext = { sendMusicAction(MusicWidgetReceiver.ACTION_NEXT) },
+                    onPrevious = { sendMusicAction(WidgetActions.ACTION_PREVIOUS) },
+                    onPlayPause = { sendMusicAction(WidgetActions.ACTION_PLAY_PAUSE) },
+                    onNext = { sendMusicAction(WidgetActions.ACTION_NEXT) },
                     onSeek = { ms -> sendMusicAction(LockscreenLyricsBridge.ACTION_SEEK, ms) },
                 )
             }

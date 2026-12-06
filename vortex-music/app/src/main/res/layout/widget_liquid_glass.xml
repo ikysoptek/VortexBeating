@@ -33,20 +33,13 @@
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
-            <FrameLayout
+            <ImageView
+                android:id="@+id/widget_glass_album_art"
                 android:layout_width="72dp"
                 android:layout_height="72dp"
-                android:background="@drawable/widget_liquid_glass_album_frame"
-                android:padding="3dp">
-
-                <ImageView
-                    android:id="@+id/widget_glass_album_art"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/ic_widget_music_placeholder"
-                    android:contentDescription="@string/widget_album_art" />
-            </FrameLayout>
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_glass_placeholder_framed"
+                android:contentDescription="@string/widget_album_art" />
 
             <LinearLayout
                 android:layout_width="0dp"

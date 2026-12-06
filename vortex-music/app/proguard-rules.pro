@@ -86,3 +86,6 @@
 -keep class com.ikyvortex.vortexmusic.db.entities.** { *; }
 -keep class com.ikyvortex.vortexmusic.db.dao.** { *; }
 -keep class com.ikyvortex.vortexmusic.db.MusicDatabase { *; }
+
+# Home Screen Widgets & Photo Picker Activity
+-keep class com.ikyvortex.vortexmusic.widget.** { *; }

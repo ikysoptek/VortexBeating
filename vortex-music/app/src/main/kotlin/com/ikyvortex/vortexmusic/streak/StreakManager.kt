@@ -292,6 +292,26 @@ object StreakManager {
         }
     }
 
+    /**
+     * Reads current streak count synchronously for Home Screen widgets even on cold boot
+     * before the async DataStore load finishes.
+     */
+    fun getCurrentStreakFast(context: Context): Int {
+        ensureInitialized(context)
+        val inMemory = _state.value.currentStreak
+        if (inMemory > 0 || initialized.get() && _state.value.lastListenEpochDay >= 0L) {
+            return inMemory
+        }
+        return runCatching {
+            val file = File(context.applicationContext.filesDir, STREAK_FILENAME)
+            if (file.exists()) {
+                parseJson(file.readText())?.currentStreak ?: inMemory
+            } else {
+                inMemory
+            }
+        }.getOrDefault(inMemory)
+    }
+
     private fun startMidnightWatcher(appContext: Context) {
         scope.launch {
             while (isActive) {
@@ -600,6 +620,7 @@ object StreakManager {
         }
         runCatching {
             com.ikyvortex.vortexmusic.widget.StreakWidgetReceiver.refreshAll(context)
+            com.ikyvortex.vortexmusic.widget.AuralysBlurWidgetReceiver.refreshAll(context)
         }
     }
 

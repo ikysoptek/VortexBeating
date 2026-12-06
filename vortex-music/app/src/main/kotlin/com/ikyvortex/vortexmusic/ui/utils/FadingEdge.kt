@@ -9,6 +9,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 
@@ -17,34 +18,34 @@ fun Modifier.fadingEdge(
     top: Dp? = null,
     right: Dp? = null,
     bottom: Dp? = null,
-) = graphicsLayer(alpha = 0.99f)
+) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
         if (top != null) {
+            val topPx = top.toPx().coerceAtLeast(1f)
             drawRect(
-                brush =
-                Brush.verticalGradient(
-                    colors =
-                    listOf(
-                        Color.Transparent,
-                        Color.Black,
-                    ),
+                brush = Brush.verticalGradient(
+                    0.0f to Color.Transparent,
+                    0.28f to Color.Black.copy(alpha = 0.22f),
+                    0.60f to Color.Black.copy(alpha = 0.68f),
+                    0.85f to Color.Black.copy(alpha = 0.93f),
+                    1.0f to Color.Black,
                     startY = 0f,
-                    endY = top.toPx(),
+                    endY = topPx,
                 ),
                 blendMode = BlendMode.DstIn,
             )
         }
         if (bottom != null) {
+            val bottomPx = bottom.toPx().coerceAtLeast(1f)
             drawRect(
-                brush =
-                Brush.verticalGradient(
-                    colors =
-                    listOf(
-                        Color.Black,
-                        Color.Transparent,
-                    ),
-                    startY = size.height - bottom.toPx(),
+                brush = Brush.verticalGradient(
+                    0.0f to Color.Black,
+                    0.15f to Color.Black.copy(alpha = 0.93f),
+                    0.40f to Color.Black.copy(alpha = 0.68f),
+                    0.72f to Color.Black.copy(alpha = 0.22f),
+                    1.0f to Color.Transparent,
+                    startY = size.height - bottomPx,
                     endY = size.height,
                 ),
                 blendMode = BlendMode.DstIn,

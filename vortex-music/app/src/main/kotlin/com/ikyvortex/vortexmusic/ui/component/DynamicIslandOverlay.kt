@@ -30,9 +30,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -90,13 +93,18 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -108,6 +116,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -390,14 +399,13 @@ fun DynamicIslandOverlay(
         }
     }
 
-    // Lirik untuk mode Kecil & Sedang: waktu halus (50 ms) supaya isi karaoke pas dengan suara
+    // Lirik untuk Dynamic Island: waktu halus (50 ms) supaya isi karaoke & transisi pas dengan suara
     val liveLyrics by LiveLyricsRepository.state.collectAsState()
     val islandLyricLines = if (liveLyrics.mediaId == metadata?.id) liveLyrics.lines else emptyList()
     val lyricsOffsetMs = (currentSong?.song?.lyricsOffset ?: 0).toLong()
     var lyricPosMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(playerConnection, mode, isPlaying, metadata?.id, lyricsOffsetMs) {
         val conn = playerConnection ?: return@LaunchedEffect
-        if (mode == DynamicIslandMode.BOLA) return@LaunchedEffect
         while (isActive) {
             lyricPosMs = (conn.player.currentPosition + lyricsOffsetMs).coerceAtLeast(0L)
             delay(if (isPlaying) 50L else 400L)
@@ -525,14 +533,20 @@ internal fun DynamicIslandCapsuleSurface(
 ) {
     val isLiquidGlass = islandTheme == DynamicIslandTheme.LIQUID_GLASS
     val isSoftIsland = islandTheme == DynamicIslandTheme.SOFT
+    val effectiveMode = if (mode == DynamicIslandMode.BOLA) DynamicIslandMode.KECIL else mode
     val cornerRadius by animateDpAsState(
-        targetValue = if (mode == DynamicIslandMode.SEDANG) 32.dp else 50.dp,
+        targetValue = if (effectiveMode == DynamicIslandMode.SEDANG) 26.dp else 50.dp,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "islandCorner"
     )
     val shape = RoundedCornerShape(cornerRadius)
 
-    var horizontalDragOffset by remember(mode) { mutableFloatStateOf(0f) }
+    val cyanGlassAccent = remember(effectiveAccentColor) {
+        lerp(Color(0xFF67E8F9), effectiveAccentColor, 0.28f)
+    }
+    val silverGlassEdge = Color(0xFFE2E8F0)
+
+    var horizontalDragOffset by remember(effectiveMode) { mutableFloatStateOf(0f) }
     val animatedOffsetX by animateFloatAsState(
         targetValue = horizontalDragOffset,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -547,12 +561,12 @@ internal fun DynamicIslandCapsuleSurface(
         color = if (isSoftIsland) {
             com.ikyvortex.vortexmusic.ui.theme.SoftPalette.SkyBlue
         } else if (isLiquidGlass) {
-            effectiveBgColor.copy(alpha = 0.36f)
+            lerp(Color(0xFF0A101D), effectiveBgColor, 0.35f).copy(alpha = 0.72f)
         } else {
-            effectiveBgColor.copy(alpha = 1f)
+            lerp(Color(0xFF070B14), effectiveBgColor, 0.25f).copy(alpha = 0.94f)
         },
         contentColor = if (isSoftIsland) com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Ink else Color.White,
-        shadowElevation = if (isSystemOverlay || isSoftIsland) 0.dp else 18.dp,
+        shadowElevation = if (isSystemOverlay || isSoftIsland) 0.dp else 16.dp,
         tonalElevation = 0.dp,
         modifier = Modifier
             .offset { IntOffset(animatedOffsetX.roundToInt(), 0) }
@@ -568,9 +582,26 @@ internal fun DynamicIslandCapsuleSurface(
                             cornerRadius = CornerRadius(cornerRadius.toPx()),
                         )
                     }
+                } else if (borderGlow) {
+                    Modifier.drawBehind {
+                        val cr = CornerRadius(cornerRadius.toPx())
+                        drawRoundRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    cyanGlassAccent.copy(alpha = 0.16f),
+                                    silverGlassEdge.copy(alpha = 0.10f),
+                                    cyanGlassAccent.copy(alpha = 0.16f)
+                                )
+                            ),
+                            topLeft = Offset(-2.dp.toPx(), -1.5.dp.toPx()),
+                            size = Size(size.width + 4.dp.toPx(), size.height + 3.dp.toPx()),
+                            cornerRadius = cr,
+                            style = Stroke(width = 3.dp.toPx())
+                        )
+                    }
                 } else Modifier
             )
-            .pointerInput(mode) {
+            .pointerInput(effectiveMode) {
                 var horizontalDragSum = 0f
                 detectHorizontalDragGestures(
                     onDragStart = {
@@ -584,22 +615,20 @@ internal fun DynamicIslandCapsuleSurface(
                         if (!change.isConsumed) {
                             change.consume()
                             horizontalDragSum += dragAmount
-                            horizontalDragOffset = (horizontalDragSum * 0.45f).coerceIn(-72f, 48f)
+                            horizontalDragOffset = (horizontalDragSum * 0.35f).coerceIn(-48f, 48f)
                         }
                     },
                     onDragEnd = {
                         horizontalDragOffset = 0f
-                        if (horizontalDragSum < -35f) {
-                            if (mode != DynamicIslandMode.BOLA) {
-                                onModeChange(DynamicIslandMode.BOLA)
-                            }
-                        } else if (horizontalDragSum > 35f && mode == DynamicIslandMode.BOLA) {
+                        if (horizontalDragSum < -48f && effectiveMode == DynamicIslandMode.SEDANG) {
                             onModeChange(DynamicIslandMode.KECIL)
+                        } else if (horizontalDragSum > 48f && effectiveMode == DynamicIslandMode.KECIL) {
+                            onModeChange(DynamicIslandMode.SEDANG)
                         }
                     }
                 )
             }
-            .pointerInput(mode) {
+            .pointerInput(effectiveMode) {
                 var verticalDragSum = 0f
                 detectVerticalDragGestures(
                     onDragStart = { verticalDragSum = 0f },
@@ -608,15 +637,13 @@ internal fun DynamicIslandCapsuleSurface(
                     },
                     onDragEnd = {
                         if (verticalDragSum < -40f) {
-                            if (mode == DynamicIslandMode.SEDANG) {
+                            if (effectiveMode == DynamicIslandMode.SEDANG) {
                                 onModeChange(DynamicIslandMode.KECIL)
                             } else {
                                 onDismissIsland()
                             }
                         } else if (verticalDragSum > 40f) {
-                            if (mode == DynamicIslandMode.BOLA) {
-                                onModeChange(DynamicIslandMode.KECIL)
-                            } else if (mode == DynamicIslandMode.KECIL) {
+                            if (effectiveMode == DynamicIslandMode.KECIL) {
                                 onModeChange(DynamicIslandMode.SEDANG)
                             }
                         }
@@ -632,20 +659,22 @@ internal fun DynamicIslandCapsuleSurface(
                     )
                 } else if (isLiquidGlass) {
                     Modifier.border(
-                        width = if (borderGlow) 1.8.dp else 1.4.dp,
+                        width = if (borderGlow) 1.25.dp else 1.0.dp,
                         brush = Brush.linearGradient(
                             colors = if (borderGlow) {
                                 listOf(
-                                    Color.White.copy(alpha = 0.95f),
-                                    effectiveAccentColor.copy(alpha = 0.85f),
-                                    Color.White.copy(alpha = 0.45f),
-                                    effectiveAccentColor.copy(alpha = 0.72f)
+                                    silverGlassEdge.copy(alpha = 0.82f),
+                                    cyanGlassAccent.copy(alpha = 0.72f),
+                                    Color.White.copy(alpha = 0.28f),
+                                    silverGlassEdge.copy(alpha = 0.58f),
+                                    cyanGlassAccent.copy(alpha = 0.65f)
                                 )
                             } else {
                                 listOf(
-                                    Color.White.copy(alpha = 0.80f),
-                                    Color.White.copy(alpha = 0.25f),
-                                    Color.White.copy(alpha = 0.48f)
+                                    silverGlassEdge.copy(alpha = 0.62f),
+                                    cyanGlassAccent.copy(alpha = 0.34f),
+                                    Color.White.copy(alpha = 0.22f),
+                                    silverGlassEdge.copy(alpha = 0.44f)
                                 )
                             }
                         ),
@@ -653,12 +682,12 @@ internal fun DynamicIslandCapsuleSurface(
                     )
                 } else if (borderGlow) {
                     Modifier.border(
-                        width = 1.5.dp,
+                        width = 1.2.dp,
                         brush = Brush.linearGradient(
                             colors = listOf(
-                                effectiveAccentColor.copy(alpha = 0.90f),
-                                Color.White.copy(alpha = 0.45f),
-                                effectiveAccentColor.copy(alpha = 0.65f)
+                                silverGlassEdge.copy(alpha = 0.68f),
+                                cyanGlassAccent.copy(alpha = 0.65f),
+                                Color.White.copy(alpha = 0.28f)
                             )
                         ),
                         shape = shape
@@ -666,7 +695,7 @@ internal fun DynamicIslandCapsuleSurface(
                 } else {
                     Modifier.border(
                         width = 1.dp,
-                        color = Color.White.copy(alpha = 0.24f),
+                        color = silverGlassEdge.copy(alpha = 0.26f),
                         shape = shape
                     )
                 }
@@ -677,9 +706,9 @@ internal fun DynamicIslandCapsuleSurface(
                 .width(IntrinsicSize.Max)
                 .height(IntrinsicSize.Max)
         ) {
-            // Vivid & Bright Liquid Glass backdrop with blurred album artwork & top specular reflection
+            // Sleek iOS Liquid Glass backdrop with soft blurred cover tint & subtle cyan-silver specular sheen
             if (isLiquidGlass) {
-                val safeBlurDp = blurRadius.coerceIn(8, 36).dp
+                val safeBlurDp = blurRadius.coerceIn(10, 34).dp
                 Box(
                     modifier = Modifier
                         .matchParentSize()
@@ -693,7 +722,7 @@ internal fun DynamicIslandCapsuleSurface(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .blur(safeBlurDp)
-                                .alpha(0.78f)
+                                .alpha(0.42f)
                         )
                     } else {
                         Box(
@@ -702,35 +731,34 @@ internal fun DynamicIslandCapsuleSurface(
                                 .background(
                                     Brush.linearGradient(
                                         colors = listOf(
-                                            effectiveAccentColor.copy(alpha = 0.60f),
-                                            effectiveBgColor.copy(alpha = 0.72f),
-                                            effectiveAccentColor.copy(alpha = 0.45f)
+                                            cyanGlassAccent.copy(alpha = 0.28f),
+                                            effectiveBgColor.copy(alpha = 0.65f),
+                                            silverGlassEdge.copy(alpha = 0.16f)
                                         )
                                     )
                                 )
-                                .blur(safeBlurDp)
                         )
                     }
-                    // Bright Crystal-Clear Liquid Glass sheen + contrast protection
+                    // Frosted specular sheen + contrast scrim
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        Color.White.copy(alpha = 0.36f),
-                                        Color(0xFF0E131F).copy(alpha = 0.18f),
-                                        effectiveBgColor.copy(alpha = 0.32f)
+                                        Color.White.copy(alpha = 0.18f),
+                                        Color(0xFF0A1220).copy(alpha = 0.42f),
+                                        Color(0xFF070C16).copy(alpha = 0.68f)
                                     )
                                 )
                             )
                             .background(
                                 Brush.linearGradient(
                                     colors = listOf(
-                                        Color.White.copy(alpha = 0.28f),
-                                        effectiveAccentColor.copy(alpha = 0.22f),
+                                        silverGlassEdge.copy(alpha = 0.14f),
+                                        cyanGlassAccent.copy(alpha = 0.10f),
                                         Color.Transparent,
-                                        Color.White.copy(alpha = 0.16f)
+                                        silverGlassEdge.copy(alpha = 0.08f)
                                     )
                                 )
                             )
@@ -739,31 +767,15 @@ internal fun DynamicIslandCapsuleSurface(
             }
 
             AnimatedContent(
-                targetState = mode,
+                targetState = effectiveMode,
                 transitionSpec = {
-                    (fadeIn(tween(200)) + scaleIn(initialScale = 0.90f, animationSpec = tween(220)))
-                        .togetherWith(fadeOut(tween(150)) + scaleOut(targetScale = 0.90f, animationSpec = tween(150)))
+                    (fadeIn(tween(200)) + scaleIn(initialScale = 0.94f, animationSpec = tween(220)))
+                        .togetherWith(fadeOut(tween(150)) + scaleOut(targetScale = 0.94f, animationSpec = tween(150)))
                 },
                 label = "DynamicIslandModeContent"
             ) { targetMode ->
                 when (targetMode) {
-                    DynamicIslandMode.BOLA -> {
-                        DynamicIslandBallContent(
-                            title = displayTitle,
-                            thumbnailUrl = thumbnailUrl,
-                            isPlaying = isPlaying,
-                            position = position,
-                            duration = duration,
-                            accentColor = effectiveAccentColor,
-                            onTap = {
-                                onModeChange(DynamicIslandMode.KECIL)
-                            },
-                            onLongPress = {
-                                onOpenFullPlayer()
-                            }
-                        )
-                    }
-
+                    DynamicIslandMode.BOLA,
                     DynamicIslandMode.KECIL -> {
                         DynamicIslandSmallContent(
                             title = displayTitle,
@@ -772,7 +784,7 @@ internal fun DynamicIslandCapsuleSurface(
                             isPlaying = isPlaying,
                             position = position,
                             duration = duration,
-                            accentColor = effectiveAccentColor,
+                            accentColor = cyanGlassAccent,
                             lyricLines = lyricLines,
                             lyricPositionMs = lyricPositionMs,
                             onTap = {
@@ -798,7 +810,7 @@ internal fun DynamicIslandCapsuleSurface(
                             duration = duration,
                             canSkipPrevious = canSkipPrevious,
                             canSkipNext = canSkipNext,
-                            accentColor = effectiveAccentColor,
+                            accentColor = cyanGlassAccent,
                             lyricLines = lyricLines,
                             lyricPositionMs = lyricPositionMs,
                             onTogglePlayPause = onTogglePlayPause,
@@ -969,18 +981,20 @@ internal fun DynamicIslandSmallContent(
     val islandSans = if (islandSoft) com.ikyvortex.vortexmusic.ui.theme.SoftSansFont else FontFamily.SansSerif
     val islandLyricFont = if (islandSoft) com.ikyvortex.vortexmusic.ui.theme.SoftLyricFont else FontFamily.SansSerif
     val configuration = LocalConfiguration.current
-    val pillWidth = (configuration.screenWidthDp.dp * 0.86f).coerceIn(272.dp, 368.dp)
+    val pillWidth = (configuration.screenWidthDp.dp * 0.88f).coerceIn(280.dp, 376.dp)
 
-    // Tampilan bawaan: LIRIK. Digeser (kiri/kanan) -> judul muncul 3 detik, lalu kembali ke lirik.
-    var showTitle by remember { mutableStateOf(false) }
-    LaunchedEffect(showTitle) {
-        if (showTitle) {
-            delay(3000L)
-            showTitle = false
-        }
-    }
     val activeLyricIdx = lyricLines.activeIndexAt(lyricPositionMs)
-    val showLyric = lyricLines.isNotEmpty() && activeLyricIdx >= 0 && !showTitle
+    val activeLyricText = if (lyricLines.isNotEmpty() && activeLyricIdx >= 0) {
+        lyricLines.getOrNull(activeLyricIdx)?.text?.trim().orEmpty()
+    } else {
+        ""
+    }
+    val hasActiveLyric = activeLyricText.isNotBlank()
+    val subtitleDisplay = when {
+        hasActiveLyric -> activeLyricText
+        artist.isNotBlank() && artist != "Putar lagu untuk mulai" -> artist
+        else -> "Vortex Music"
+    }
 
     val safeDuration = duration.coerceAtLeast(1L)
     val rawProgress = if (duration > 0L) {
@@ -994,167 +1008,203 @@ internal fun DynamicIslandSmallContent(
         label = "smallLineProgress"
     )
     val barColor = remember(accentColor, islandSoft) {
-        if (islandSoft) com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Blue else if (accentColor.luminance() < 0.30f) Color(0xFF38BDF8) else accentColor
+        if (islandSoft) {
+            com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Blue
+        } else {
+            lerp(Color(0xFF67E8F9), accentColor, 0.35f)
+        }
     }
 
     Box(
         modifier = Modifier
             .width(pillWidth)
-            .height(54.dp)
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures { _, _ -> showTitle = true }
-            }
+            .height(50.dp)
             .combinedClickable(
-                onClick = {
-                    showTitle = true
-                    onTap()
-                },
+                onClick = onTap,
                 onLongClick = onLongPress
             )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 10.dp, end = 9.dp, top = 6.dp, bottom = 10.dp),
+                .padding(start = 9.dp, end = 9.dp, top = 5.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            // Sisi Kiri: Thumbnail / Cover (PP) selalu tampil jelas
             if (!thumbnailUrl.isNullOrBlank()) {
                 AsyncImage(
                     model = thumbnailUrl,
                     contentDescription = title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(32.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .border(1.dp, islandFg.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                        .background(Color.DarkGray)
+                        .border(
+                            width = 0.9.dp,
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    Color(0xFFE2E8F0).copy(alpha = 0.72f),
+                                    barColor.copy(alpha = 0.65f)
+                                )
+                            ),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .background(Color(0xFF141B29))
                 )
             } else {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(32.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(accentColor.copy(alpha = 0.34f)),
+                        .background(barColor.copy(alpha = 0.24f))
+                        .border(0.9.dp, Color(0xFFE2E8F0).copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.music_note),
                         contentDescription = title,
                         tint = islandFg,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(17.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(9.dp))
 
-            AnimatedContent(
-                targetState = showLyric,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
-                label = "SmallLyricOrTitle",
+            // Tengah: Judul lagu (selalu terlihat) + Baris lirik berjalan (marquee & smooth fade)
+            Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(end = 6.dp)
-            ) { lyricMode ->
-                if (lyricMode) {
-                    // LIRIK karaoke (maks. 2 baris) menggantikan judul lagu
-                    val line = lyricLines.getOrNull(activeLyricIdx)
-                    val next = lyricLines.getOrNull(activeLyricIdx + 1)
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                        if (line != null) {
-                            KaraokeLine(
-                                text = line.text,
-                                fill = line.karaokeFill(lyricPositionMs, next?.startMs),
-                                style = TextStyle(
-                                    fontFamily = islandLyricFont,
-                                    fontSize = if (islandSoft) 15.sp else 13.sp,
-                                    lineHeight = if (islandSoft) 17.sp else 15.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false)
-                                ),
-                                dimAlpha = 0.45f,
-                                brightColor = islandFg,
-                                maxLines = 2
-                            )
-                        }
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = title,
-                            color = islandFg,
-                            style = TextStyle(
-                                fontFamily = islandSans,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = islandFg,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false)
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
+                    .padding(end = 8.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = title,
+                    color = islandFg,
+                    style = TextStyle(
+                        fontFamily = islandSans,
+                        fontSize = 12.5.sp,
+                        lineHeight = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = islandFg,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            initialDelayMillis = 1600,
+                            spacing = MarqueeSpacing(32.dp),
+                            velocity = 28.dp
                         )
-                        if (artist.isNotBlank() && artist != "Putar lagu untuk mulai") {
-                            Text(
-                                text = artist,
-                                color = islandFg.copy(alpha = 0.85f),
-                                style = TextStyle(
-                                    fontFamily = islandSans,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = islandFg.copy(alpha = 0.85f),
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                )
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                AnimatedContent(
+                    targetState = subtitleDisplay,
+                    transitionSpec = {
+                        (fadeIn(tween(240)) + slideInVertically(tween(260)) { it / 2 })
+                            .togetherWith(fadeOut(tween(170)) + slideOutVertically(tween(200)) { -it / 2 })
+                    },
+                    label = "CompactIslandRunningLyric",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    0f to Color.Black,
+                                    0.88f to Color.Black,
+                                    1f to Color.Transparent
                                 ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                blendMode = BlendMode.DstIn
                             )
                         }
-                    }
+                ) { lineText ->
+                    Text(
+                        text = lineText,
+                        style = TextStyle(
+                            fontFamily = if (hasActiveLyric) islandLyricFont else islandSans,
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
+                            fontWeight = if (hasActiveLyric) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (hasActiveLyric) {
+                                if (islandSoft) islandFg.copy(alpha = 0.88f) else Color(0xFFBAE6FD)
+                            } else {
+                                islandFg.copy(alpha = 0.72f)
+                            },
+                            shadow = if (hasActiveLyric && !islandSoft) {
+                                Shadow(
+                                    color = barColor.copy(alpha = 0.45f),
+                                    offset = Offset.Zero,
+                                    blurRadius = 8f
+                                )
+                            } else {
+                                null
+                            },
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                initialDelayMillis = 600,
+                                spacing = MarqueeSpacing(28.dp),
+                                velocity = 34.dp
+                            )
+                    )
                 }
             }
 
+            // Sisi Kanan: Mini Equalizer / Visualizer + Tombol Tutup ringkas
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 DynamicIslandWaveform(
                     isPlaying = isPlaying,
                     accentColor = barColor,
-                    barCount = 5,
-                    modifier = Modifier.size(width = 24.dp, height = 18.dp)
+                    barCount = 4,
+                    modifier = Modifier.size(width = 19.dp, height = 15.dp)
                 )
 
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(22.dp)
                         .clip(CircleShape)
-                        .background(islandFg.copy(alpha = 0.28f))
+                        .background(islandFg.copy(alpha = 0.14f))
+                        .border(0.6.dp, islandFg.copy(alpha = 0.22f), CircleShape)
                         .clickable { onDismissIsland() },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.close),
                         contentDescription = "Tutup Dynamic Island",
-                        tint = islandFg,
-                        modifier = Modifier.size(14.dp)
+                        tint = islandFg.copy(alpha = 0.86f),
+                        modifier = Modifier.size(12.dp)
                     )
                 }
             }
         }
 
-        // Bottom horizontal music progress line
+        // Garis progres tipis di bagian bawah kapsul
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 4.dp)
-                .height(3.5.dp)
+                .padding(horizontal = 20.dp, vertical = 2.5.dp)
+                .height(2.dp)
                 .clip(RoundedCornerShape(50))
-                .background(islandFg.copy(alpha = 0.30f))
+                .background(islandFg.copy(alpha = 0.16f))
         ) {
             Box(
                 modifier = Modifier
@@ -1165,7 +1215,7 @@ internal fun DynamicIslandSmallContent(
                         Brush.horizontalGradient(
                             colors = listOf(
                                 barColor,
-                                islandFg
+                                Color(0xFFE2E8F0)
                             )
                         )
                     )
@@ -1208,350 +1258,465 @@ internal fun DynamicIslandMediumContent(
     val islandSans = if (islandSoft) com.ikyvortex.vortexmusic.ui.theme.SoftSansFont else FontFamily.SansSerif
     val islandLyricFont = if (islandSoft) com.ikyvortex.vortexmusic.ui.theme.SoftLyricFont else FontFamily.SansSerif
     val configuration = LocalConfiguration.current
-    val cardWidth = (configuration.screenWidthDp.dp * 0.94f).coerceIn(316.dp, 408.dp)
+    val cardWidth = (configuration.screenWidthDp.dp * 0.94f).coerceIn(332.dp, 424.dp)
 
     val safeDuration = duration.coerceAtLeast(1L)
     val progress = (position.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
-    val remainingMs = (safeDuration - position).coerceAtLeast(0L)
-    val visibleAccent = remember(accentColor) {
-        if (islandSoft) com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Blue else if (accentColor.luminance() < 0.30f) Color(0xFF38BDF8) else accentColor
+    val visibleAccent = remember(accentColor, islandSoft) {
+        if (islandSoft) {
+            com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Blue
+        } else {
+            lerp(Color(0xFF67E8F9), accentColor, 0.35f)
+        }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .width(cardWidth)
-            .clickable { onOpenFullPlayer() }
-            .padding(horizontal = 18.dp, vertical = 16.dp)
+            .height(104.dp)
     ) {
-        // Top Row: Larger Framed Album Art + Song Title & Artist + Waveform + Customize + Close
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (!thumbnailUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = thumbnailUrl,
-                    contentDescription = title,
-                    contentScale = ContentScale.Crop,
+            // SISI KIRI (45%): Cover album kotak membulat, judul lagu, nama artis, & kontrol mini (Prev, Play/Pause, Next)
+            Column(
+                modifier = Modifier
+                    .weight(0.45f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.2.dp, islandFg.copy(alpha = 0.50f), RoundedCornerShape(14.dp))
-                        .background(Color.DarkGray)
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(accentColor.copy(alpha = 0.34f)),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onOpenFullPlayer() }
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.music_note),
-                        contentDescription = title,
-                        tint = islandFg,
-                        modifier = Modifier.size(28.dp)
-                    )
+                    if (!thumbnailUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = thumbnailUrl,
+                            contentDescription = title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(
+                                    width = 0.9.dp,
+                                    brush = Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFFE2E8F0).copy(alpha = 0.72f),
+                                            visibleAccent.copy(alpha = 0.60f)
+                                        )
+                                    ),
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                                .background(Color(0xFF141B29))
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(visibleAccent.copy(alpha = 0.24f))
+                                .border(0.9.dp, Color(0xFFE2E8F0).copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.music_note),
+                                contentDescription = title,
+                                tint = islandFg,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            color = islandFg,
+                            style = TextStyle(
+                                fontFamily = islandSans,
+                                fontSize = 12.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = islandFg,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .basicMarquee(
+                                    iterations = Int.MAX_VALUE,
+                                    initialDelayMillis = 1500,
+                                    spacing = MarqueeSpacing(28.dp),
+                                    velocity = 26.dp
+                                )
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = artist.ifBlank { "Unknown Artist" },
+                            color = islandFg.copy(alpha = 0.72f),
+                            style = TextStyle(
+                                fontFamily = islandSans,
+                                fontSize = 10.5.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = islandFg.copy(alpha = 0.72f),
+                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Kontrol Mini: Prev, Play/Pause, Next
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(islandFg.copy(alpha = 0.08f))
+                            .clickable(enabled = canSkipPrevious) { onPrevious() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.skip_previous),
+                            contentDescription = "Sebelumnya",
+                            tint = if (canSkipPrevious) islandFg else islandFg.copy(alpha = 0.35f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = if (islandSoft) 0.85f else 0.28f),
+                                        visibleAccent.copy(alpha = if (islandSoft) 0.45f else 0.26f)
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.85f),
+                                        visibleAccent.copy(alpha = 0.72f)
+                                    )
+                                ),
+                                shape = CircleShape
+                            )
+                            .clickable { onTogglePlayPause() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
+                            contentDescription = if (isPlaying) "Jeda" else "Putar",
+                            tint = islandFg,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(islandFg.copy(alpha = 0.08f))
+                            .clickable(enabled = canSkipNext) { onNext() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.skip_next),
+                            contentDescription = "Selanjutnya",
+                            tint = if (canSkipNext) islandFg else islandFg.copy(alpha = 0.35f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = title,
-                    color = islandFg,
-                    style = TextStyle(
-                        fontFamily = islandSans,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = islandFg,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = artist.ifBlank { "Unknown Artist" },
-                    color = islandFg.copy(alpha = 0.90f),
-                    style = TextStyle(
-                        fontFamily = islandSans,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = islandFg.copy(alpha = 0.90f),
-                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.width(6.dp))
-
+            // Garis pemisah vertikal tipis transparan di tengah
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { onCollapseToSmall() }
-                    .padding(horizontal = 5.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                DynamicIslandWaveform(
-                    isPlaying = isPlaying,
-                    accentColor = visibleAccent,
-                    barCount = 5,
-                    modifier = Modifier.size(width = 22.dp, height = 19.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(5.dp))
-
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(islandFg.copy(alpha = 0.22f))
-                    .clickable { onOpenCustomize() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.palette),
-                    contentDescription = "Kostumisasi Dynamic Island",
-                    tint = islandFg,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(6.dp))
-
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .background(islandFg.copy(alpha = 0.26f))
-                    .clickable { onDismissIsland() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.close),
-                    contentDescription = "Tutup Dynamic Island",
-                    tint = islandFg,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
-
-        // Lirik karaoke (hanya tampil jika lirik lagu ini tersedia)
-        if (lyricLines.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            IslandLyricsBlock(
-                lines = lyricLines,
-                posMs = lyricPositionMs,
-                accent = visibleAccent
-            )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Middle Row: Elapsed time + Bright Interactive Progress Track + Remaining time
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = makeTimeString(position),
-                color = islandFg,
-                style = TextStyle(
-                    fontFamily = islandSans,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = islandFg,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false)
-                )
+                    .padding(horizontal = 8.dp)
+                    .width(1.dp)
+                    .fillMaxHeight(0.80f)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                visibleAccent.copy(alpha = 0.34f),
+                                Color(0xFFE2E8F0).copy(alpha = 0.26f),
+                                Color.Transparent
+                            )
+                        )
+                    )
             )
 
-            Spacer(modifier = Modifier.width(10.dp))
-
+            // SISI KANAN (55%): Area lirik tersinkronisasi 2-3 baris dengan highlight baris aktif menyala terang
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .height(18.dp)
-                    .pointerInput(safeDuration) {
-                        detectTapGestures { offset ->
-                            val frac = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
-                            onSeekTo((frac * safeDuration).toLong())
+                    .weight(0.55f)
+                    .fillMaxHeight()
+                    .combinedClickable(
+                        onClick = onCollapseToSmall,
+                        onLongClick = onOpenCustomize
+                    )
+            ) {
+                if (lyricLines.isNotEmpty()) {
+                    val activeIdx = lyricLines.activeIndexAt(lyricPositionMs).coerceAtLeast(0)
+                    AnimatedContent(
+                        targetState = activeIdx,
+                        transitionSpec = {
+                            (fadeIn(tween(240)) + slideInVertically(tween(260)) { it / 5 })
+                                .togetherWith(fadeOut(tween(180)) + slideOutVertically(tween(200)) { -it / 5 })
+                        },
+                        label = "LandscapeSplitLyrics",
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(end = 24.dp)
+                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        0.12f to Color.Black,
+                                        0.88f to Color.Black,
+                                        1f to Color.Transparent
+                                    ),
+                                    blendMode = BlendMode.DstIn
+                                )
+                            }
+                    ) { idx ->
+                        val prevLine = lyricLines.getOrNull(idx - 1)?.text?.trim().orEmpty()
+                        val currentLine = lyricLines.getOrNull(idx)
+                        val nextLine = lyricLines.getOrNull(idx + 1)
+                        val nextLineText = nextLine?.text?.trim().orEmpty()
+                        val next2LineText = lyricLines.getOrNull(idx + 2)?.text?.trim().orEmpty()
+
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+                        ) {
+                            if (prevLine.isNotBlank()) {
+                                Text(
+                                    text = prevLine,
+                                    style = TextStyle(
+                                        fontFamily = islandSans,
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = islandFg.copy(alpha = 0.34f),
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            if (currentLine != null) {
+                                KaraokeLine(
+                                    text = currentLine.text,
+                                    fill = currentLine.karaokeFill(lyricPositionMs, nextLine?.startMs),
+                                    style = TextStyle(
+                                        fontFamily = islandLyricFont,
+                                        fontSize = 12.5.sp,
+                                        lineHeight = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        shadow = if (!islandSoft) {
+                                            Shadow(
+                                                color = visibleAccent.copy(alpha = 0.58f),
+                                                offset = Offset.Zero,
+                                                blurRadius = 12f
+                                            )
+                                        } else null,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                    ),
+                                    dimAlpha = 0.54f,
+                                    brightColor = islandFg,
+                                    maxLines = 2
+                                )
+                            }
+
+                            if (nextLineText.isNotBlank()) {
+                                Text(
+                                    text = nextLineText,
+                                    style = TextStyle(
+                                        fontFamily = islandSans,
+                                        fontSize = 10.5.sp,
+                                        lineHeight = 12.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = islandFg.copy(alpha = 0.44f),
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            if (prevLine.isBlank() && next2LineText.isNotBlank()) {
+                                Text(
+                                    text = next2LineText,
+                                    style = TextStyle(
+                                        fontFamily = islandSans,
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = islandFg.copy(alpha = 0.28f),
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
-                    .pointerInput(safeDuration) {
-                        detectHorizontalDragGestures { change, _ ->
-                            change.consume()
-                            val frac = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
-                            onSeekTo((frac * safeDuration).toLong())
-                        }
-                    },
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Box(
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(end = 24.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        DynamicIslandWaveform(
+                            isPlaying = isPlaying,
+                            accentColor = visibleAccent,
+                            barCount = 5,
+                            modifier = Modifier.size(width = 28.dp, height = 18.dp)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Lirik tidak tersedia",
+                            style = TextStyle(
+                                fontFamily = islandSans,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = islandFg.copy(alpha = 0.64f),
+                                textAlign = TextAlign.Center,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = "${makeTimeString(position)} / ${makeTimeString(duration)}",
+                            style = TextStyle(
+                                fontFamily = islandSans,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = visibleAccent.copy(alpha = 0.85f),
+                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Micro tombol kanan: Tutup & Suka (tidak memakan tinggi kapsul)
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(islandFg.copy(alpha = 0.34f))
-                )
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(islandFg.copy(alpha = 0.14f))
+                            .clickable { onDismissIsland() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.close),
+                            contentDescription = "Tutup Dynamic Island",
+                            tint = islandFg.copy(alpha = 0.85f),
+                            modifier = Modifier.size(11.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isLiked) Color(0xFFFF4D67).copy(alpha = 0.22f)
+                                else islandFg.copy(alpha = 0.10f)
+                            )
+                            .clickable { onToggleLike() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (isLiked) R.drawable.favorite else R.drawable.favorite_border
+                            ),
+                            contentDescription = "Sukai",
+                            tint = if (isLiked) Color(0xFFFF4D67) else islandFg.copy(alpha = 0.72f),
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Garis progres tipis interaktif di tepi bawah kapsul landscape
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 2.dp)
+                .height(8.dp)
+                .pointerInput(safeDuration) {
+                    detectTapGestures { offset ->
+                        val frac = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        onSeekTo((frac * safeDuration).toLong())
+                    }
+                }
+                .pointerInput(safeDuration) {
+                    detectHorizontalDragGestures { change, _ ->
+                        change.consume()
+                        val frac = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        onSeekTo((frac * safeDuration).toLong())
+                    }
+                },
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(islandFg.copy(alpha = 0.16f))
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progress)
-                        .height(6.dp)
+                        .fillMaxHeight()
                         .clip(RoundedCornerShape(50))
                         .background(
                             Brush.horizontalGradient(
-                                colors = listOf(visibleAccent, islandFg)
+                                colors = listOf(visibleAccent, Color(0xFFE2E8F0))
                             )
                         )
-                )
-            }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Text(
-                text = "-${makeTimeString(remainingMs)}",
-                color = islandFg,
-                style = TextStyle(
-                    fontFamily = islandSans,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = islandFg,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false)
-                )
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Bottom Row: Larger & Clearer Playback Controls
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (shuffleModeEnabled) islandFg.copy(alpha = 0.26f) else Color.Transparent
-                    )
-                    .clickable { onToggleShuffle() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(
-                        if (shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle
-                    ),
-                    contentDescription = "Acak Lagu",
-                    tint = if (shuffleModeEnabled) visibleAccent else islandFg.copy(alpha = 0.92f),
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-
-            IconButton(
-                onClick = { onSeekTo((position - 10_000L).coerceAtLeast(0L)) },
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.replay),
-                    contentDescription = "Mundur 10 Detik",
-                    tint = islandFg.copy(alpha = 0.92f),
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-
-            IconButton(
-                onClick = onPrevious,
-                enabled = canSkipPrevious,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.skip_previous),
-                    contentDescription = "Sebelumnya",
-                    tint = if (canSkipPrevious) islandFg else islandFg.copy(alpha = 0.45f),
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-
-            // Center Play/Pause Button (Large Bright White Circle)
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(islandFg)
-                    .clickable { onTogglePlayPause() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
-                    contentDescription = if (isPlaying) "Jeda" else "Putar",
-                    tint = Color.Black,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-
-            IconButton(
-                onClick = onNext,
-                enabled = canSkipNext,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.skip_next),
-                    contentDescription = "Selanjutnya",
-                    tint = if (canSkipNext) islandFg else islandFg.copy(alpha = 0.45f),
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-
-            val isRepeatActive = repeatMode != Player.REPEAT_MODE_OFF
-            val repeatIconRes = when (repeatMode) {
-                Player.REPEAT_MODE_ONE -> R.drawable.repeat_one_on
-                Player.REPEAT_MODE_ALL -> R.drawable.repeat_on
-                else -> R.drawable.repeat
-            }
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (isRepeatActive) islandFg.copy(alpha = 0.26f) else Color.Transparent
-                    )
-                    .clickable { onToggleRepeat() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(repeatIconRes),
-                    contentDescription = "Ulangi Lagu",
-                    tint = if (isRepeatActive) visibleAccent else islandFg.copy(alpha = 0.92f),
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (isLiked) islandFg.copy(alpha = 0.24f) else Color.Transparent
-                    )
-                    .clickable { onToggleLike() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
-                    contentDescription = "Sukai",
-                    tint = if (isLiked) Color(0xFFFF4D67) else islandFg.copy(alpha = 0.92f),
-                    modifier = Modifier.size(22.dp)
                 )
             }
         }
@@ -2167,10 +2332,10 @@ fun DynamicIslandSettingsDialog(
                             .padding(vertical = 18.dp, horizontal = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        val previewModeLabel = when (mode) {
-                            DynamicIslandMode.BOLA -> "MODE BOLA"
-                            DynamicIslandMode.KECIL -> "MODE KECIL"
-                            DynamicIslandMode.SEDANG -> "MODE SEDANG"
+                        val effectivePreviewMode = if (mode == DynamicIslandMode.BOLA) DynamicIslandMode.KECIL else mode
+                        val previewModeLabel = when (effectivePreviewMode) {
+                            DynamicIslandMode.SEDANG -> "EXPANDED • LANDSCAPE SPLIT"
+                            else -> "COMPACT • KAPSUL KACA"
                         }
                         val previewThemeLabel = when (islandTheme) {
                             DynamicIslandTheme.NORMAL -> "TEMA NORMAL"
@@ -2191,12 +2356,13 @@ fun DynamicIslandSettingsDialog(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         val previewShape = RoundedCornerShape(
-                            if (mode == DynamicIslandMode.SEDANG) 28.dp else 50.dp
+                            if (effectivePreviewMode == DynamicIslandMode.SEDANG) 24.dp else 50.dp
                         )
                         val isPreviewGlass = islandTheme == DynamicIslandTheme.LIQUID_GLASS
+                        val previewCyan = lerp(Color(0xFF67E8F9), previewAccent, 0.30f)
                         Surface(
                             shape = previewShape,
-                            color = if (isPreviewGlass) previewBg.copy(alpha = 0.40f) else previewBg,
+                            color = if (isPreviewGlass) Color(0xFF0A1220).copy(alpha = 0.72f) else previewBg,
                             shadowElevation = 12.dp,
                             modifier = Modifier.then(
                                 if (isPreviewGlass) {
@@ -2204,67 +2370,51 @@ fun DynamicIslandSettingsDialog(
                                         .background(
                                             Brush.linearGradient(
                                                 colors = listOf(
-                                                    Color.White.copy(alpha = 0.32f),
-                                                    previewAccent.copy(alpha = 0.26f),
-                                                    Color.White.copy(alpha = 0.12f)
+                                                    Color(0xFFE2E8F0).copy(alpha = 0.16f),
+                                                    previewCyan.copy(alpha = 0.16f),
+                                                    Color.Transparent
                                                 )
                                             ),
                                             shape = previewShape
                                         )
                                         .border(
-                                            width = 1.6.dp,
+                                            width = 1.25.dp,
                                             brush = Brush.linearGradient(
                                                 colors = listOf(
-                                                    Color.White.copy(alpha = 0.92f),
-                                                    previewAccent.copy(alpha = 0.82f),
-                                                    Color.White.copy(alpha = 0.35f)
+                                                    Color(0xFFE2E8F0).copy(alpha = 0.82f),
+                                                    previewCyan.copy(alpha = 0.72f),
+                                                    Color.White.copy(alpha = 0.30f)
                                                 )
                                             ),
                                             shape = previewShape
                                         )
                                 } else {
                                     Modifier.border(
-                                        1.2.dp,
-                                        previewAccent.copy(alpha = 0.72f),
+                                        1.1.dp,
+                                        previewCyan.copy(alpha = 0.65f),
                                         previewShape
                                     )
                                 }
                             )
                         ) {
-                            if (mode == DynamicIslandMode.BOLA) {
+                            if (effectivePreviewMode != DynamicIslandMode.SEDANG) {
                                 Box(
                                     modifier = Modifier
-                                        .size(50.dp)
-                                        .clip(CircleShape)
-                                        .clickable { onModeChange(DynamicIslandMode.KECIL) },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    DynamicIslandWaveform(
-                                        isPlaying = true,
-                                        accentColor = Color.White,
-                                        barCount = 3,
-                                        modifier = Modifier.size(width = 16.dp, height = 14.dp)
-                                    )
-                                }
-                            } else if (mode == DynamicIslandMode.KECIL) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(250.dp)
-                                        .height(50.dp)
+                                        .width(264.dp)
+                                        .height(48.dp)
                                         .clickable { onModeChange(DynamicIslandMode.SEDANG) }
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .padding(start = 10.dp, end = 8.dp, top = 5.dp, bottom = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                            .padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Box(
                                             modifier = Modifier
                                                 .size(30.dp)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(previewAccent.copy(alpha = 0.35f)),
+                                                .clip(RoundedCornerShape(9.dp))
+                                                .background(previewCyan.copy(alpha = 0.26f)),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
@@ -2274,109 +2424,153 @@ fun DynamicIslandSettingsDialog(
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
-                                        Text(
-                                            text = "Passionfruit • Drake",
-                                            color = Color.White,
-                                            style = TextStyle(
-                                                fontFamily = FontFamily.SansSerif,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White
-                                            ),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        DynamicIslandWaveform(
-                                            isPlaying = true,
-                                            accentColor = previewAccent,
-                                            barCount = 5,
-                                            modifier = Modifier.size(width = 20.dp, height = 16.dp)
-                                        )
-                                    }
-                                }
-                            } else {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onModeChange(DynamicIslandMode.KECIL) }
-                                        .padding(16.dp)
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(previewAccent.copy(alpha = 0.35f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.music_note),
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(24.dp)
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = "Passionfruit",
                                                 color = Color.White,
-                                                style = TextStyle(
-                                                    fontFamily = FontFamily.SansSerif,
-                                                    fontSize = 16.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = Color.White
-                                                )
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                text = "Drake",
-                                                color = Color.White.copy(alpha = 0.88f),
-                                                style = TextStyle(
-                                                    fontFamily = FontFamily.SansSerif,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = Color.White.copy(alpha = 0.88f)
-                                                )
+                                                text = "Passionate from miles away...",
+                                                color = Color(0xFFBAE6FD),
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
+                                        Spacer(modifier = Modifier.width(6.dp))
                                         DynamicIslandWaveform(
                                             isPlaying = true,
-                                            accentColor = previewAccent,
-                                            barCount = 5,
-                                            modifier = Modifier.size(width = 20.dp, height = 16.dp)
+                                            accentColor = previewCyan,
+                                            barCount = 4,
+                                            modifier = Modifier.size(width = 18.dp, height = 14.dp)
                                         )
                                     }
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceEvenly
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(98.dp)
+                                        .clickable { onModeChange(DynamicIslandMode.KECIL) }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(0.45f)
+                                            .fillMaxHeight(),
+                                        verticalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.skip_previous),
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .clip(CircleShape)
-                                                .background(Color.White),
-                                            contentAlignment = Alignment.Center
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .clip(RoundedCornerShape(9.dp))
+                                                    .background(previewCyan.copy(alpha = 0.28f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.music_note),
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(7.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "Passionfruit",
+                                                    color = Color.White,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "Drake",
+                                                    color = Color.White.copy(alpha = 0.72f),
+                                                    fontSize = 10.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceEvenly
                                         ) {
                                             Icon(
-                                                painter = painterResource(R.drawable.pause),
+                                                painter = painterResource(R.drawable.skip_previous),
                                                 contentDescription = null,
-                                                tint = Color.Black,
-                                                modifier = Modifier.size(22.dp)
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(28.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color.White.copy(alpha = 0.24f))
+                                                    .border(1.dp, previewCyan.copy(alpha = 0.75f), CircleShape),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.pause),
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                            }
+                                            Icon(
+                                                painter = painterResource(R.drawable.skip_next),
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp)
                                             )
                                         }
-                                        Icon(
-                                            painter = painterResource(R.drawable.skip_next),
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(24.dp)
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(horizontal = 8.dp)
+                                            .width(1.dp)
+                                            .fillMaxHeight(0.8f)
+                                            .background(Color.White.copy(alpha = 0.22f))
+                                    )
+
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(0.55f)
+                                            .fillMaxHeight(),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+                                    ) {
+                                        Text(
+                                            text = "Hold on, hold on, fuck that",
+                                            color = Color.White.copy(alpha = 0.36f),
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "Passionate from miles away",
+                                            color = Color.White,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "Passive with the things you say",
+                                            color = Color.White.copy(alpha = 0.44f),
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -2660,15 +2854,18 @@ fun DynamicIslandSettingsDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     val modeCardShape = RoundedCornerShape(16.dp)
                     listOf(
-                        Triple(DynamicIslandMode.BOLA, "Bola", "Ring progres"),
-                        Triple(DynamicIslandMode.KECIL, "Kecil", "Garis progres"),
-                        Triple(DynamicIslandMode.SEDANG, "Sedang", "Kontrol penuh")
+                        Triple(DynamicIslandMode.KECIL, "Compact", "Kapsul kaca + lirik"),
+                        Triple(DynamicIslandMode.SEDANG, "Expanded", "Landscape split lirik")
                     ).forEach { (itemMode, label, sub) ->
-                        val isSel = mode == itemMode
+                        val isSel = if (itemMode == DynamicIslandMode.KECIL) {
+                            mode == DynamicIslandMode.KECIL || mode == DynamicIslandMode.BOLA
+                        } else {
+                            mode == itemMode
+                        }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -2683,7 +2880,7 @@ fun DynamicIslandSettingsDialog(
                                     onDismissedChange(false)
                                     onModeChange(itemMode)
                                 }
-                                .padding(vertical = 12.dp, horizontal = 6.dp),
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {

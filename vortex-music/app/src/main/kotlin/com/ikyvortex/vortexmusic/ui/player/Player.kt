@@ -18,9 +18,12 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,12 +36,14 @@ import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -94,6 +99,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -102,7 +108,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -363,12 +372,74 @@ fun BottomSheetPlayer(
 
     var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
     val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
+    var coverAmbientColors by remember { mutableStateOf(Pair(Color(0xFF38BDF8), Color(0xFF818CF8))) }
+    val coverAmbientCache = remember { mutableMapOf<String, Pair<Color, Color>>() }
 
     if (!canSkipNext && automix.isNotEmpty()) {
         playerConnection.service.addToQueueAutomix(automix[0], 0)
     }
 
     val fallbackColor = MaterialTheme.colorScheme.surface.toArgb()
+
+    // Ekstrak warna ambient dinamis dari cover album untuk efek glow di belakang kartu cover
+    LaunchedEffect(mediaMetadata?.id) {
+        val currentMetadata = mediaMetadata ?: return@LaunchedEffect
+        val resolvedThumb = resolveArtworkUrl(currentMetadata.thumbnailUrl, currentMetadata.id) ?: return@LaunchedEffect
+        val cached = coverAmbientCache[currentMetadata.id]
+        if (cached != null) {
+            coverAmbientColors = cached
+            return@LaunchedEffect
+        }
+        withContext(Dispatchers.IO) {
+            val request = ImageRequest.Builder(context)
+                .data(resolvedThumb)
+                .size(100, 100)
+                .allowHardware(false)
+                .memoryCacheKey("ambient_${currentMetadata.id}")
+                .build()
+            val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
+            val bitmap = result?.image?.toBitmap()
+            if (bitmap != null) {
+                val palette = withContext(Dispatchers.Default) {
+                    Palette.from(bitmap)
+                        .maximumColorCount(12)
+                        .resizeBitmapArea(100 * 100)
+                        .generate()
+                }
+                val primaryRaw = palette.vibrantSwatch?.rgb
+                    ?: palette.lightVibrantSwatch?.rgb
+                    ?: palette.dominantSwatch?.rgb
+                    ?: palette.mutedSwatch?.rgb
+                    ?: 0xFF38BDF8.toInt()
+                val secondaryRaw = palette.lightVibrantSwatch?.rgb
+                    ?: palette.darkVibrantSwatch?.rgb
+                    ?: palette.mutedSwatch?.rgb
+                    ?: primaryRaw
+                val pColor = Color(primaryRaw).let { c ->
+                    val lum = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
+                    if (lum < 0.25f) lerp(c, Color(0xFF38BDF8), 0.45f) else c
+                }
+                val sColor = Color(secondaryRaw).let { c ->
+                    val lum = 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
+                    if (lum < 0.22f) lerp(c, Color(0xFF818CF8), 0.45f) else c
+                }
+                val pair = Pair(pColor, sColor)
+                coverAmbientCache[currentMetadata.id] = pair
+                withContext(Dispatchers.Main) { coverAmbientColors = pair }
+            }
+        }
+    }
+
+    val animatedAmbientPrimary by animateColorAsState(
+        targetValue = coverAmbientColors.first,
+        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        label = "ambientPrimaryGlow"
+    )
+    val animatedAmbientSecondary by animateColorAsState(
+        targetValue = coverAmbientColors.second,
+        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        label = "ambientSecondaryGlow"
+    )
 
     LaunchedEffect(mediaMetadata?.id, playerBackground) {
         if (playerBackground == PlayerBackgroundStyle.GRADIENT ||
@@ -868,8 +939,11 @@ fun BottomSheetPlayer(
                 }
             }
 
+            val cyanGlowAccent = if (isEditorial) textButtonColor else Color(0xFF67E8F9)
+            val activeTrackEnd = if (isEditorial) textButtonColor else Color.White
+
             when (sliderStyle) {
-                SliderStyle.DEFAULT -> {
+                SliderStyle.DEFAULT, SliderStyle.SLIM -> {
                     Slider(
                         value = currentSliderValue,
                         valueRange = currentSliderRange,
@@ -877,7 +951,107 @@ fun BottomSheetPlayer(
                         onValueChangeFinished = handleSeekFinished,
                         enabled = !isListenTogetherGuest,
                         colors = sliderColors,
-                        modifier = sliderModifier,
+                        thumb = {
+                            if (sliderStyle == SliderStyle.SLIM) {
+                                Spacer(modifier = Modifier.size(0.dp))
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .drawBehind {
+                                            if (!isEditorial) {
+                                                drawCircle(
+                                                    brush = Brush.radialGradient(
+                                                        colors = listOf(
+                                                            cyanGlowAccent.copy(alpha = 0.52f),
+                                                            Color.Transparent
+                                                        ),
+                                                        radius = (size.minDimension * 0.65f).coerceAtLeast(1f)
+                                                    )
+                                                )
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isEditorial) textButtonColor else Color.White)
+                                            .border(
+                                                width = 1.dp,
+                                                color = cyanGlowAccent.copy(alpha = 0.85f),
+                                                shape = CircleShape
+                                            )
+                                    )
+                                }
+                            }
+                        },
+                        track = { sliderState ->
+                            val fraction = if (sliderState.valueRange.endInclusive > sliderState.valueRange.start) {
+                                ((sliderState.value - sliderState.valueRange.start) /
+                                    (sliderState.valueRange.endInclusive - sliderState.valueRange.start))
+                                    .coerceIn(0f, 1f)
+                            } else 0f
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(18.dp)
+                            ) {
+                                val cy = size.height / 2f
+                                val trackPx = 3.5.dp.toPx()
+                                val pad = trackPx / 2f
+                                val startX = pad
+                                val endX = (size.width - pad).coerceAtLeast(startX)
+                                val activeEndX = startX + (endX - startX) * fraction
+
+                                // Rel latar kaca tipis
+                                drawLine(
+                                    color = TextBackgroundColor.copy(alpha = 0.18f),
+                                    start = Offset(startX, cy),
+                                    end = Offset(endX, cy),
+                                    strokeWidth = trackPx,
+                                    cap = StrokeCap.Round
+                                )
+
+                                if (fraction > 0.001f) {
+                                    // Halo glow lembut di belakang track aktif
+                                    if (!isEditorial) {
+                                        drawLine(
+                                            brush = Brush.horizontalGradient(
+                                                colors = listOf(
+                                                    cyanGlowAccent.copy(alpha = 0.24f),
+                                                    Color(0xFF38BDF8).copy(alpha = 0.34f),
+                                                    Color.White.copy(alpha = 0.28f)
+                                                ),
+                                                startX = startX,
+                                                endX = activeEndX.coerceAtLeast(startX + 1f)
+                                            ),
+                                            start = Offset(startX, cy),
+                                            end = Offset(activeEndX, cy),
+                                            strokeWidth = 9.dp.toPx(),
+                                            cap = StrokeCap.Round
+                                        )
+                                    }
+                                    // Garis track aktif tipis & terang
+                                    drawLine(
+                                        brush = Brush.horizontalGradient(
+                                            colors = listOf(
+                                                cyanGlowAccent,
+                                                activeTrackEnd
+                                            ),
+                                            startX = startX,
+                                            endX = activeEndX.coerceAtLeast(startX + 1f)
+                                        ),
+                                        start = Offset(startX, cy),
+                                        end = Offset(activeEndX, cy),
+                                        strokeWidth = trackPx,
+                                        cap = StrokeCap.Round
+                                    )
+                                }
+                            }
+                        },
+                        modifier = sliderModifier.height(26.dp),
                     )
                 }
 
@@ -905,25 +1079,6 @@ fun BottomSheetPlayer(
                             isPlaying = effectiveIsPlaying
                         )
                     }
-                }
-
-                SliderStyle.SLIM -> {
-                    Slider(
-                        value = currentSliderValue,
-                        valueRange = currentSliderRange,
-                        onValueChange = handleSeekValueChange,
-                        onValueChangeFinished = handleSeekFinished,
-                        enabled = !isListenTogetherGuest,
-                        thumb = { Spacer(modifier = Modifier.size(0.dp)) },
-                        track = { sliderState ->
-                            PlayerSliderTrack(
-                                sliderState = sliderState,
-                                colors = sliderColors
-                            )
-                        },
-                        colors = sliderColors,
-                        modifier = sliderModifier
-                    )
                 }
 
                 SliderStyle.LIQUID -> {
@@ -1474,7 +1629,6 @@ fun BottomSheetPlayer(
                 val currentVolume = if (isCasting) castVolume else playerVolume
                 val sleepFadeMult = playerConnection.service.sleepTimer.fadeVolumeMultiplier
                 val effectiveDisplayVolume = if (isMuted) 0f else (currentVolume * sleepFadeMult).coerceIn(0f, 1f)
-                val volumeSliderColors = PlayerSliderColors.getSliderColors(textButtonColor, effectivePlayerBackground, useDarkTheme)
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1519,21 +1673,67 @@ fun BottomSheetPlayer(
                         thumb = {
                             Box(
                                 modifier = Modifier
-                                    .size(12.dp)
+                                    .size(10.dp)
                                     .clip(CircleShape)
-                                    .background(textButtonColor)
+                                    .background(if (isEditorial) textButtonColor else Color.White)
+                                    .border(
+                                        width = 0.9.dp,
+                                        color = if (isEditorial) textButtonColor else Color(0xFF67E8F9).copy(alpha = 0.8f),
+                                        shape = CircleShape
+                                    )
                             )
                         },
                         track = { sliderState ->
-                            SliderDefaults.Track(
-                                sliderState = sliderState,
-                                modifier = Modifier.height(4.dp),
-                                colors = volumeSliderColors,
-                                thumbTrackGapSize = 0.dp
-                            )
+                            val volFrac = sliderState.value.coerceIn(0f, 1f)
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(14.dp)
+                            ) {
+                                val cy = size.height / 2f
+                                val trackPx = 3.dp.toPx()
+                                val pad = trackPx / 2f
+                                val startX = pad
+                                val endX = (size.width - pad).coerceAtLeast(startX)
+                                val activeEndX = startX + (endX - startX) * volFrac
+                                drawLine(
+                                    color = TextBackgroundColor.copy(alpha = 0.16f),
+                                    start = Offset(startX, cy),
+                                    end = Offset(endX, cy),
+                                    strokeWidth = trackPx,
+                                    cap = StrokeCap.Round
+                                )
+                                if (volFrac > 0.001f) {
+                                    if (!isEditorial) {
+                                        drawLine(
+                                            color = Color(0xFF38BDF8).copy(alpha = 0.25f),
+                                            start = Offset(startX, cy),
+                                            end = Offset(activeEndX, cy),
+                                            strokeWidth = 7.dp.toPx(),
+                                            cap = StrokeCap.Round
+                                        )
+                                    }
+                                    drawLine(
+                                        brush = Brush.horizontalGradient(
+                                            colors = if (isEditorial) {
+                                                listOf(textButtonColor, textButtonColor)
+                                            } else {
+                                                listOf(Color(0xFF67E8F9), Color.White)
+                                            },
+                                            startX = startX,
+                                            endX = activeEndX.coerceAtLeast(startX + 1f)
+                                        ),
+                                        start = Offset(startX, cy),
+                                        end = Offset(activeEndX, cy),
+                                        strokeWidth = trackPx,
+                                        cap = StrokeCap.Round
+                                    )
+                                }
+                            }
                         },
                         modifier = Modifier
                             .weight(1f)
+                            .height(22.dp)
                             .padding(horizontal = 6.dp)
                     )
 
@@ -1551,45 +1751,68 @@ fun BottomSheetPlayer(
 
             Spacer(Modifier.height(6.dp))
 
-            // 3b. Gaya Suara (semua mode, bisa digeser ke samping)
+            // 3b. Gaya Suara — chip kaca compact melayang (Normal, Sped Up, Slowed+Reverb, dll)
             val styleScroll = rememberScrollState()
             val styleDensity = LocalDensity.current
             LaunchedEffect(audioStyleMode) {
                 val idx = AudioStyleMode.entries.indexOf(audioStyleMode)
-                val target = with(styleDensity) { (idx * 96).dp.roundToPx() }
+                val target = with(styleDensity) { (idx * 88).dp.roundToPx() }
                 styleScroll.animateScrollTo(target.coerceAtMost(styleScroll.maxValue))
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = PlayerHorizontalPadding)
-                    .crystalLiquidGlassSurface(
-                        shape = RoundedCornerShape(24.dp),
-                        isHighlighted = audioStyleMode != AudioStyleMode.NORMAL
-                    )
-                    .padding(horizontal = 5.dp, vertical = 4.dp)
                     .horizontalScroll(styleScroll)
+                    .padding(horizontal = PlayerHorizontalPadding, vertical = 2.dp)
             ) {
                 AudioStyleMode.entries.forEach { mode ->
                     val isSelectedMode = audioStyleMode == mode
-                    val modeFgColor = if (isSelectedMode) {
-                        if (isEditorial) iconButtonColor else TextBackgroundColor
-                    } else {
-                        TextBackgroundColor.copy(alpha = 0.68f)
+                    val chipShape = if (isEditorial) RoundedCornerShape(10.dp) else RoundedCornerShape(50)
+                    val modeFgColor = when {
+                        isSelectedMode && isEditorial -> iconButtonColor
+                        isSelectedMode -> Color.White
+                        else -> TextBackgroundColor.copy(alpha = 0.72f)
                     }
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(18.dp))
-                            .crystalLiquidGlassPill(
-                                isSelected = isSelectedMode,
-                                shape = RoundedCornerShape(18.dp)
+                            .clip(chipShape)
+                            .background(
+                                brush = when {
+                                    isSelectedMode && isEditorial -> androidx.compose.ui.graphics.SolidColor(textButtonColor)
+                                    isSelectedMode -> Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFF38BDF8).copy(alpha = 0.30f),
+                                            Color.White.copy(alpha = 0.16f)
+                                        )
+                                    )
+                                    else -> androidx.compose.ui.graphics.SolidColor(
+                                        TextBackgroundColor.copy(alpha = 0.07f)
+                                    )
+                                },
+                                shape = chipShape
+                            )
+                            .border(
+                                width = if (isSelectedMode) 1.dp else 0.75.dp,
+                                brush = if (isSelectedMode && !isEditorial) {
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFF67E8F9).copy(alpha = 0.85f),
+                                            Color.White.copy(alpha = 0.55f)
+                                        )
+                                    )
+                                } else {
+                                    androidx.compose.ui.graphics.SolidColor(
+                                        TextBackgroundColor.copy(alpha = if (isSelectedMode) 0.55f else 0.14f)
+                                    )
+                                },
+                                shape = chipShape
                             )
                             .clickable(enabled = !isListenTogetherGuest) {
                                 playerConnection.setAudioStyleMode(mode)
                             }
-                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                            .padding(horizontal = 10.dp, vertical = 5.5.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(
@@ -1607,8 +1830,8 @@ fun BottomSheetPlayer(
                                     }
                                 ),
                                 contentDescription = mode.label,
-                                tint = modeFgColor,
-                                modifier = Modifier.size(14.dp)
+                                tint = if (isSelectedMode && !isEditorial) Color(0xFFBAE6FD) else modeFgColor,
+                                modifier = Modifier.size(12.5.dp)
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
@@ -1694,36 +1917,62 @@ fun BottomSheetPlayer(
                     )
                 }
 
-                // Large Play/Pause Orb respecting PlayerButtonsStyleKey & Editorial geometry
+                // Large Frosted Glass Play/Pause Orb dengan aksen cyan/putih bersih
                 val playBtnShape = if (isEditorial) RoundedCornerShape(12.dp) else CircleShape
+                val isLightDefaultBg = !isEditorial && effectivePlayerBackground == PlayerBackgroundStyle.DEFAULT && !useDarkTheme
+                val playOrbIconTint = when {
+                    isEditorial -> iconButtonColor
+                    isLightDefaultBg -> Color(0xFF0F172A)
+                    else -> Color.White
+                }
                 Box(
                     modifier = Modifier
                         .size(66.dp)
+                        .drawBehind {
+                            if (!isEditorial) {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFF67E8F9).copy(alpha = if (effectiveIsPlaying) 0.34f else 0.20f),
+                                            Color(0xFF38BDF8).copy(alpha = 0.12f),
+                                            Color.Transparent
+                                        ),
+                                        radius = (size.minDimension * 0.78f).coerceAtLeast(1f)
+                                    )
+                                )
+                            }
+                        }
                         .clip(playBtnShape)
                         .background(
-                            if (isEditorial) {
-                                androidx.compose.ui.graphics.SolidColor(textButtonColor)
-                            } else {
-                                Brush.linearGradient(
+                            brush = when {
+                                isEditorial -> androidx.compose.ui.graphics.SolidColor(textButtonColor)
+                                isLightDefaultBg -> Brush.linearGradient(
                                     listOf(
-                                        textButtonColor,
-                                        textButtonColor.copy(alpha = 0.90f),
-                                        textButtonColor.copy(alpha = 0.96f)
+                                        Color(0xFFE0F2FE).copy(alpha = 0.85f),
+                                        Color.White.copy(alpha = 0.92f),
+                                        Color(0xFFBAE6FD).copy(alpha = 0.78f)
+                                    )
+                                )
+                                else -> Brush.linearGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.28f),
+                                        Color(0xFF38BDF8).copy(alpha = 0.24f),
+                                        Color.White.copy(alpha = 0.12f)
                                     )
                                 )
                             },
-                            playBtnShape
+                            shape = playBtnShape
                         )
                         .border(
-                            width = if (isEditorial) 1.dp else 1.5.dp,
+                            width = if (isEditorial) 1.dp else 1.4.dp,
                             brush = if (isEditorial) {
                                 androidx.compose.ui.graphics.SolidColor(textButtonColor)
                             } else {
                                 Brush.linearGradient(
                                     listOf(
-                                        textButtonColor,
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                                        textButtonColor.copy(alpha = 0.8f)
+                                        Color.White.copy(alpha = 0.92f),
+                                        Color(0xFF67E8F9).copy(alpha = 0.82f),
+                                        Color.White.copy(alpha = 0.36f)
                                     )
                                 )
                             },
@@ -1762,8 +2011,8 @@ fun BottomSheetPlayer(
                             }
                         ),
                         contentDescription = if (effectiveIsPlaying) stringResource(R.string.pause) else stringResource(R.string.play),
-                        tint = iconButtonColor,
-                        modifier = Modifier.size(32.dp),
+                        tint = playOrbIconTint,
+                        modifier = Modifier.size(31.dp),
                     )
                 }
 
@@ -2116,120 +2365,177 @@ fun BottomSheetPlayer(
                     }
 
                     else -> {
-                        // Cover full-bleed: gambar memenuhi bagian atas & memudar halus ke area kontrol
-                        val coverBackdropModel = mediaMetadata?.let { resolveArtworkUrl(it.thumbnailUrl?.toHighQualityThumbnail(), it.id) }
-                        val coverBackdropPainter = rememberAsyncImagePainter(model = coverBackdropModel)
-                        val coverBackdropBg = bottomSheetBackgroundColor
-                        val coverBackdropOn = !showInlineLyrics && !hidePlayerThumbnail
+                        val isLyricsTabSelected = showInlineLyrics
+                        val isCoverTabSelected = !isLyricsTabSelected
+                        val selectedTabFgColor = if (isEditorial) iconButtonColor else Color.White
+                        val unselectedTabFgColor = TextBackgroundColor.copy(alpha = 0.66f)
+                        val isListenTogetherActive = listenTogetherRoleState?.value != RoomRole.NONE && listenTogetherRoleState?.value != null
+
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .drawBehind {
-                                    if (!coverBackdropOn) return@drawBehind
-                                    val iw = coverBackdropPainter.intrinsicSize.width
-                                    val ih = coverBackdropPainter.intrinsicSize.height
-                                    val topH = size.height * 0.68f
-                                    if (iw > 0f && ih > 0f && iw.isFinite() && ih.isFinite()) {
-                                        val sc = maxOf(size.width / iw, topH / ih)
-                                        val dw = iw * sc
-                                        val dh = ih * sc
-                                        clipRect(0f, 0f, size.width, topH) {
-                                            translate((size.width - dw) / 2f, 0f) {
-                                                with(coverBackdropPainter) { draw(Size(dw, dh), 1.0f) }
-                                            }
-                                        }
-                                        drawRect(
-                                            brush = Brush.verticalGradient(
-                                                0f to coverBackdropBg.copy(alpha = 0.45f),
-                                                0.20f to Color.Transparent,
-                                                0.58f to Color.Transparent,
-                                                0.84f to coverBackdropBg.copy(alpha = 0.78f),
-                                                1f to coverBackdropBg,
-                                                startY = 0f,
-                                                endY = topH
-                                            ),
-                                            size = Size(size.width, topH)
-                                        )
-                                    }
-                                }
                                 .windowInsetsPadding(WindowInsets.systemBars)
-                                .padding(bottom = 16.dp)
+                                .padding(bottom = 14.dp)
                                 .animateContentSize(),
                         ) {
-                            // 1. TOP HEADER BAR (Matching Screenshots 1 & 2)
-                            val subtitleText = remember(mediaMetadata, queueTitle) {
-                                val artistsText = mediaMetadata?.artists?.joinToString { it.name }.orEmpty()
-                                when {
-                                    artistsText.isNotBlank() -> artistsText
-                                    !queueTitle.isNullOrBlank() -> queueTitle!!
-                                    else -> mediaMetadata?.album?.title.orEmpty()
-                                }
-                            }
-
+                            // 1. UNIFIED MODERN TOP HEADER BAR: Collapse | Segmented Glass Pill (Cover / Lirik) | Sleep Timer, EQ, Menu
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                                    .padding(horizontal = 14.dp, vertical = 6.dp)
                             ) {
-                                // Left: Collapse Down Chevron (v)
-                                IconButton(
-                                    onClick = { state.collapseSoft() },
-                                    modifier = Modifier.size(40.dp)
+                                // Left: Compact Frosted Glass Collapse Button
+                                val headerBtnShape = if (isEditorial) RoundedCornerShape(8.dp) else CircleShape
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(headerBtnShape)
+                                        .background(TextBackgroundColor.copy(alpha = 0.08f))
+                                        .border(0.8.dp, TextBackgroundColor.copy(alpha = 0.16f), headerBtnShape)
+                                        .clickable { state.collapseSoft() },
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.expand_more),
                                         contentDescription = "Tutup Pemutar",
                                         tint = TextBackgroundColor,
-                                        modifier = Modifier.size(26.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
 
-                                // Spacer to balance right side (since right side has 2 icons: Equalizer + 3-dot)
-                                Spacer(modifier = Modifier.width(4.dp))
-
-                                Column(
-                                    horizontalAlignment = Alignment.Start,
-                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                // Center: Slim Modern Segmented Glass Pill (Cover | Lirik)
+                                val pillShape = if (isEditorial) RoundedCornerShape(10.dp) else RoundedCornerShape(50)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(pillShape)
+                                        .background(
+                                            if (isEditorial) TextBackgroundColor.copy(alpha = 0.08f)
+                                            else Color(0xFF0C1424).copy(alpha = 0.56f)
+                                        )
+                                        .border(
+                                            width = 0.9.dp,
+                                            brush = if (isEditorial) {
+                                                androidx.compose.ui.graphics.SolidColor(TextBackgroundColor.copy(alpha = 0.18f))
+                                            } else {
+                                                Brush.linearGradient(
+                                                    listOf(
+                                                        Color(0xFFE2E8F0).copy(alpha = 0.42f),
+                                                        Color(0xFF67E8F9).copy(alpha = 0.36f),
+                                                        Color.White.copy(alpha = 0.16f)
+                                                    )
+                                                )
+                                            },
+                                            shape = pillShape
+                                        )
+                                        .padding(3.dp)
                                 ) {
-                                    Text(
-                                        text = if (listenTogetherRoleState?.value != RoomRole.NONE && listenTogetherRoleState?.value != null) "Dengar Bersama" else "Sedang Diputar",
-                                        fontFamily = com.ikyvortex.vortexmusic.ui.theme.SoftDisplayFont,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (subtitleText.isNotBlank()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(pillShape)
+                                            .then(
+                                                if (isCoverTabSelected) {
+                                                    Modifier
+                                                        .background(
+                                                            brush = if (isEditorial) {
+                                                                androidx.compose.ui.graphics.SolidColor(textButtonColor)
+                                                            } else {
+                                                                Brush.linearGradient(
+                                                                    listOf(
+                                                                        Color(0xFF38BDF8).copy(alpha = 0.34f),
+                                                                        Color.White.copy(alpha = 0.22f)
+                                                                    )
+                                                                )
+                                                            },
+                                                            shape = pillShape
+                                                        )
+                                                        .border(
+                                                            width = 0.8.dp,
+                                                            color = if (isEditorial) textButtonColor else Color(0xFFBAE6FD).copy(alpha = 0.65f),
+                                                            shape = pillShape
+                                                        )
+                                                } else Modifier
+                                            )
+                                            .clickable { onShowInlineLyricsChange(false) }
+                                            .padding(horizontal = 15.dp, vertical = 5.5.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Text(
-                                            text = subtitleText,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = Color.White.copy(alpha = 0.78f),
+                                            text = "Cover",
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isCoverTabSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isCoverTabSelected) selectedTabFgColor else unselectedTabFgColor,
                                             maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis
+                                            softWrap = false
+                                        )
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(pillShape)
+                                            .then(
+                                                if (isLyricsTabSelected) {
+                                                    Modifier
+                                                        .background(
+                                                            brush = if (isEditorial) {
+                                                                androidx.compose.ui.graphics.SolidColor(textButtonColor)
+                                                            } else {
+                                                                Brush.linearGradient(
+                                                                    listOf(
+                                                                        Color(0xFF38BDF8).copy(alpha = 0.34f),
+                                                                        Color.White.copy(alpha = 0.22f)
+                                                                    )
+                                                                )
+                                                            },
+                                                            shape = pillShape
+                                                        )
+                                                        .border(
+                                                            width = 0.8.dp,
+                                                            color = if (isEditorial) textButtonColor else Color(0xFFBAE6FD).copy(alpha = 0.65f),
+                                                            shape = pillShape
+                                                        )
+                                                } else Modifier
+                                            )
+                                            .clickable { onShowInlineLyricsChange(true) }
+                                            .padding(horizontal = 15.dp, vertical = 5.5.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Lirik",
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isLyricsTabSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isLyricsTabSelected) selectedTabFgColor else unselectedTabFgColor,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
 
-                                // Right: Sleep Timer button + Circular Equalizer button + Top-right 3-dot Menu button (⋮)
+                                // Right: Neatly Grouped Action Glass Pill (Sleep Timer, Equalizer, Menu)
+                                val isSleepTimerActive = playerConnection.service.sleepTimer.isActive
+                                val isSleepFading = playerConnection.service.sleepTimer.isFadingOut
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    modifier = Modifier
+                                        .clip(pillShape)
+                                        .background(
+                                            if (isEditorial) TextBackgroundColor.copy(alpha = 0.08f)
+                                            else Color(0xFF0C1424).copy(alpha = 0.50f)
+                                        )
+                                        .border(0.8.dp, TextBackgroundColor.copy(alpha = 0.16f), pillShape)
+                                        .padding(horizontal = 4.dp, vertical = 3.dp)
                                 ) {
-                                    val isSleepTimerActive = playerConnection.service.sleepTimer.isActive
-                                    val isSleepFading = playerConnection.service.sleepTimer.isFadingOut
-                                    val topBtnShape = if (isEditorial) RoundedCornerShape(8.dp) else CircleShape
                                     Box(
                                         modifier = Modifier
-                                            .size(38.dp)
-                                            .crystalLiquidGlassPill(
-                                                isSelected = isSleepTimerActive,
-                                                shape = topBtnShape
+                                            .size(30.dp)
+                                            .clip(headerBtnShape)
+                                            .background(
+                                                if (isSleepTimerActive) Color(0xFF38BDF8).copy(alpha = 0.24f)
+                                                else Color.Transparent
                                             )
                                             .clickable { showSleepTimerDialog = true },
                                         contentAlignment = Alignment.Center
@@ -2240,21 +2546,18 @@ fun BottomSheetPlayer(
                                             ),
                                             contentDescription = stringResource(R.string.sleep_timer),
                                             tint = if (isSleepTimerActive) {
-                                                if (isEditorial) iconButtonColor else MaterialTheme.colorScheme.primary
+                                                if (isEditorial) textButtonColor else Color(0xFF67E8F9)
                                             } else {
-                                                TextBackgroundColor
+                                                TextBackgroundColor.copy(alpha = 0.88f)
                                             },
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(16.5.dp)
                                         )
                                     }
 
                                     Box(
                                         modifier = Modifier
-                                            .size(38.dp)
-                                            .crystalLiquidGlassPill(
-                                                isSelected = false,
-                                                shape = topBtnShape
-                                            )
+                                            .size(30.dp)
+                                            .clip(headerBtnShape)
                                             .clickable {
                                                 state.collapseSoft()
                                                 navController.navigate("equalizer")
@@ -2264,90 +2567,41 @@ fun BottomSheetPlayer(
                                         Icon(
                                             painter = painterResource(R.drawable.graphic_eq),
                                             contentDescription = stringResource(R.string.equalizer),
-                                            tint = TextBackgroundColor,
-                                            modifier = Modifier.size(19.dp)
+                                            tint = TextBackgroundColor.copy(alpha = 0.88f),
+                                            modifier = Modifier.size(17.dp)
                                         )
                                     }
 
-                                    IconButton(
-                                        onClick = {
-                                            mediaMetadata?.let { openPlayerMoreMenu(it) }
-                                        },
-                                        modifier = Modifier.size(36.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .clip(headerBtnShape)
+                                            .clickable {
+                                                mediaMetadata?.let { openPlayerMoreMenu(it) }
+                                            },
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.more_vert),
                                             contentDescription = stringResource(R.string.more_options),
-                                            tint = TextBackgroundColor,
-                                            modifier = Modifier.size(22.dp)
+                                            tint = TextBackgroundColor.copy(alpha = 0.88f),
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            // 2. SEGMENTED PILL SWITCHER: Cover | Lirik
-                            val isLyricsTabSelected = showInlineLyrics
-                            val isCoverTabSelected = !isLyricsTabSelected
-                            val selectedTabFgColor = if (isEditorial) iconButtonColor else TextBackgroundColor
-                            val unselectedTabFgColor = TextBackgroundColor.copy(alpha = 0.68f)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .crystalLiquidGlassSurface(shape = RoundedCornerShape(50), isHighlighted = false)
-                                    .padding(4.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .then(
-                                            if (isCoverTabSelected) {
-                                                Modifier.crystalLiquidGlassPill(isSelected = true, shape = RoundedCornerShape(50))
-                                            } else {
-                                                Modifier.clip(RoundedCornerShape(50))
-                                            }
-                                        )
-                                        .clickable {
-                                            onShowInlineLyricsChange(false)
-                                        }
-                                        .padding(horizontal = 22.dp, vertical = 7.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Cover",
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isCoverTabSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isCoverTabSelected) selectedTabFgColor else unselectedTabFgColor
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .then(
-                                            if (isLyricsTabSelected) {
-                                                Modifier.crystalLiquidGlassPill(isSelected = true, shape = RoundedCornerShape(50))
-                                            } else {
-                                                Modifier.clip(RoundedCornerShape(50))
-                                            }
-                                        )
-                                        .clickable {
-                                            onShowInlineLyricsChange(true)
-                                        }
-                                        .padding(horizontal = 22.dp, vertical = 7.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Lirik",
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isLyricsTabSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isLyricsTabSelected) selectedTabFgColor else unselectedTabFgColor
-                                    )
-                                }
+                            if (isListenTogetherActive) {
+                                Text(
+                                    text = "Dengar Bersama",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF67E8F9),
+                                    modifier = Modifier.padding(bottom = 2.dp)
+                                )
                             }
 
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            // 3. CENTER CONTENT AREA (Cover with [|] Lirik pill OR Inline Lyrics Card)
+                            // 2. CENTER CONTENT AREA (Floating Cover Card 24dp + Dynamic Ambient Glow OR Synced Lyrics)
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
@@ -2361,15 +2615,21 @@ fun BottomSheetPlayer(
                                 AnimatedContent(
                                     targetState = isLyricsTabSelected,
                                     label = "CenterCoverOrLyricsCard",
-                                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) }
+                                    transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(200)) }
                                 ) { showLyricsCard ->
                                     if (showLyricsCard && mediaMetadata != null) {
                                         val meta = mediaMetadata!!
                                         val lyricsCardSoft = com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current
                                         val cardFgColor = if (isEditorial) TextBackgroundColor else if (lyricsCardSoft) com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Ink else Color.White
-                                        val cardPillShape = if (isEditorial) RoundedCornerShape(8.dp) else RoundedCornerShape(50)
-                                        val cardBtnShape = if (isEditorial) RoundedCornerShape(6.dp) else CircleShape
-                                        // INLINE LYRICS FULL (tanpa kotak sempit & tanpa header dobel)
+                                        val unifiedPillShape = if (isEditorial) RoundedCornerShape(10.dp) else RoundedCornerShape(50)
+                                        val providerDisplayLabel = when {
+                                            isSwitchingLyricsProvider && !switchingLyricsProviderName.isNullOrBlank() -> "Memuat $switchingLyricsProviderName..."
+                                            !currentLyrics?.provider.isNullOrBlank() &&
+                                                currentLyrics?.provider != "Unknown" &&
+                                                currentLyrics?.provider != "Manual" -> currentLyrics?.provider!!
+                                            else -> com.ikyvortex.vortexmusic.lyrics.LyricsHelper.displayNameOf(preferredLyricsProvider)
+                                        }
+
                                         Column(
                                             modifier = Modifier.fillMaxSize()
                                         ) {
@@ -2377,7 +2637,7 @@ fun BottomSheetPlayer(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 8.dp)
+                                                    .padding(horizontal = 6.dp)
                                             ) {
                                                 InlineLyricsView(
                                                     mediaMetadata = meta,
@@ -2386,44 +2646,62 @@ fun BottomSheetPlayer(
                                                 )
                                             }
 
-                                            // Card Footer: Sync [-][+] Pill on Left | Provider Switcher in Center | "Lirik Penuh" Pill on Right
+                                            // 1 Baris Pill Kaca Tipis: Sync [-][+] | Sumber Lirik | Lirik Penuh
                                             Row(
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .height(54.dp)
-                                                    .padding(horizontal = 10.dp)
+                                                    .padding(horizontal = PlayerHorizontalPadding, vertical = 6.dp)
+                                                    .height(38.dp)
+                                                    .clip(unifiedPillShape)
+                                                    .background(
+                                                        if (isEditorial) cardFgColor.copy(alpha = 0.08f)
+                                                        else Color(0xFF0C1424).copy(alpha = 0.62f)
+                                                    )
+                                                    .border(
+                                                        width = 0.9.dp,
+                                                        brush = if (isEditorial) {
+                                                            androidx.compose.ui.graphics.SolidColor(cardFgColor.copy(alpha = 0.18f))
+                                                        } else {
+                                                            Brush.linearGradient(
+                                                                listOf(
+                                                                    Color(0xFFE2E8F0).copy(alpha = 0.36f),
+                                                                    Color(0xFF67E8F9).copy(alpha = 0.32f),
+                                                                    Color.White.copy(alpha = 0.16f)
+                                                                )
+                                                            )
+                                                        },
+                                                        shape = unifiedPillShape
+                                                    )
+                                                    .padding(horizontal = 8.dp)
                                             ) {
-                                                // Sync [-][+] Pill (steps backward/forward by 1 lyric line)
+                                                // Sync [-][+]
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                    modifier = Modifier
-                                                        .clip(cardPillShape)
-                                                        .background(cardFgColor.copy(alpha = 0.06f))
-                                                        .border(1.dp, cardFgColor.copy(alpha = 0.16f), cardPillShape)
-                                                        .padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp)
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
                                                     Text(
                                                         text = "Sync",
                                                         fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = cardFgColor.copy(alpha = 0.75f),
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = cardFgColor.copy(alpha = 0.80f),
                                                         maxLines = 1,
                                                         softWrap = false,
-                                                        modifier = Modifier.clickable {
-                                                            bottomSheetPageState.show {
-                                                                ShowOffsetDialog(
-                                                                    songProvider = { currentSong?.song }
-                                                                )
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .clickable {
+                                                                bottomSheetPageState.show {
+                                                                    ShowOffsetDialog(
+                                                                        songProvider = { currentSong?.song }
+                                                                    )
+                                                                }
                                                             }
-                                                        }
+                                                            .padding(horizontal = 4.dp, vertical = 2.dp)
                                                     )
                                                     Box(
                                                         modifier = Modifier
                                                             .size(22.dp)
-                                                            .clip(cardBtnShape)
+                                                            .clip(CircleShape)
                                                             .background(cardFgColor.copy(alpha = 0.12f))
                                                             .clickable { stepLyricsByLine(-1) },
                                                         contentAlignment = Alignment.Center
@@ -2438,7 +2716,7 @@ fun BottomSheetPlayer(
                                                     Box(
                                                         modifier = Modifier
                                                             .size(22.dp)
-                                                            .clip(cardBtnShape)
+                                                            .clip(CircleShape)
                                                             .background(cardFgColor.copy(alpha = 0.12f))
                                                             .clickable { stepLyricsByLine(1) },
                                                         contentAlignment = Alignment.Center
@@ -2452,39 +2730,87 @@ fun BottomSheetPlayer(
                                                     }
                                                 }
 
-                                                // Direct Lyrics Provider Switcher Pill (flexible center space, never overlaps neighbors)
+                                                // Pemisah tipis 1
                                                 Box(
-                                                    modifier = Modifier.weight(1f),
-                                                    contentAlignment = Alignment.Center
+                                                    modifier = Modifier
+                                                        .padding(horizontal = 8.dp)
+                                                        .width(1.dp)
+                                                        .height(16.dp)
+                                                        .background(cardFgColor.copy(alpha = 0.18f))
+                                                )
+
+                                                // Sumber Lirik (Provider Switcher)
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.Center,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .fillMaxHeight()
+                                                        .clip(RoundedCornerShape(50))
+                                                        .clickable(enabled = !isSwitchingLyricsProvider) {
+                                                            showLyricsProviderDialog = true
+                                                        }
+                                                        .padding(horizontal = 4.dp)
                                                 ) {
-                                                    com.ikyvortex.vortexmusic.ui.component.LyricsProviderQuickPill(
-                                                        activeProviderName = currentLyrics?.provider,
-                                                        preferredProvider = preferredLyricsProvider,
-                                                        isSwitching = isSwitchingLyricsProvider,
-                                                        switchingToName = switchingLyricsProviderName,
-                                                        onClick = { showLyricsProviderDialog = true }
+                                                    if (isSwitchingLyricsProvider) {
+                                                        CircularProgressIndicator(
+                                                            modifier = Modifier.size(12.dp),
+                                                            strokeWidth = 1.6.dp,
+                                                            color = if (isEditorial) cardFgColor else Color(0xFF67E8F9)
+                                                        )
+                                                    } else {
+                                                        Icon(
+                                                            painter = painterResource(R.drawable.lyrics),
+                                                            contentDescription = null,
+                                                            tint = if (isEditorial) cardFgColor else Color(0xFF67E8F9),
+                                                            modifier = Modifier.size(13.dp)
+                                                        )
+                                                    }
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text(
+                                                        text = providerDisplayLabel,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = cardFgColor,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f, fill = false)
+                                                    )
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.expand_more),
+                                                        contentDescription = "Ganti Penyedia Lirik",
+                                                        tint = cardFgColor.copy(alpha = 0.72f),
+                                                        modifier = Modifier.size(13.dp)
                                                     )
                                                 }
 
-                                                // "Lirik Penuh" Pill Button
+                                                // Pemisah tipis 2
+                                                Box(
+                                                    modifier = Modifier
+                                                        .padding(horizontal = 8.dp)
+                                                        .width(1.dp)
+                                                        .height(16.dp)
+                                                        .background(cardFgColor.copy(alpha = 0.18f))
+                                                )
+
+                                                // Lirik Penuh
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                                     modifier = Modifier
-                                                        .clip(cardPillShape)
-                                                        .background(cardFgColor.copy(alpha = 0.08f))
-                                                        .border(1.dp, cardFgColor.copy(alpha = 0.18f), cardPillShape)
+                                                        .clip(RoundedCornerShape(50))
                                                         .clickable { isFullScreen = true }
-                                                        .padding(horizontal = 9.dp, vertical = 6.dp)
+                                                        .padding(horizontal = 4.dp, vertical = 4.dp)
                                                 ) {
                                                     Icon(
                                                         painter = painterResource(R.drawable.fullscreen),
                                                         contentDescription = "Lirik Penuh",
-                                                        tint = cardFgColor,
+                                                        tint = if (isEditorial) cardFgColor else Color(0xFFBAE6FD),
                                                         modifier = Modifier.size(14.dp)
                                                     )
                                                     Text(
-                                                        text = "Lirik Penuh",
+                                                        text = "Penuh",
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = cardFgColor,
@@ -2494,17 +2820,177 @@ fun BottomSheetPlayer(
                                                 }
                                             }
                                         }
+                                    } else if (videoModeEnabled) {
+                                        Thumbnail(
+                                            sliderPositionProvider = sliderPositionProvider,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .nestedScroll(state.preUpPostDownNestedScrollConnection),
+                                            isPlayerExpanded = isExpandedProvider,
+                                            isLandscape = false,
+                                            isListenTogetherGuest = isListenTogetherGuest,
+                                            showHeader = false,
+                                        )
                                     } else {
-                                        Box(
+                                        // MODE COVER: Kartu Melayang (Floating Rounded Card 24dp) dengan Ambient Glow Warna Dinamis
+                                        val coverUrl = remember(mediaMetadata?.thumbnailUrl, mediaMetadata?.id) {
+                                            mediaMetadata?.let { resolveArtworkUrl(it.thumbnailUrl?.toHighQualityThumbnail(), it.id) }
+                                        }
+                                        val coverScale by animateFloatAsState(
+                                            targetValue = if (effectiveIsPlaying) 1.0f else 0.94f,
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                stiffness = Spring.StiffnessLow
+                                            ),
+                                            label = "floatingCoverScale"
+                                        )
+                                        val glowTransition = rememberInfiniteTransition(label = "coverAmbientPulse")
+                                        val glowPulse by glowTransition.animateFloat(
+                                            initialValue = 0.88f,
+                                            targetValue = 1.08f,
+                                            animationSpec = infiniteRepeatable(
+                                                animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
+                                                repeatMode = RepeatMode.Reverse
+                                            ),
+                                            label = "coverGlowPulse"
+                                        )
+                                        val cardShape = RoundedCornerShape(24.dp)
+
+                                        BoxWithConstraints(
+                                            contentAlignment = Alignment.Center,
                                             modifier = Modifier
                                                 .fillMaxSize()
                                                 .nestedScroll(state.preUpPostDownNestedScrollConnection)
-                                        )
+                                                .pointerInput(isListenTogetherGuest, canSkipNext, canSkipPrevious) {
+                                                    if (isListenTogetherGuest) return@pointerInput
+                                                    var dragAccum = 0f
+                                                    detectHorizontalDragGestures(
+                                                        onDragStart = { dragAccum = 0f },
+                                                        onHorizontalDrag = { _, dragAmount ->
+                                                            dragAccum += dragAmount
+                                                        },
+                                                        onDragEnd = {
+                                                            if (dragAccum < -90f && canSkipNext) {
+                                                                playerConnection.seekToNext()
+                                                            } else if (dragAccum > 90f && canSkipPrevious) {
+                                                                playerConnection.seekToPrevious()
+                                                            }
+                                                            dragAccum = 0f
+                                                        },
+                                                        onDragCancel = { dragAccum = 0f }
+                                                    )
+                                                }
+                                        ) {
+                                            val cardSize = minOf(maxWidth - 52.dp, maxHeight - 28.dp).coerceIn(120.dp, 326.dp)
+                                            val activePulse = if (effectiveIsPlaying) glowPulse else 0.82f
+
+                                            // Multi-layer Dynamic Ambient Glow di belakang kartu cover
+                                            if (!isEditorial) {
+                                                Canvas(
+                                                    modifier = Modifier.size(cardSize * 1.38f)
+                                                ) {
+                                                    val rPrimary = (size.minDimension * 0.50f * activePulse).coerceAtLeast(1f)
+                                                    val rSecondary = (size.minDimension * 0.44f * activePulse).coerceAtLeast(1f)
+                                                    drawCircle(
+                                                        brush = Brush.radialGradient(
+                                                            colors = listOf(
+                                                                animatedAmbientPrimary.copy(alpha = 0.44f),
+                                                                animatedAmbientPrimary.copy(alpha = 0.16f),
+                                                                Color.Transparent
+                                                            ),
+                                                            center = Offset(size.width * 0.44f, size.height * 0.48f),
+                                                            radius = rPrimary
+                                                        ),
+                                                        radius = rPrimary,
+                                                        center = Offset(size.width * 0.44f, size.height * 0.48f)
+                                                    )
+                                                    drawCircle(
+                                                        brush = Brush.radialGradient(
+                                                            colors = listOf(
+                                                                animatedAmbientSecondary.copy(alpha = 0.34f),
+                                                                animatedAmbientSecondary.copy(alpha = 0.10f),
+                                                                Color.Transparent
+                                                            ),
+                                                            center = Offset(size.width * 0.60f, size.height * 0.56f),
+                                                            radius = rSecondary
+                                                        ),
+                                                        radius = rSecondary,
+                                                        center = Offset(size.width * 0.60f, size.height * 0.56f)
+                                                    )
+                                                }
+                                            }
+
+                                            // Floating Rounded Cover Card (24dp)
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(cardSize)
+                                                    .graphicsLayer {
+                                                        scaleX = coverScale
+                                                        scaleY = coverScale
+                                                    }
+                                                    .shadow(
+                                                        elevation = 24.dp,
+                                                        shape = cardShape,
+                                                        ambientColor = animatedAmbientPrimary,
+                                                        spotColor = animatedAmbientPrimary
+                                                    )
+                                                    .clip(cardShape)
+                                                    .background(Color(0xFF121826))
+                                                    .border(
+                                                        width = 1.1.dp,
+                                                        brush = Brush.linearGradient(
+                                                            listOf(
+                                                                Color.White.copy(alpha = 0.46f),
+                                                                animatedAmbientPrimary.copy(alpha = 0.36f),
+                                                                Color.White.copy(alpha = 0.12f)
+                                                            )
+                                                        ),
+                                                        shape = cardShape
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (hidePlayerThumbnail || coverUrl.isNullOrBlank()) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .background(
+                                                                Brush.linearGradient(
+                                                                    listOf(
+                                                                        animatedAmbientPrimary.copy(alpha = 0.35f),
+                                                                        Color(0xFF0E1422)
+                                                                    )
+                                                                )
+                                                            ),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            painter = painterResource(R.drawable.music_note),
+                                                            contentDescription = mediaMetadata?.title,
+                                                            tint = Color.White.copy(alpha = 0.80f),
+                                                            modifier = Modifier.size(64.dp)
+                                                        )
+                                                    }
+                                                } else {
+                                                    AnimatedContent(
+                                                        targetState = coverUrl,
+                                                        transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(220)) },
+                                                        label = "floatingAlbumArt"
+                                                    ) { artUrl ->
+                                                        AsyncImage(
+                                                            model = artUrl,
+                                                            contentDescription = mediaMetadata?.title,
+                                                            contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                                                            modifier = Modifier.fillMaxSize()
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
 
                             mediaMetadata?.let {
                                 controlsContent(it)

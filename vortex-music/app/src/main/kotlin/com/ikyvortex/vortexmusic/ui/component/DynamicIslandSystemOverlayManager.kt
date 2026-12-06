@@ -461,7 +461,6 @@ private fun SystemDynamicIslandContent(
     val lyricsOffsetMs = (currentSong?.song?.lyricsOffset ?: 0).toLong()
     var lyricPosMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(mode, isPlaying, metadata?.id, lyricsOffsetMs) {
-        if (mode == DynamicIslandMode.BOLA) return@LaunchedEffect
         while (isActive) {
             lyricPosMs = (service.player.currentPosition + lyricsOffsetMs).coerceAtLeast(0L)
             delay(if (isPlaying) 50L else 400L)

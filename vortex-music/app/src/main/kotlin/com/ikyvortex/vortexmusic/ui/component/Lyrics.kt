@@ -1081,7 +1081,7 @@ fun OriginalLyrics(
                 .asPaddingValues(),
             userScrollEnabled = !disableInteractiveFeatures,
             modifier = Modifier
-                .fadingEdge(vertical = 64.dp)
+                .fadingEdge(vertical = 86.dp)
                 .then(
                     if (disableInteractiveFeatures) {
                         Modifier.focusProperties { canFocus = false }
@@ -1302,6 +1302,10 @@ fun OriginalLyrics(
                         else -> 0.10f
                     }
 
+                    val lineDistance = if (isSynced && displayedCurrentLineIndex >= 0) {
+                        kotlin.math.abs(index - displayedCurrentLineIndex)
+                    } else 0
+
                     val alpha by animateFloatAsState(
                         targetValue = when {
                             !isSynced || (isSelectionModeActive && isSelected) -> 1f
@@ -1312,22 +1316,24 @@ fun OriginalLyrics(
                                 -1 -> 0.30f
                                 else -> 0.50f
                             }
-                            else -> 0.5f
+                            lineDistance == 1 -> 0.36f
+                            else -> 0.24f
                         },
-                        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing)
+                        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
                     )
                     val scale by animateFloatAsState(
                         targetValue = when {
-                            isThisLineActive && isExperimentalStyle -> 1.06f
-                            isThisLineActive -> 1.05f
+                            isThisLineActive && isExperimentalStyle -> 1.08f
+                            isThisLineActive -> 1.075f
                             isMonochromeStyle -> when (monochromeRelative) {
                                 1 -> 0.98f
                                 -1 -> 0.93f
                                 else -> 0.95f
                             }
-                            else -> 1f
+                            lineDistance == 1 -> 0.98f
+                            else -> 0.95f
                         },
-                        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing)
+                        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
                     )
                     val monochromeBlur by animateDpAsState(
                         targetValue = when {
@@ -1411,9 +1417,9 @@ fun OriginalLyrics(
                             effectivePlaybackPosition in item.time..item.effectiveEndTime(estimatedDurationMs)
                         val isActiveLine = ((isActiveByIndex || isActiveByTime) && isSynced) || coversByTime
                         val lineColor = if (isActiveLine) {
-                            if (item.isBackground) expressiveAccent.copy(alpha = 0.85f) else expressiveAccent
+                            if (item.isBackground) expressiveAccent.copy(alpha = 0.88f) else expressiveAccent
                         } else {
-                            expressiveAccent.copy(alpha = if (item.isBackground) 0.5f else 0.7f)
+                            expressiveAccent.copy(alpha = if (item.isBackground) 0.42f else 0.58f)
                         }
                         val alignment = agentTextAlign
                         
@@ -1890,13 +1896,24 @@ fun OriginalLyrics(
                                     }
                             )
                         } else if (isActiveLine && !lyricsGlowEffect) {
-Text(
+                            Text(
                                 text = item.text,
                                 fontSize = lyricsTextSize.sp,
                                 color = expressiveAccent,
                                 textAlign = alignment,
                                 fontWeight = FontWeight.ExtraBold,
-                                lineHeight = (lyricsTextSize * lyricsLineSpacing).sp
+                                lineHeight = (lyricsTextSize * lyricsLineSpacing).sp,
+                                style = LocalTextStyle.current.copy(
+                                    shadow = if (isEditorial) {
+                                        null
+                                    } else {
+                                        Shadow(
+                                            color = expressiveAccent.copy(alpha = 0.46f),
+                                            offset = Offset.Zero,
+                                            blurRadius = 20f
+                                        )
+                                    }
+                                )
                             )
                         } else {
                             Text(

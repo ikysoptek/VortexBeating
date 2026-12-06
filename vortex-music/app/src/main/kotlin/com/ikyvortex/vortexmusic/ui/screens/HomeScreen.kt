@@ -1309,13 +1309,111 @@ fun HomeScreen(
 
                     item(key = "keep_listening_top_list") {
                         LazyRow(
-                            contentPadding = WindowInsets.systemBars
-                                .only(WindowInsetsSides.Horizontal)
-                                .asPaddingValues(),
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                             modifier = Modifier.animateItem()
                         ) {
-                            items(keepListeningList, key = { "top_keep_${it.id}" }) {
-                                localGridItem(it)
+                            items(keepListeningList, key = { "top_keep_${it.id}" }) { item ->
+                                val isItemActive = when (item) {
+                                    is Song -> item.id == mediaMetadata?.id
+                                    is Album -> item.id == mediaMetadata?.album?.id
+                                    else -> false
+                                }
+                                Column(
+                                    modifier = Modifier
+                                        .width(172.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .combinedClickable(
+                                            onClick = {
+                                                when (item) {
+                                                    is Song -> {
+                                                        if (item.id == mediaMetadata?.id) {
+                                                            playerConnection.togglePlayPause()
+                                                        } else {
+                                                            playerConnection.playQueue(
+                                                                YouTubeQueue.radio(item.toMediaMetadata())
+                                                            )
+                                                        }
+                                                    }
+                                                    is Album -> navController.navigate("album/${item.id}")
+                                                    is Artist -> navController.navigate("artist/${item.id}")
+                                                    is Playlist -> {
+                                                        val browseId = item.playlist.browseId
+                                                        if (item.songCount == 0 && !browseId.isNullOrBlank()) {
+                                                            navController.navigate("online_playlist/${browseId.removePrefix("VL")}")
+                                                        } else {
+                                                            navController.navigate("local_playlist/${item.id}")
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                menuState.show {
+                                                    when (item) {
+                                                        is Song -> SongMenu(
+                                                            originalSong = item,
+                                                            navController = navController,
+                                                            onDismiss = menuState::dismiss
+                                                        )
+                                                        is Album -> AlbumMenu(
+                                                            originalAlbum = item,
+                                                            navController = navController,
+                                                            onDismiss = menuState::dismiss
+                                                        )
+                                                        is Artist -> ArtistMenu(
+                                                            originalArtist = item,
+                                                            coroutineScope = scope,
+                                                            onDismiss = menuState::dismiss
+                                                        )
+                                                        is Playlist -> PlaylistMenu(
+                                                            playlist = item,
+                                                            coroutineScope = scope,
+                                                            onDismiss = menuState::dismiss
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        )
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(172.dp)
+                                            .clip(if (item is Artist) CircleShape else RoundedCornerShape(16.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    ) {
+                                        AsyncImage(
+                                            model = item.thumbnailUrl,
+                                            contentDescription = item.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                        if (isItemActive) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(Color.Black.copy(alpha = 0.45f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                PlayingIndicatorBox(
+                                                    isActive = true,
+                                                    playWhenReady = isPlaying,
+                                                    color = Color.White,
+                                                    modifier = Modifier.size(36.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
                     }
@@ -1400,201 +1498,6 @@ fun HomeScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(top = 12.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Speed Dial Section
-                speedDialItems.takeIf { it.isNotEmpty() }?.let { speedDialItemsList ->
-                    item(key = "speed_dial_title") {
-                        NavigationTitle(
-                            title = stringResource(R.string.speed_dial),
-                            modifier = Modifier.animateItem(),
-                        )
-                    }
-
-                    item(key = "speed_dial_grid") {
-                        val itemSize = 160.dp
-                        val pinnedSpeedDialIds = remember(pinnedSpeedDialItems) {
-                            pinnedSpeedDialItems.map { it.id }.toSet()
-                        }
-                        LazyHorizontalGrid(
-                            rows = GridCells.Fixed(2),
-                            contentPadding = WindowInsets.systemBars
-                                .only(WindowInsetsSides.Horizontal)
-                                .asPaddingValues(),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(itemSize * 2 + 16.dp)
-                                .animateItem()
-                        ) {
-item(key = "speed_dial_shuffle") {
-                                  var isLoading by remember { mutableStateOf(false) }
-                                  var shuffledPositions by remember { mutableStateOf(listOf(0, 1, 2, 3)) }
-                                  var lastLoadedSongId by remember { mutableStateOf<String?>(null) }
-                                  var loadingStartedAt by remember { mutableStateOf<Long?>(null) }
-
-                                  val animatedPos0 by animateFloatAsState(
-                                      targetValue = shuffledPositions.indexOf(0).toFloat(),
-                                      animationSpec = tween(300),
-                                      label = "pos0"
-                                  )
-                                  val animatedPos1 by animateFloatAsState(
-                                      targetValue = shuffledPositions.indexOf(1).toFloat(),
-                                      animationSpec = tween(300),
-                                      label = "pos1"
-                                  )
-                                  val animatedPos2 by animateFloatAsState(
-                                      targetValue = shuffledPositions.indexOf(2).toFloat(),
-                                      animationSpec = tween(300),
-                                      label = "pos2"
-                                  )
-                                  val animatedPos3 by animateFloatAsState(
-                                      targetValue = shuffledPositions.indexOf(3).toFloat(),
-                                      animationSpec = tween(300),
-                                      label = "pos3"
-                                  )
-
-                                  Box(
-                                      modifier = Modifier
-                                          .size(itemSize)
-                                          .padding(4.dp),
-                                  ) {
-                                      Card(
-                                          modifier = Modifier
-                                              .fillMaxSize()
-                                              .combinedClickable(
-                                                  onClick = {
-                                                      val playableItems = speedDialItemsList.filterIsInstance<SongItem>()
-                                                      if (playableItems.isNotEmpty()) {
-                                                          isLoading = true
-                                                          val randomItem = playableItems.random()
-                                                          lastLoadedSongId = randomItem.id
-                                                          loadingStartedAt = System.currentTimeMillis()
-                                                          playerConnection.playQueue(
-                                                              YouTubeQueue.radio(randomItem.toMediaMetadata())
-                                                          )
-                                                      }
-                                                  },
-                                                  onLongClick = {
-                                                      shuffledPositions = shuffledPositions.shuffled()
-                                                  }
-                                              ),
-                                          shape = RoundedCornerShape(16.dp),
-                                          colors = CardDefaults.cardColors(
-                                              containerColor = MaterialTheme.colorScheme.primaryContainer
-                                          ),
-                                      ) {
-                                          Box(
-                                              modifier = Modifier.fillMaxSize(),
-                                              contentAlignment = Alignment.Center
-                                          ) {
-                                               if (isLoading) {
-                                                   ContainedLoadingIndicator(
-                                                       modifier = Modifier.size(48.dp)
-                                                   )
-                                               } else {
-                                                   Column(
-                                                       horizontalAlignment = Alignment.CenterHorizontally,
-                                                       verticalArrangement = Arrangement.spacedBy(16.dp)
-                                                   ) {
-                                                       Row(
-                                                           horizontalArrangement = Arrangement.spacedBy(24.dp)
-                                                       ) {
-                                                           listOf(0, 1).forEach { dot ->
-                                                               val animatedPos = when (dot) {
-                                                                   0 -> animatedPos0
-                                                                   1 -> animatedPos1
-                                                                   else -> 0f
-                                                               }
-                                                               val targetCol = (animatedPos % 2).toInt()
-                                                               val xOffset = (targetCol - dot) * 24
-                                                               Box(
-                                                                   modifier = Modifier
-                                                                       .graphicsLayer { translationX = xOffset.toDp().toPx() }
-                                                                       .size(14.dp)
-                                                                       .background(
-                                                                           color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                                           shape = CircleShape
-                                                                       )
-                                                               )
-                                                           }
-                                                       }
-                                                       Row(
-                                                           horizontalArrangement = Arrangement.spacedBy(24.dp)
-                                                       ) {
-                                                           listOf(2, 3).forEach { dot ->
-                                                               val animatedPos = when (dot) {
-                                                                   2 -> animatedPos2
-                                                                   3 -> animatedPos3
-                                                                   else -> 0f
-                                                               }
-                                                               val targetCol = (animatedPos % 2).toInt()
-                                                               val xOffset = (targetCol - (dot - 2)) * 24
-                                                               Box(
-                                                                   modifier = Modifier
-                                                                       .graphicsLayer { translationX = xOffset.toDp().toPx() }
-                                                                       .size(14.dp)
-                                                                       .background(
-                                                                           color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                                           shape = CircleShape
-                                                                       )
-                                                               )
-                                                           }
-                                                       }
-                                                   }
-                                               }
-                                          }
-                                      }
-                                  }
-                                  LaunchedEffect(isLoading, lastLoadedSongId, mediaMetadata?.id) {
-                                      if (isLoading && lastLoadedSongId != null && mediaMetadata?.id != null) {
-                                          val elapsed = System.currentTimeMillis() - (loadingStartedAt ?: 0L)
-                                          if (elapsed < SpeedDialLoadingMinDurationMillis) {
-                                              delay(SpeedDialLoadingMinDurationMillis - elapsed)
-                                          }
-                                          isLoading = false
-                                          lastLoadedSongId = null
-                                          loadingStartedAt = null
-                                      }
-                                  }
-                              }
-                            items(
-                                items = speedDialItemsList,
-                                key = { it.id }
-                            ) { item ->
-                                val isPinned = item.id in pinnedSpeedDialIds
-
-                                Box(
-                                    modifier = Modifier
-                                        .size(itemSize)
-                                        .padding(4.dp),
-                                ) {
-                                    SpeedDialGridItem(
-                                        item = item,
-                                        isPinned = isPinned,
-                                        isActive = item.id in listOf(mediaMetadata?.album?.id, mediaMetadata?.id),
-                                        isPlaying = isPlaying,
-                                        modifier = Modifier.fillMaxSize(),
-                                        onClick = {
-                                            when (item) {
-                                                is SongItem -> playerConnection.playQueue(
-                                                    YouTubeQueue.radio(item.toMediaMetadata())
-                                                )
-                                                is AlbumItem -> navController.navigate("album/${item.id}")
-                                                is ArtistItem -> navController.navigate("artist/${item.id}")
-                                                is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
-                                                is PodcastItem -> navController.navigate("online_podcast/${item.id}")
-                                                is EpisodeItem -> playerConnection.playQueue(ListQueue(title = item.title, items = listOf(item.toMediaMetadata().toMediaItem())))
-                                            }
-                                        },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            viewModel.togglePin(item)
-                                        }
                                     )
                                 }
                             }

@@ -376,7 +376,7 @@ fun DynamicIslandOverlay(
 
     val effectiveBgColor = remember(bgColorInt, useDynamicBg, extractedArtworkColor) {
         if (useDynamicBg && extractedArtworkColor != null) {
-            lerp(Color(0xFF141A26), extractedArtworkColor!!, 0.34f).copy(alpha = 1f)
+            lerp(Color(0xFF141A26), extractedArtworkColor!!, 0.58f).copy(alpha = 1f)
         } else {
             Color(bgColorInt).copy(alpha = 1f)
         }
@@ -542,7 +542,7 @@ internal fun DynamicIslandCapsuleSurface(
     val shape = RoundedCornerShape(cornerRadius)
 
     val cyanGlassAccent = remember(effectiveAccentColor) {
-        lerp(Color(0xFF67E8F9), effectiveAccentColor, 0.28f)
+        effectiveAccentColor
     }
     val silverGlassEdge = Color(0xFFE2E8F0)
 
@@ -561,9 +561,9 @@ internal fun DynamicIslandCapsuleSurface(
         color = if (isSoftIsland) {
             com.ikyvortex.vortexmusic.ui.theme.SoftPalette.SkyBlue
         } else if (isLiquidGlass) {
-            lerp(Color(0xFF0A101D), effectiveBgColor, 0.35f).copy(alpha = 0.72f)
+            lerp(Color(0xFF0A101D), effectiveBgColor, 0.68f).copy(alpha = 0.78f)
         } else {
-            lerp(Color(0xFF070B14), effectiveBgColor, 0.25f).copy(alpha = 0.94f)
+            lerp(Color(0xFF070B14), effectiveBgColor, 0.55f).copy(alpha = 0.94f)
         },
         contentColor = if (isSoftIsland) com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Ink else Color.White,
         shadowElevation = if (isSystemOverlay || isSoftIsland) 0.dp else 16.dp,
@@ -1012,7 +1012,7 @@ internal fun DynamicIslandSmallContent(
         if (islandSoft) {
             com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Blue
         } else {
-            lerp(Color(0xFF67E8F9), accentColor, 0.35f)
+            accentColor
         }
     }
 
@@ -1298,7 +1298,7 @@ internal fun DynamicIslandMediumContent(
         if (islandSoft) {
             com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Blue
         } else {
-            lerp(Color(0xFF67E8F9), accentColor, 0.35f)
+            accentColor
         }
     }
 

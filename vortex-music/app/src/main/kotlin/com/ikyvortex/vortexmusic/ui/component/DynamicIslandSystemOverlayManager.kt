@@ -248,7 +248,7 @@ class DynamicIslandSystemOverlayManager(
             }
 
             val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 overlayType,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -433,7 +433,7 @@ private fun SystemDynamicIslandContent(
 
     val effectiveBgColor = remember(bgColorInt, useDynamicBg, extractedArtworkColor) {
         if (useDynamicBg && extractedArtworkColor != null) {
-            lerp(Color(0xFF141A26), extractedArtworkColor!!, 0.34f).copy(alpha = 1f)
+            lerp(Color(0xFF141A26), extractedArtworkColor!!, 0.58f).copy(alpha = 1f)
         } else {
             Color(bgColorInt).copy(alpha = 1f)
         }

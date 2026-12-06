@@ -7,21 +7,12 @@ import com.ikyvortex.vortexmusic.ui.screens.wrapped.WrappedConstants
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import com.ikyvortex.vortexmusic.ui.theme.AuraAnimatedVisibility
 import com.ikyvortex.vortexmusic.ui.theme.AuraTransitions
-import com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme
-import com.ikyvortex.vortexmusic.ui.theme.SoftPalette
 import com.ikyvortex.vortexmusic.ui.theme.StaggeredAnimatedVisibility
-import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
-import com.ikyvortex.vortexmusic.ui.theme.softNeo
-import com.ikyvortex.vortexmusic.ui.theme.tabularNumbers
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,17 +30,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -114,7 +102,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -174,7 +161,6 @@ import com.ikyvortex.vortexmusic.ui.component.LocalBottomSheetPageState
 import com.ikyvortex.vortexmusic.ui.component.LocalMenuState
 import com.ikyvortex.vortexmusic.ui.component.NavigationTitle
 import com.ikyvortex.vortexmusic.ui.component.PlaylistGridItem
-import com.ikyvortex.vortexmusic.ui.component.PlaylistThumbnail
 import com.ikyvortex.vortexmusic.ui.component.SongGridItem
 import com.ikyvortex.vortexmusic.ui.component.SongListItem
 import com.ikyvortex.vortexmusic.ui.component.SpeedDialGridItem
@@ -192,7 +178,6 @@ import com.ikyvortex.vortexmusic.ui.menu.YouTubePlaylistMenu
 import com.ikyvortex.vortexmusic.ui.menu.YouTubeSongMenu
 import com.ikyvortex.vortexmusic.ui.utils.SnapLayoutInfoProvider
 import com.ikyvortex.vortexmusic.ui.utils.liquidGlassFromPrefs
-import com.ikyvortex.vortexmusic.ui.utils.obsidianGlassSurface
 import com.ikyvortex.vortexmusic.constants.LiquidGlassApplyHomeCardsKey
 import com.ikyvortex.vortexmusic.utils.makeTimeString
 import com.ikyvortex.vortexmusic.utils.rememberEnumPreference
@@ -212,7 +197,6 @@ private const val SpeedDialLoadingMinDurationMillis = 650L
 private data class CompactQuickPlayCardItem(
     val id: String,
     val title: String,
-    val subtitle: String? = null,
     val thumbnailUrl: String?,
     val isActive: Boolean,
     val onClick: () -> Unit,
@@ -686,7 +670,6 @@ fun HomeScreen(
                         CompactQuickPlayCardItem(
                             id = localItem.id,
                             title = localItem.title,
-                            subtitle = localItem.artists.joinToString { it.name }.ifBlank { null },
                             thumbnailUrl = localItem.thumbnailUrl,
                             isActive = localItem.id == mediaMetadata?.id,
                             onClick = {
@@ -712,7 +695,6 @@ fun HomeScreen(
                         CompactQuickPlayCardItem(
                             id = localItem.id,
                             title = localItem.title,
-                            subtitle = localItem.artists.joinToString { it.name }.ifBlank { null },
                             thumbnailUrl = localItem.thumbnailUrl,
                             isActive = localItem.id == mediaMetadata?.album?.id,
                             onClick = { navController.navigate("album/${localItem.id}") },
@@ -782,14 +764,6 @@ fun HomeScreen(
                     CompactQuickPlayCardItem(
                         id = ytItem.id,
                         title = ytItem.title,
-                        subtitle = when (ytItem) {
-                            is SongItem -> ytItem.artists.joinToString { it.name }.ifBlank { null }
-                            is AlbumItem -> ytItem.artists?.joinToString { it.name }?.ifBlank { null }
-                            is PlaylistItem -> ytItem.author?.name
-                            is PodcastItem -> ytItem.author?.name
-                            is EpisodeItem -> ytItem.author?.name
-                            else -> null
-                        },
                         thumbnailUrl = ytItem.thumbnail,
                         isActive = ytItem.id in listOf(mediaMetadata?.album?.id, mediaMetadata?.id),
                         onClick = {
@@ -851,7 +825,6 @@ fun HomeScreen(
 
         LazyColumn(
             state = lazylistState,
-            modifier = if (isDark && !LocalSoftTheme.current) Modifier.fillMaxSize().background(Color(0xFF050507)) else Modifier,
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
         ) {
             // Refresh indicator at top
@@ -887,262 +860,7 @@ fun HomeScreen(
 
             if (selectedChip == null) {
                 // 1. Time-based Greeting ("Selamat malam" / "Selamat pagi" / "Selamat siang" / "Selamat sore")
-                // 1. Editorial borderless header: "Beranda" kiri, riwayat + avatar kanan
-                item(key = "home_header_editorial") {
-                    val headFg = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 6.dp, bottom = 10.dp)
-                            .animateItem(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = stringResource(R.string.home),
-                            color = headFg,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.8).sp
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.history),
-                                contentDescription = stringResource(R.string.history),
-                                tint = headFg.copy(alpha = 0.88f),
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(CircleShape)
-                                    .clickable { navController.navigate("history") }
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(headFg.copy(alpha = 0.10f), CircleShape)
-                                    .clickable { navController.navigate("account") },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (url != null) {
-                                    AsyncImage(
-                                        model = url,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                } else {
-                                    Icon(
-                                        painter = painterResource(R.drawable.person),
-                                        contentDescription = null,
-                                        tint = headFg.copy(alpha = 0.85f),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 2. Pilihan Cepat: grid 2 kolom compact (cover kecil kiri, judul & artis kanan)
-                if (compactGridItems.isNotEmpty()) {
-                    item(key = "home_quick_picks_grid") {
-                        val qFg = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-                        val qSub = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            compactGridItems.chunked(2).forEach { pair ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    pair.forEach { qp ->
-                                        Row(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .combinedClickable(
-                                                    onClick = { qp.onClick() },
-                                                    onLongClick = { qp.onLongClick() }
-                                                ),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(48.dp)
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(qFg.copy(alpha = 0.08f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (!qp.thumbnailUrl.isNullOrBlank()) {
-                                                    AsyncImage(
-                                                        model = qp.thumbnailUrl,
-                                                        contentDescription = qp.title,
-                                                        contentScale = ContentScale.Crop,
-                                                        modifier = Modifier.fillMaxSize()
-                                                    )
-                                                } else {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.music_note),
-                                                        contentDescription = null,
-                                                        tint = qSub,
-                                                        modifier = Modifier.size(20.dp)
-                                                    )
-                                                }
-                                            }
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = qp.title,
-                                                    color = if (qp.isActive) MaterialTheme.colorScheme.primary else qFg,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                if (!qp.subtitle.isNullOrBlank()) {
-                                                    Text(
-                                                        text = qp.subtitle,
-                                                        color = qSub,
-                                                        fontSize = 11.sp,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 3. Vortex Status Bar: 1 baris kapsul tipis (Streak | Level | Wrapped & Mix)
-                item(key = "home_status_bar") {
-                    var showStatusStreakModal by remember { mutableStateOf(false) }
-                    LaunchedEffect(Unit) {
-                        StreakManager.ensureInitialized(context)
-                        MusicJourneyManager.ensureInitialized(context)
-                    }
-                    val sStreak by StreakManager.state.collectAsState()
-                    val sJourney by MusicJourneyManager.state.collectAsState()
-                    val sTier = StreakTier.fromStreak(sStreak.currentStreak)
-                    val sFg = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-                    val sSub = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
-                    val dividerColor = sFg.copy(alpha = 0.14f)
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                            .height(44.dp)
-                            .clip(CircleShape)
-                            .background(if (isDark) Color(0xFF0E1015) else Color(0xFFF1F3F7), CircleShape)
-                            .padding(horizontal = 14.dp)
-                            .animateItem(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable { showStatusStreakModal = true },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            StreakFlameIcon(
-                                flame = sTier.toVisual(),
-                                size = 20.dp,
-                                animated = true,
-                                animationTriggerToken = sStreak.animationTriggerToken
-                            )
-                            Text(
-                                text = stringResource(R.string.streak_days_count, sStreak.currentStreak),
-                                style = MaterialTheme.typography.labelLarge.tabularNumbers(),
-                                color = sFg,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
-                            )
-                        }
-                        Box(Modifier.width(1.dp).height(18.dp).background(dividerColor))
-                        Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable {
-                                    val startDestId = navController.graph.startDestinationId
-                                    navController.navigate(Screens.Profile.route) {
-                                        popUpTo(startDestId) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            LevelEmblemIcon(
-                                level = sJourney.levelSpec.level,
-                                staticResId = sJourney.levelSpec.drawableResId,
-                                contentDescription = "Level ${sJourney.levelSpec.level}",
-                                modifier = Modifier.size(22.dp),
-                                contentScale = ContentScale.Fit
-                            )
-                            Text(
-                                text = "Lv.${sJourney.levelSpec.level} ${sJourney.levelSpec.title}",
-                                color = sFg,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Box(Modifier.width(1.dp).height(18.dp).background(dividerColor))
-                        Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable {
-                                    if (isWrappedDataReady) navController.navigate("wrapped")
-                                    else navController.navigate("mixes")
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.wrapped_and_mix),
-                                color = sSub,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                            Icon(
-                                painter = painterResource(R.drawable.navigate_next),
-                                contentDescription = null,
-                                tint = sSub,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                    if (showStatusStreakModal) {
-                        StreakDetailModalDialog(
-                            state = sStreak,
-                            onDismiss = { showStatusStreakModal = false }
-                        )
-                    }
-                }
-
-                // (Legacy, dinonaktifkan) header sapaan lama
-                if (false) item(key = "home_greeting_header") {
+                item(key = "home_greeting_header") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1188,15 +906,15 @@ fun HomeScreen(
                             style = MaterialTheme.typography.headlineSmall.copy(
                                 fontSize = if (isEditorial) 25.sp else 22.sp,
                                 fontWeight = if (isEditorial) FontWeight.ExtraBold else FontWeight.Bold,
-                                letterSpacing = if (isEditorial) (-0.6).sp else (-0.45).sp
+                                letterSpacing = if (isEditorial) (-0.6).sp else (-0.3).sp
                             ),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
 
-                // 2. Large Full-Bleed Hero Card Pager
-                if (false) item(key = "home_editorial_hero_pager") {
+                // 2b. Swipeable Hero Card Besar (Lagu Sedang Diputar + Riwayat Terbaru)
+                item(key = "home_editorial_hero_pager") {
                     val heroItems = remember(mediaMetadata?.id, mediaMetadata?.title, mediaMetadata?.thumbnailUrl, keepListening, compactGridItems) {
                         val list = mutableListOf<CompactQuickPlayCardItem>()
                         val seen = mutableSetOf<String>()
@@ -1206,7 +924,6 @@ fun HomeScreen(
                                     CompactQuickPlayCardItem(
                                         id = meta.id,
                                         title = meta.title,
-                                        subtitle = meta.artists.joinToString { it.name }.ifBlank { null },
                                         thumbnailUrl = meta.thumbnailUrl,
                                         isActive = true,
                                         onClick = { playerConnection.togglePlayPause() },
@@ -1226,53 +943,22 @@ fun HomeScreen(
                             if (mediaMetadata != null && pagerState.currentPage != 0) pagerState.animateScrollToPage(0)
                         }
                         val heroShape = RoundedCornerShape(24.dp)
-                        val isSoft = LocalSoftTheme.current
-                        val heroBorderColor = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f)
-
                         HorizontalPager(
                             state = pagerState,
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             pageSpacing = 12.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 0.dp, bottom = 12.dp)
-                                .animateItem()
+                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp).animateItem()
                         ) { page ->
                             val item = heroItems[page]
-                            val isItemPlaying = item.isActive && isPlaying
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(216.dp)
-                                    .let { mod ->
-                                        if (isSoft) {
-                                            mod.softNeo(
-                                                fill = if (isDark) Color(0xFF1A2242) else Color(0xFF1E293B),
-                                                ink = SoftPalette.ink(isDark),
-                                                corner = 24.dp,
-                                                border = 2.5.dp,
-                                                shadow = 4.dp
-                                            )
-                                        } else {
-                                            mod
-                                                .clip(heroShape)
-                                                .background(
-                                                    if (isDark) Color(0xFF15171F) else Color(0xFF1E222B),
-                                                    heroShape
-                                                )
-                                                .border(
-                                                    width = 1.dp,
-                                                    color = heroBorderColor,
-                                                    shape = heroShape
-                                                )
-                                        }
-                                    }
-                                    .combinedClickable(
-                                        onClick = { item.onClick() },
-                                        onLongClick = { item.onLongClick() }
-                                    )
+                                    .height(268.dp)
+                                    .clip(heroShape)
+                                    .background(if (isDark) Color(0xFF14161D) else Color(0xFFE7EAF2))
+                                    .border(1.dp, if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f), heroShape)
+                                    .clickable { item.onClick() }
                             ) {
-                                // Full-bleed cover art
                                 if (!item.thumbnailUrl.isNullOrBlank()) {
                                     AsyncImage(
                                         model = item.thumbnailUrl,
@@ -1280,152 +966,50 @@ fun HomeScreen(
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                Brush.linearGradient(
-                                                    colors = listOf(
-                                                        Color(0xFF232736),
-                                                        Color(0xFF11131A)
-                                                    )
-                                                )
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.music_note),
-                                            contentDescription = null,
-                                            tint = Color.White.copy(alpha = 0.35f),
-                                            modifier = Modifier.size(56.dp)
-                                        )
-                                    }
                                 }
-
-                                // Smooth dark readability scrim
                                 Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                colorStops = arrayOf(
-                                                    0.00f to Color.Black.copy(alpha = 0.24f),
-                                                    0.42f to Color.Black.copy(alpha = 0.16f),
-                                                    0.72f to Color.Black.copy(alpha = 0.60f),
-                                                    1.00f to Color.Black.copy(alpha = 0.88f)
-                                                )
-                                            )
-                                        )
+                                    modifier = Modifier.fillMaxSize().background(
+                                        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.05f), Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.76f)))
+                                    )
                                 )
-
-                                // Top status badge + pager indicators
                                 Row(
                                     modifier = Modifier
+                                        .align(Alignment.BottomCenter)
                                         .fillMaxWidth()
-                                        .align(Alignment.TopStart)
-                                        .padding(14.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .padding(12.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(Color(0xB810131C))
+                                        .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(18.dp))
+                                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(Color.Black.copy(alpha = 0.48f), CircleShape)
-                                            .border(0.8.dp, Color.White.copy(alpha = 0.22f), CircleShape)
-                                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (item.isActive) MaterialTheme.colorScheme.primary
-                                                    else Color.White.copy(alpha = 0.72f)
-                                                )
-                                        )
+                                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                         Text(
                                             text = if (item.isActive) stringResource(R.string.now_playing) else stringResource(R.string.recently_played),
-                                            color = Color.White,
+                                            color = Color.White.copy(alpha = 0.76f),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = item.title,
+                                            color = Color.White,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.ExtraBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-
-                                    if (heroItems.size > 1) {
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            for (idx in heroItems.indices) {
-                                                val isCurrent = idx == pagerState.currentPage
-                                                Box(
-                                                    modifier = Modifier
-                                                        .width(if (isCurrent) 14.dp else 5.dp)
-                                                        .height(5.dp)
-                                                        .clip(CircleShape)
-                                                        .background(
-                                                            if (isCurrent) Color.White
-                                                            else Color.White.copy(alpha = 0.38f)
-                                                        )
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Bottom song title, artist & Play FAB
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .align(Alignment.BottomStart)
-                                        .padding(16.dp),
-                                    verticalAlignment = Alignment.Bottom,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                                    ) {
-                                        Text(
-                                            text = item.title,
-                                            color = Color.White,
-                                            fontSize = 20.sp,
-                                            lineHeight = 24.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            letterSpacing = (-0.4).sp,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (!item.subtitle.isNullOrBlank()) {
-                                            Text(
-                                                text = item.subtitle,
-                                                color = Color.White.copy(alpha = 0.82f),
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-
                                     Box(
-                                        modifier = Modifier
-                                            .size(46.dp)
-                                            .clip(CircleShape)
-                                            .background(Color.White, CircleShape)
-                                            .clickable { item.onClick() },
+                                        modifier = Modifier.size(38.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            painter = painterResource(if (isItemPlaying) R.drawable.pause else R.drawable.play),
-                                            contentDescription = stringResource(if (isItemPlaying) R.string.pause else R.string.play),
-                                            tint = Color(0xFF0A0C10),
-                                            modifier = Modifier.size(22.dp)
+                                            painter = painterResource(if (item.isActive && isPlaying) R.drawable.pause else R.drawable.play),
+                                            contentDescription = stringResource(R.string.play),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(19.dp)
                                         )
                                     }
                                 }
@@ -1434,10 +1018,8 @@ fun HomeScreen(
                     }
                 }
 
-                // 3. Bento Home Cards:
-                //    - Kiri: Kartu Wrapped & Mix besar
-                //    - Kanan: Kartu Level (atas) + Kartu Streak (bawah) bertumpuk
-                if (false) item(key = "home_streak_card") {
+                // 3. Asymmetric 2-Column Bento Grid: Wrapped & Mix | Level Ikon Musik (GIF Sayap) + Streak
+                item(key = "home_streak_card") {
                     var showHomeStreakModal by remember { mutableStateOf(false) }
                     LaunchedEffect(Unit) {
                         StreakManager.ensureInitialized(context)
@@ -1446,67 +1028,31 @@ fun HomeScreen(
                     val streakState by StreakManager.state.collectAsState()
                     val journeyState by MusicJourneyManager.state.collectAsState()
                     val activeTier = StreakTier.fromStreak(streakState.currentStreak)
-                    val isSoft = LocalSoftTheme.current
-                    val primaryColor = MaterialTheme.colorScheme.primary
-                    val cardBgStart = if (isDark) Color(0xFF181A22) else Color(0xFFF6F7FA)
-                    val cardBgEnd = if (isDark) Color(0xFF111319) else Color(0xFFECEEF4)
-                    val cardBorder = if (isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.08f)
-                    val bentoFg = if (isSoft) SoftPalette.ink(isDark)
-                    else if (isDark) Color.White else Color(0xFF0E1015)
-                    val bentoSub = if (isSoft) SoftPalette.ink(isDark).copy(alpha = 0.72f)
-                    else if (isDark) Color(0xFF9EA2AE) else Color(0xFF5A6070)
-                    val wrappedCardShape = RoundedCornerShape(22.dp)
-                    val rightCardShape = RoundedCornerShape(20.dp)
+                    val bentoBg = if (isDark) Color(0xFF14161D).copy(alpha = 0.82f) else Color.White.copy(alpha = 0.85f)
+                    val bentoBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
+                    val bentoFg = if (isDark) Color.White else Color(0xFF10131A)
+                    val bentoSub = bentoFg.copy(alpha = 0.65f)
+                    val bentoShape = RoundedCornerShape(20.dp)
+                    val previewThumbs = remember(compactGridItems) {
+                        compactGridItems.mapNotNull { it.thumbnailUrl }.distinct().take(3)
+                    }
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
-                            .height(166.dp)
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                            .height(174.dp)
                             .animateItem(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Kiri: Kartu Wrapped & Mix
+                        // Kolom Kiri: Wrapped & Mix
                         Box(
                             modifier = Modifier
-                                .weight(1.05f)
-                                .fillMaxHeight()
-                                .let { mod ->
-                                    if (isSoft) {
-                                        mod.softNeo(
-                                            fill = if (isDark) SoftPalette.PastelsDark[0] else SoftPalette.Yellow,
-                                            ink = SoftPalette.ink(isDark),
-                                            corner = 22.dp,
-                                            border = 2.5.dp,
-                                            shadow = 4.dp
-                                        )
-                                    } else {
-                                        mod
-                                            .clip(wrappedCardShape)
-                                            .background(
-                                                Brush.linearGradient(
-                                                    colors = if (isDark) listOf(Color(0xFF1E2130), Color(0xFF12141C))
-                                                    else listOf(Color(0xFFF5F6FB), Color(0xFFE9ECF5))
-                                                ),
-                                                wrappedCardShape
-                                            )
-                                            .drawBehind {
-                                                drawCircle(
-                                                    brush = Brush.radialGradient(
-                                                        colors = listOf(
-                                                            primaryColor.copy(alpha = if (isDark) 0.22f else 0.14f),
-                                                            Color.Transparent
-                                                        ),
-                                                        center = Offset(size.width * 0.85f, size.height * 0.18f),
-                                                        radius = size.width * 0.85f
-                                                    ),
-                                                    radius = size.width * 0.85f,
-                                                    center = Offset(size.width * 0.85f, size.height * 0.18f)
-                                                )
-                                            }
-                                            .border(1.dp, cardBorder, wrappedCardShape)
-                                    }
-                                }
+                                .weight(1f)
+                                .height(174.dp)
+                                .clip(bentoShape)
+                                .background(bentoBg, bentoShape)
+                                .border(1.dp, bentoBorder, bentoShape)
                                 .clickable {
                                     if (isWrappedDataReady) navController.navigate("wrapped")
                                     else navController.navigate("mixes")
@@ -1519,58 +1065,68 @@ fun HomeScreen(
                             ) {
                                 Text(
                                     text = stringResource(R.string.wrapped_and_mix),
-                                    color = bentoSub,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    color = bentoFg,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-
-                                Text(
-                                    text = stringResource(R.string.listen_your_recap),
-                                    color = bentoFg,
-                                    fontSize = 19.sp,
-                                    lineHeight = 23.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = (-0.4).sp,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (previewThumbs.isNotEmpty()) {
+                                        previewThumbs.forEach { thumb ->
+                                            AsyncImage(
+                                                model = thumb,
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .size(42.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(Color.White.copy(alpha = 0.08f))
+                                            )
+                                        }
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.music_note),
+                                                contentDescription = null,
+                                                tint = bentoFg,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
+                                    }
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.open_wrapped),
+                                        text = stringResource(R.string.listen_your_recap),
                                         color = bentoSub,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 14.sp,
+                                        fontWeight = FontWeight.Medium
                                     )
-                                    Spacer(Modifier.width(6.dp))
                                     Box(
                                         modifier = Modifier
-                                            .size(34.dp)
+                                            .size(32.dp)
                                             .clip(CircleShape)
-                                            .background(
-                                                if (isSoft) SoftPalette.ink(isDark)
-                                                else if (isDark) Color.White else Color(0xFF111318),
-                                                CircleShape
-                                            ),
+                                            .background(bentoFg.copy(alpha = 0.14f), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.play),
                                             contentDescription = stringResource(R.string.open_wrapped),
-                                            tint = if (isSoft) {
-                                                if (isDark) Color(0xFF131A33) else Color.White
-                                            } else {
-                                                if (isDark) Color(0xFF0A0C10) else Color.White
-                                            },
+                                            tint = bentoFg,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -1578,37 +1134,21 @@ fun HomeScreen(
                             }
                         }
 
-                        // Kanan: Level (Atas) + Streak (Bawah) bertumpuk
+                        // Kolom Kanan: Level Ikon Musik (GIF Sayap) + Streak Harian
                         Column(
                             modifier = Modifier
-                                .weight(0.95f)
-                                .fillMaxHeight(),
+                                .weight(1f)
+                                .height(174.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // Atas Kanan: Kartu Level (ketuk ke Profil)
+                            // Atas: Kartu Level & Ikon Musik (GIF sayap)
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f)
-                                    .let { mod ->
-                                        if (isSoft) {
-                                            mod.softNeo(
-                                                fill = if (isDark) SoftPalette.PastelsDark[2] else SoftPalette.SkyBlue,
-                                                ink = SoftPalette.ink(isDark),
-                                                corner = 20.dp,
-                                                border = 2.5.dp,
-                                                shadow = 4.dp
-                                            )
-                                        } else {
-                                            mod
-                                                .clip(rightCardShape)
-                                                .background(
-                                                    Brush.verticalGradient(listOf(cardBgStart, cardBgEnd)),
-                                                    rightCardShape
-                                                )
-                                                .border(1.dp, cardBorder, rightCardShape)
-                                        }
-                                    }
+                                    .clip(bentoShape)
+                                    .background(bentoBg, bentoShape)
+                                    .border(1.dp, bentoBorder, bentoShape)
                                     .clickable {
                                         val startDestId = navController.graph.startDestinationId
                                         navController.navigate(Screens.Profile.route) {
@@ -1628,7 +1168,7 @@ fun HomeScreen(
                                         level = journeyState.levelSpec.level,
                                         staticResId = journeyState.levelSpec.drawableResId,
                                         contentDescription = "Level ${journeyState.levelSpec.level}",
-                                        modifier = Modifier.size(36.dp),
+                                        modifier = Modifier.size(40.dp),
                                         contentScale = ContentScale.Fit
                                     )
                                     Column(
@@ -1636,17 +1176,9 @@ fun HomeScreen(
                                         verticalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
                                         Text(
-                                            text = "Lv.${journeyState.levelSpec.level}",
-                                            style = MaterialTheme.typography.labelSmall.tabularNumbers(),
-                                            color = bentoSub,
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1
-                                        )
-                                        Text(
-                                            text = journeyState.levelSpec.title,
+                                            text = "Lv.${journeyState.levelSpec.level} • ${journeyState.levelSpec.title}",
                                             color = bentoFg,
-                                            fontSize = 13.sp,
+                                            fontSize = 12.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -1654,68 +1186,30 @@ fun HomeScreen(
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(4.dp)
+                                                .height(5.dp)
                                                 .clip(CircleShape)
-                                                .background(
-                                                    if (isDark) Color.White.copy(alpha = 0.12f)
-                                                    else Color.Black.copy(alpha = 0.10f)
-                                                )
+                                                .background(bentoFg.copy(alpha = 0.14f))
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .fillMaxWidth(journeyState.xpProgressFraction.coerceIn(0.06f, 1f))
-                                                    .height(4.dp)
+                                                    .fillMaxWidth(journeyState.xpProgressFraction.coerceIn(0.05f, 1f))
+                                                    .height(5.dp)
                                                     .clip(CircleShape)
-                                                    .background(
-                                                        if (isSoft) SoftPalette.ink(isDark)
-                                                        else if (isDark) Color.White else Color(0xFF14161C)
-                                                    )
+                                                    .background(bentoFg)
                                             )
                                         }
                                     }
                                 }
                             }
 
-                            // Bawah Kanan: Kartu Streak (ketuk buka detail Streak)
+                            // Bawah: Kartu Streak Harian (ketuk untuk buka detail Terpanjang / Total / Pemulihan)
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f)
-                                    .let { mod ->
-                                        if (isSoft) {
-                                            mod.softNeo(
-                                                fill = if (isDark) SoftPalette.PastelsDark[5] else SoftPalette.Peach,
-                                                ink = SoftPalette.ink(isDark),
-                                                corner = 20.dp,
-                                                border = 2.5.dp,
-                                                shadow = 4.dp
-                                            )
-                                        } else {
-                                            mod
-                                                .clip(rightCardShape)
-                                                .background(
-                                                    Brush.verticalGradient(listOf(cardBgStart, cardBgEnd)),
-                                                    rightCardShape
-                                                )
-                                                .drawBehind {
-                                                    drawCircle(
-                                                        brush = Brush.radialGradient(
-                                                            colors = listOf(
-                                                                activeTier.glowColor.copy(
-                                                                    alpha = if (streakState.currentStreak > 0) 0.24f else 0.08f
-                                                                ),
-                                                                Color.Transparent
-                                                            ),
-                                                            center = Offset(size.height * 0.45f, size.height * 0.5f),
-                                                            radius = size.height * 0.95f
-                                                        ),
-                                                        radius = size.height * 0.95f,
-                                                        center = Offset(size.height * 0.45f, size.height * 0.5f)
-                                                    )
-                                                }
-                                                .border(1.dp, cardBorder, rightCardShape)
-                                        }
-                                    }
+                                    .clip(bentoShape)
+                                    .background(bentoBg, bentoShape)
+                                    .border(1.dp, bentoBorder, bentoShape)
                                     .clickable { showHomeStreakModal = true }
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
@@ -1732,20 +1226,19 @@ fun HomeScreen(
                                     )
                                     Column(
                                         modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
                                         Text(
                                             text = stringResource(R.string.streak_label),
                                             color = bentoSub,
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontWeight = FontWeight.Medium,
                                             maxLines = 1
                                         )
                                         Text(
                                             text = stringResource(R.string.streak_days_count, streakState.currentStreak),
-                                            style = MaterialTheme.typography.titleSmall.tabularNumbers(),
                                             color = bentoFg,
-                                            fontSize = 15.sp,
+                                            fontSize = 14.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -1805,7 +1298,7 @@ fun HomeScreen(
                     }
                 }
 
-                // 5. "Lanjutkan mendengarkan" (Keep Listening)
+                // 5. "Lanjutkan" (Keep Listening) directly below ChipsRow matching the reference video
                 keepListening?.takeIf { it.isNotEmpty() }?.let { keepListeningList ->
                     item(key = "keep_listening_top_title") {
                         NavigationTitle(
@@ -1815,63 +1308,14 @@ fun HomeScreen(
                     }
 
                     item(key = "keep_listening_top_list") {
-                        if (homeLayoutMode == HomeLayoutMode.LIST) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .animateItem()
-                            ) {
-                                keepListeningList.take(8).forEach { item ->
-                                    localListItem(item)
-                                }
-                            }
-                        } else {
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                modifier = Modifier.animateItem()
-                            ) {
-                                items(keepListeningList, key = { "top_keep_${it.id}" }) { item ->
-                                    FloatingCoverItem(
-                                        item = item,
-                                        isDark = isDark,
-                                        isActive = when (item) {
-                                            is Song -> item.id == mediaMetadata?.id
-                                            is Album -> item.id == mediaMetadata?.album?.id
-                                            else -> false
-                                        },
-                                        onClick = {
-                                            when (item) {
-                                                is Song -> if (item.id == mediaMetadata?.id) {
-                                                    playerConnection.togglePlayPause()
-                                                } else {
-                                                    playerConnection.playQueue(YouTubeQueue.radio(item.toMediaMetadata()))
-                                                }
-                                                is Album -> navController.navigate("album/${item.id}")
-                                                is Artist -> navController.navigate("artist/${item.id}")
-                                                is Playlist -> {
-                                                    val browseId = item.playlist.browseId
-                                                    if (item.songCount == 0 && !browseId.isNullOrBlank()) {
-                                                        navController.navigate("online_playlist/${browseId.removePrefix("VL")}")
-                                                    } else {
-                                                        navController.navigate("local_playlist/${item.id}")
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            menuState.show {
-                                                when (item) {
-                                                    is Song -> SongMenu(originalSong = item, navController = navController, onDismiss = menuState::dismiss)
-                                                    is Album -> AlbumMenu(originalAlbum = item, navController = navController, onDismiss = menuState::dismiss)
-                                                    is Artist -> ArtistMenu(originalArtist = item, coroutineScope = scope, onDismiss = menuState::dismiss)
-                                                    is Playlist -> PlaylistMenu(playlist = item, coroutineScope = scope, onDismiss = menuState::dismiss)
-                                                }
-                                            }
-                                        }
-                                    )
-                                }
+                        LazyRow(
+                            contentPadding = WindowInsets.systemBars
+                                .only(WindowInsetsSides.Horizontal)
+                                .asPaddingValues(),
+                            modifier = Modifier.animateItem()
+                        ) {
+                            items(keepListeningList, key = { "top_keep_${it.id}" }) {
+                                localGridItem(it)
                             }
                         }
                     }
@@ -2864,104 +2308,6 @@ item(key = "speed_dial_shuffle") {
         )
 
 
-    }
-}
-
-/** Cover album murni melayang (12dp) tanpa card; judul & artis langsung di bawahnya. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun FloatingCoverItem(
-    item: LocalItem,
-    isDark: Boolean,
-    isActive: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-) {
-    val coverSize = 140.dp
-    val shape = RoundedCornerShape(12.dp)
-    val fg = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-    val sub = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
-    val title = when (item) {
-        is Song -> item.song.title
-        is Album -> item.album.title
-        is Artist -> item.artist.name
-        is Playlist -> item.playlist.name
-    }
-    val subtitle = when (item) {
-        is Song -> item.artists.joinToString { it.name }
-        is Album -> item.artists.joinToString { it.name }
-        is Artist -> stringResource(R.string.artists)
-        is Playlist -> stringResource(R.string.playlists)
-    }
-    Column(
-        modifier = Modifier
-            .width(coverSize)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(coverSize)
-                .clip(shape)
-                .background(fg.copy(alpha = 0.08f)),
-            contentAlignment = Alignment.Center
-        ) {
-            when (item) {
-                is Playlist -> PlaylistThumbnail(
-                    thumbnails = item.thumbnails,
-                    size = coverSize,
-                    placeHolder = {
-                        Icon(
-                            painter = painterResource(R.drawable.queue_music),
-                            contentDescription = null,
-                            tint = sub,
-                            modifier = Modifier.size(32.dp)
-                        )
-                    },
-                    shape = shape
-                )
-                else -> {
-                    val thumbUrl = when (item) {
-                        is Song -> item.song.thumbnailUrl
-                        is Album -> item.album.thumbnailUrl
-                        is Artist -> item.artist.thumbnailUrl
-                        is Playlist -> null
-                    }
-                    if (!thumbUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = thumbUrl,
-                            contentDescription = title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Icon(
-                            painter = painterResource(R.drawable.music_note),
-                            contentDescription = null,
-                            tint = sub,
-                            modifier = Modifier.size(32.dp)
-                        )
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = title,
-            color = if (isActive) MaterialTheme.colorScheme.primary else fg,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (subtitle.isNotBlank()) {
-            Text(
-                text = subtitle,
-                color = sub,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
     }
 }
 

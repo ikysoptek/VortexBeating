@@ -19,7 +19,6 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Bundle
-import android.view.View
 import android.widget.RemoteViews
 import coil3.ImageLoader
 import coil3.request.ImageRequest
@@ -32,7 +31,6 @@ import com.ikyvortex.vortexmusic.db.MusicDatabase
 import com.ikyvortex.vortexmusic.ui.utils.resolveArtworkUrl
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -42,11 +40,6 @@ class VortexMusicWidgetManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: MusicDatabase
 ) {
-    private data class RecentWidgetSong(
-        val songId: String,
-        val bitmap: Bitmap
-    )
-
     private val imageLoader by lazy {
         ImageLoader.Builder(context)
             .crossfade(false)
@@ -58,9 +51,6 @@ class VortexMusicWidgetManager @Inject constructor(
     private var cachedGlassBackdropFull: Bitmap? = null
     private var cachedGlassBackdropWide: Bitmap? = null
     private var cachedGlassBackdropSquare: Bitmap? = null
-    private var cachedMiCardBackdrop: Bitmap? = null
-    private var cachedRecentSongs: List<RecentWidgetSong> = emptyList()
-    private var lastRecentSongsFetchMs: Long = 0L
 
     suspend fun updateWidgets(
         title: String,
@@ -76,8 +66,7 @@ class VortexMusicWidgetManager @Inject constructor(
 
         val albumArt: Bitmap?
 
-        val artworkChanged = normalizedArtworkUri != cachedArtworkUri || cachedAlbumArt == null
-        if (!artworkChanged && normalizedArtworkUri != null) {
+        if (normalizedArtworkUri != null && normalizedArtworkUri == cachedArtworkUri && cachedAlbumArt != null) {
             albumArt = cachedAlbumArt
         } else {
             albumArt = normalizedArtworkUri?.let { loadAlbumArt(it, 360) }
@@ -86,7 +75,6 @@ class VortexMusicWidgetManager @Inject constructor(
             cachedGlassBackdropFull = renderLiquidGlassBackdrop(albumArt, width = 640, height = 310, cornerRadius = 68f)
             cachedGlassBackdropWide = renderLiquidGlassBackdrop(albumArt, width = 680, height = 164, cornerRadius = 82f)
             cachedGlassBackdropSquare = renderLiquidGlassBackdrop(albumArt, width = 340, height = 340, cornerRadius = 72f)
-            cachedMiCardBackdrop = renderMiCardBackdrop(albumArt, width = 640, height = 320, cornerRadius = 56f)
         }
 
         val glassBackdropFull = cachedGlassBackdropFull
@@ -101,12 +89,8 @@ class VortexMusicWidgetManager @Inject constructor(
             ?: renderLiquidGlassBackdrop(albumArt, width = 340, height = 340, cornerRadius = 72f).also {
                 cachedGlassBackdropSquare = it
             }
-        val miCardBackdrop = cachedMiCardBackdrop
-            ?: renderMiCardBackdrop(albumArt, width = 640, height = 320, cornerRadius = 56f).also {
-                cachedMiCardBackdrop = it
-            }
 
-        // 1. Update main music player widgets (restored Liquid Glass Capsule)
+        // 1. Update main music player widgets
         val componentName = ComponentName(context, MusicWidgetReceiver::class.java)
         val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
         if (widgetIds.isNotEmpty()) {
@@ -117,7 +101,6 @@ class VortexMusicWidgetManager @Inject constructor(
                     title,
                     artist,
                     albumArt,
-                    glassBackdropWide,
                     isPlaying,
                     isLiked,
                     duration,
@@ -186,31 +169,6 @@ class VortexMusicWidgetManager @Inject constructor(
             )
             liquidGlassWideWidgetIds.forEach { widgetId ->
                 appWidgetManager.updateAppWidget(widgetId, wideViews)
-            }
-        }
-
-        // 6. Update Mi Music Modern Card (4x2) widgets
-        val miCardComponentName = ComponentName(context, MiCardWidgetReceiver::class.java)
-        val miCardWidgetIds = appWidgetManager.getAppWidgetIds(miCardComponentName)
-        if (miCardWidgetIds.isNotEmpty()) {
-            val now = System.currentTimeMillis()
-            if (artworkChanged || cachedRecentSongs.isEmpty() || now - lastRecentSongsFetchMs > 15_000L) {
-                cachedRecentSongs = loadRecentSongsForMiCard()
-                lastRecentSongsFetchMs = now
-            }
-            val miCardViews = createMiCardRemoteViews(
-                title = title,
-                artist = artist,
-                albumArt = albumArt,
-                backdrop = miCardBackdrop,
-                recentSongs = cachedRecentSongs,
-                isPlaying = isPlaying,
-                isLiked = isLiked,
-                duration = duration,
-                currentPosition = currentPosition
-            )
-            miCardWidgetIds.forEach { widgetId ->
-                appWidgetManager.updateAppWidget(widgetId, miCardViews)
             }
         }
     }
@@ -605,7 +563,6 @@ class VortexMusicWidgetManager @Inject constructor(
         title: String,
         artist: String,
         albumArt: Bitmap?,
-        backdropWide: Bitmap,
         isPlaying: Boolean,
         isLiked: Boolean,
         duration: Long,
@@ -615,11 +572,14 @@ class VortexMusicWidgetManager @Inject constructor(
         val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
 
         return when {
-            minWidth in 1..159 && minHeight in 1..99 -> {
+            minWidth < 180 && minHeight < 100 -> {
                 createCompactSquareRemoteViews(albumArt, isPlaying)
             }
+            minWidth >= 180 && minHeight < 100 -> {
+                createCompactWideRemoteViews(title, artist, albumArt, isPlaying, isLiked)
+            }
             else -> {
-                createRemoteViews(title, artist, albumArt, backdropWide, isPlaying, isLiked, duration, currentPosition)
+                createRemoteViews(title, artist, albumArt, isPlaying, isLiked, duration, currentPosition)
             }
         }
     }
@@ -628,7 +588,6 @@ class VortexMusicWidgetManager @Inject constructor(
         title: String,
         artist: String,
         albumArt: Bitmap?,
-        backdropWide: Bitmap,
         isPlaying: Boolean,
         isLiked: Boolean,
         duration: Long = 0,
@@ -636,28 +595,28 @@ class VortexMusicWidgetManager @Inject constructor(
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_music_player)
 
-        views.setImageViewBitmap(R.id.widget_backdrop, backdropWide)
         views.setTextViewText(R.id.widget_song_title, title)
         views.setTextViewText(R.id.widget_artist_name, artist)
 
-        val progressFraction = if (duration > 0) {
-            (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-        } else 0f
+        if (albumArt != null) {
+            val roundedAlbumArt = getRoundedCornerBitmap(albumArt, 48f)
+            views.setImageViewBitmap(R.id.widget_album_art, roundedAlbumArt)
+        } else {
+            views.setImageViewBitmap(R.id.widget_album_art, getRoundedDefaultIcon(48f))
+        }
 
-        val discBitmap = renderCircularGlassDisc(
-            sourceArt = albumArt ?: getRoundedDefaultIcon(0f),
-            progressFraction = progressFraction
-        )
-        views.setImageViewBitmap(R.id.widget_album_art, discBitmap)
-
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_black else R.drawable.ic_widget_play_black
+        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_dark else R.drawable.ic_widget_play_dark
         views.setImageViewResource(R.id.widget_play_pause, playPauseIcon)
 
         val likeIcon = if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav
         views.setImageViewResource(R.id.widget_like_button, likeIcon)
 
-        val progress = (progressFraction * 10000).toInt().coerceIn(0, 10000)
-        views.setProgressBar(R.id.widget_progress, 10000, progress, false)
+        if (duration > 0) {
+            val level = ((currentPosition.toDouble() / duration.toDouble()) * 10000).toInt()
+            views.setInt(R.id.widget_progress_fill, "setImageLevel", level)
+        } else {
+            views.setInt(R.id.widget_progress_fill, "setImageLevel", 0)
+        }
 
         views.setOnClickPendingIntent(R.id.widget_album_art, getOpenAppIntent())
         views.setOnClickPendingIntent(R.id.widget_play_pause, getPlayPauseIntent())
@@ -666,195 +625,6 @@ class VortexMusicWidgetManager @Inject constructor(
         views.setOnClickPendingIntent(R.id.widget_like_button, getLikeIntent())
 
         return views
-    }
-
-    private suspend fun loadRecentSongsForMiCard(): List<RecentWidgetSong> {
-        return withContext(Dispatchers.IO) {
-            runCatching {
-                val recentEvents = database.events().first()
-                val uniqueSongs = recentEvents
-                    .map { it.song }
-                    .distinctBy { it.song.id }
-                    .take(4)
-
-                uniqueSongs.map { song ->
-                    val artUrl = resolveArtworkUrl(song.song.thumbnailUrl)
-                    val bmp = artUrl?.let { loadAlbumArt(it, 160) }
-                    val rounded = if (bmp != null) {
-                        getRoundedCornerBitmap(bmp, 28f)
-                    } else {
-                        getRoundedDefaultIcon(28f)
-                    }
-                    RecentWidgetSong(songId = song.song.id, bitmap = rounded)
-                }
-            }.getOrElse { emptyList() }
-        }
-    }
-
-    private fun renderMiCardBackdrop(
-        albumArt: Bitmap?,
-        width: Int,
-        height: Int,
-        cornerRadius: Float
-    ): Bitmap {
-        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-        val inset = 2f
-        val rect = RectF(inset, inset, width - inset, height - inset)
-        val clipPath = Path().apply {
-            addRoundRect(rect, cornerRadius, cornerRadius, Path.Direction.CW)
-        }
-
-        canvas.save()
-        canvas.clipPath(clipPath)
-
-        // Rich Mi Music modern dark card base
-        val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, width.toFloat(), height.toFloat(),
-                intArrayOf(
-                    Color.argb(242, 26, 32, 48),
-                    Color.argb(245, 17, 22, 34),
-                    Color.argb(248, 11, 15, 25)
-                ),
-                floatArrayOf(0f, 0.55f, 1f),
-                Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawRect(rect, basePaint)
-
-        // Ambient blurred album color wash
-        if (albumArt != null) {
-            try {
-                val tiny = Bitmap.createScaledBitmap(albumArt, 20, 14, true)
-                val blurred = Bitmap.createScaledBitmap(tiny, width, height, true)
-                val artPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                    alpha = 68
-                }
-                canvas.drawBitmap(blurred, 0f, 0f, artPaint)
-                if (blurred != tiny) blurred.recycle()
-                if (tiny != albumArt) tiny.recycle()
-            } catch (_: Exception) {
-            }
-        }
-
-        // Top soft sheen
-        val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, 0f, height * 0.45f,
-                intArrayOf(
-                    Color.argb(34, 255, 255, 255),
-                    Color.TRANSPARENT
-                ),
-                floatArrayOf(0f, 1f),
-                Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawRect(rect, sheenPaint)
-        canvas.restore()
-
-        // Crisp subtle card border
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2.4f
-            shader = LinearGradient(
-                0f, 0f, width.toFloat(), height.toFloat(),
-                intArrayOf(
-                    Color.argb(120, 255, 255, 255),
-                    Color.argb(60, 148, 163, 184),
-                    Color.argb(95, 255, 255, 255)
-                ),
-                floatArrayOf(0f, 0.5f, 1f),
-                Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawRoundRect(rect, cornerRadius, cornerRadius, borderPaint)
-
-        return output
-    }
-
-    private fun createMiCardRemoteViews(
-        title: String,
-        artist: String,
-        albumArt: Bitmap?,
-        backdrop: Bitmap,
-        recentSongs: List<RecentWidgetSong>,
-        isPlaying: Boolean,
-        isLiked: Boolean,
-        duration: Long,
-        currentPosition: Long
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_mi_music_card)
-
-        views.setImageViewBitmap(R.id.widget_mi_card_backdrop, backdrop)
-        views.setTextViewText(R.id.widget_mi_song_title, title)
-        views.setTextViewText(R.id.widget_mi_artist_name, artist)
-
-        val artBitmap = if (albumArt != null) {
-            getRoundedCornerBitmap(albumArt, 44f)
-        } else {
-            getRoundedDefaultIcon(44f)
-        }
-        views.setImageViewBitmap(R.id.widget_mi_album_art, artBitmap)
-
-        val playPauseIcon = if (isPlaying) R.drawable.ic_widget_pause_black else R.drawable.ic_widget_play_black
-        views.setImageViewResource(R.id.widget_mi_play_pause, playPauseIcon)
-
-        val likeIcon = if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav
-        views.setImageViewResource(R.id.widget_mi_like_button, likeIcon)
-
-        val progress = if (duration > 0) {
-            ((currentPosition.toDouble() / duration.toDouble()) * 10000).toInt().coerceIn(0, 10000)
-        } else 0
-        views.setProgressBar(R.id.widget_mi_progress, 10000, progress, false)
-
-        val openAppIntent = getOpenAppIntent()
-        views.setOnClickPendingIntent(R.id.widget_mi_album_art, openAppIntent)
-        views.setOnClickPendingIntent(R.id.widget_mi_play_pause, getPlayPauseIntent())
-        views.setOnClickPendingIntent(R.id.widget_mi_previous, getPreviousIntent())
-        views.setOnClickPendingIntent(R.id.widget_mi_next, getNextIntent())
-        views.setOnClickPendingIntent(R.id.widget_mi_like_button, getLikeIntent())
-        views.setOnClickPendingIntent(R.id.widget_mi_search_bar, openAppIntent)
-
-        val slotIds = intArrayOf(
-            R.id.widget_mi_recent_1,
-            R.id.widget_mi_recent_2,
-            R.id.widget_mi_recent_3,
-            R.id.widget_mi_recent_4
-        )
-        if (recentSongs.isNotEmpty()) {
-            views.setViewVisibility(R.id.widget_mi_recent_row, View.VISIBLE)
-            views.setViewVisibility(R.id.widget_mi_search_bar, View.GONE)
-            slotIds.forEachIndexed { index, viewId ->
-                val item = recentSongs.getOrNull(index)
-                if (item != null) {
-                    views.setViewVisibility(viewId, View.VISIBLE)
-                    views.setImageViewBitmap(viewId, item.bitmap)
-                    views.setOnClickPendingIntent(viewId, getMiCardPlaySongIntent(item.songId, index))
-                } else {
-                    views.setViewVisibility(viewId, View.INVISIBLE)
-                    views.setOnClickPendingIntent(viewId, openAppIntent)
-                }
-            }
-        } else {
-            views.setViewVisibility(R.id.widget_mi_recent_row, View.GONE)
-            views.setViewVisibility(R.id.widget_mi_search_bar, View.VISIBLE)
-        }
-
-        return views
-    }
-
-    private fun getMiCardPlaySongIntent(songId: String, slotIndex: Int): PendingIntent {
-        val intent = Intent(context, MiCardWidgetReceiver::class.java).apply {
-            action = MiCardWidgetReceiver.ACTION_MI_CARD_PLAY_SONG
-            putExtra(MiCardWidgetReceiver.EXTRA_SONG_ID, songId)
-        }
-        return PendingIntent.getBroadcast(
-            context,
-            310 + slotIndex,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
     }
 
     private suspend fun loadAlbumArt(artworkUri: String, size: Int = 360): Bitmap? {

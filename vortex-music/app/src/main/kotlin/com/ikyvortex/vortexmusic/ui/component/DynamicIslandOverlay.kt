@@ -981,7 +981,7 @@ internal fun DynamicIslandSmallContent(
     val islandSans = if (islandSoft) com.ikyvortex.vortexmusic.ui.theme.SoftSansFont else FontFamily.SansSerif
     val islandLyricFont = if (islandSoft) com.ikyvortex.vortexmusic.ui.theme.SoftLyricFont else FontFamily.SansSerif
     val configuration = LocalConfiguration.current
-    val pillWidth = (configuration.screenWidthDp.dp * 0.94f).coerceIn(312.dp, 412.dp)
+    val pillWidth = (configuration.screenWidthDp.dp * 0.96f).coerceIn(336.dp, 430.dp)
 
     val activeLyricIdx = lyricLines.activeIndexAt(lyricPositionMs)
     val activeLyricLine = if (lyricLines.isNotEmpty() && activeLyricIdx >= 0) {
@@ -1019,7 +1019,7 @@ internal fun DynamicIslandSmallContent(
     Box(
         modifier = Modifier
             .width(pillWidth)
-            .height(64.dp)
+            .height(68.dp)
             .combinedClickable(
                 onClick = onTap,
                 onLongClick = onLongPress
@@ -1156,7 +1156,7 @@ internal fun DynamicIslandSmallContent(
                                 } else null,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false)
                             ),
-                            dimAlpha = 0.44f,
+                            dimAlpha = 0.30f,
                             brightColor = if (islandSoft) islandFg else Color.White,
                             maxLines = 1,
                             softWrap = false,
@@ -1290,7 +1290,7 @@ internal fun DynamicIslandMediumContent(
     val islandSans = if (islandSoft) com.ikyvortex.vortexmusic.ui.theme.SoftSansFont else FontFamily.SansSerif
     val islandLyricFont = if (islandSoft) com.ikyvortex.vortexmusic.ui.theme.SoftLyricFont else FontFamily.SansSerif
     val configuration = LocalConfiguration.current
-    val cardWidth = (configuration.screenWidthDp.dp * 0.96f).coerceIn(352.dp, 448.dp)
+    val cardWidth = (configuration.screenWidthDp.dp * 0.97f).coerceIn(360.dp, 460.dp)
 
     val safeDuration = duration.coerceAtLeast(1L)
     val progress = (position.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
@@ -1305,18 +1305,18 @@ internal fun DynamicIslandMediumContent(
     Box(
         modifier = Modifier
             .width(cardWidth)
-            .height(128.dp)
+            .height(146.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 15.dp),
+                .padding(start = 12.dp, end = 10.dp, top = 12.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // SISI KIRI (40%): Cover album kotak membulat, judul lagu, nama artis, & kontrol utama (Prev, Play/Pause, Next)
             Column(
                 modifier = Modifier
-                    .weight(0.40f)
+                    .weight(0.43f)
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -1485,7 +1485,7 @@ internal fun DynamicIslandMediumContent(
             // Garis pemisah vertikal tipis transparan di tengah
             Box(
                 modifier = Modifier
-                    .padding(horizontal = 10.dp)
+                    .padding(horizontal = 8.dp)
                     .width(1.dp)
                     .fillMaxHeight(0.82f)
                     .background(
@@ -1503,7 +1503,7 @@ internal fun DynamicIslandMediumContent(
             // SISI KANAN (60%): Area lirik tersinkronisasi 2-3 baris dengan highlight baris aktif membungkus rapi
             Box(
                 modifier = Modifier
-                    .weight(0.60f)
+                    .weight(0.57f)
                     .fillMaxHeight()
                     .combinedClickable(
                         onClick = onCollapseToSmall,
@@ -1521,7 +1521,7 @@ internal fun DynamicIslandMediumContent(
                         label = "LandscapeSplitLyrics",
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(end = 30.dp)
+                            .padding(end = 26.dp)
                             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                             .drawWithContent {
                                 drawContent()
@@ -1580,11 +1580,11 @@ internal fun DynamicIslandMediumContent(
                                         } else null,
                                         platformStyle = PlatformTextStyle(includeFontPadding = false)
                                     ),
-                                    dimAlpha = 0.52f,
+                                    dimAlpha = 0.34f,
                                     brightColor = islandFg,
-                                    maxLines = 2,
+                                    maxLines = 3,
                                     softWrap = true,
-                                    overflow = TextOverflow.Clip
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 

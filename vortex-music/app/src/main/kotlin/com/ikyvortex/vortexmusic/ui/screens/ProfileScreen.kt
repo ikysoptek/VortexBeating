@@ -9,7 +9,6 @@ import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.media.MediaPlayer
 import android.net.Uri
-import android.os.Build
 import android.view.Surface
 import android.view.TextureView
 import android.widget.Toast
@@ -43,7 +42,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -81,9 +79,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -95,7 +90,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -147,9 +141,6 @@ import com.ikyvortex.vortexmusic.ui.component.ProfileShareCanvasData
 import com.ikyvortex.vortexmusic.ui.component.ProfileShareCanvasDialog
 import com.ikyvortex.vortexmusic.ui.component.StreakDetailModalDialog
 import com.ikyvortex.vortexmusic.ui.component.StreakFlameIcon
-import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
-import com.ikyvortex.vortexmusic.ui.utils.liquidGlassPill
-import com.ikyvortex.vortexmusic.ui.utils.obsidianGlassSurface
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -165,25 +156,6 @@ import kotlin.math.sin
 
 private fun formatDotNumber(value: Int): String {
     return NumberFormat.getIntegerInstance(Locale.getDefault()).format(value)
-}
-
-@Composable
-private fun Modifier.profileObsidianCard(
-    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(20.dp),
-    corner: androidx.compose.ui.unit.Dp = 20.dp,
-    isHighlighted: Boolean = false,
-    accentCyan: Boolean = false,
-): Modifier {
-    return if (com.ikyvortex.vortexmusic.ui.theme.SoftMap.active) {
-        val fallbackBrush = Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
-        this.softProfileCard(fallbackBrush, shape, corner)
-    } else {
-        this.obsidianGlassSurface(
-            shape = shape,
-            isHighlighted = isHighlighted,
-            accentCyan = accentCyan,
-        )
-    }
 }
 
 private suspend fun copyPickedMediaToInternalFile(
@@ -381,51 +353,54 @@ fun ProfileScreen(
     val periodMinutes = ((periodSeconds % 3600L) / 60L).toInt()
 
     val bottomPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
-    val isSoftProfile = com.ikyvortex.vortexmusic.ui.theme.SoftMap.active
-    val isDarkProfile = !com.ikyvortex.vortexmusic.ui.theme.SoftMap.light
-    val cyanAccent = if (isDarkProfile) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
-    val obsidianTextPrimary = if (isSoftProfile) com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
-    else if (isDarkProfile) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-    val obsidianTextMuted = if (isSoftProfile) com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF9EA4B0L)
-    else if (isDarkProfile) VortexObsidianGlass.MutedSlate else Color(0xFF475569)
+
+    val cardBgBrush = Brush.verticalGradient(
+        colors = listOf(
+            com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF141519L),
+            com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF0C0D10L),
+        )
+    )
+    val cardBorderBrush = Brush.linearGradient(
+        colors = listOf(
+            com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.16f),
+            com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.05f),
+            com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.12f),
+        )
+    )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                if (!isSoftProfile && isDarkProfile) Color.Transparent
-                else com.ikyvortex.vortexmusic.ui.theme.SoftMap.screenBg(0xFF050507)
-            )
+            .background(com.ikyvortex.vortexmusic.ui.theme.SoftMap.screenBg(0xFF050507))
             .drawBehind {
-                if (!isSoftProfile && isDarkProfile) {
-                    val w = size.width
-                    val h = size.height
-                    val wavePath = Path().apply {
-                        moveTo(0f, h * 0.16f)
-                        cubicTo(
-                            w * 0.35f, h * 0.10f,
-                            w * 0.58f, h * 0.02f,
-                            w * 0.78f, 0f
-                        )
-                        lineTo(w, 0f)
-                        lineTo(w, h * 0.24f)
-                        cubicTo(
-                            w * 0.65f, h * 0.20f,
-                            w * 0.30f, h * 0.23f,
-                            0f, h * 0.16f
-                        )
-                        close()
-                    }
-                    drawPath(
-                        path = wavePath,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                VortexObsidianGlass.CyanNeon.copy(alpha = 0.06f),
-                                Color.Transparent,
-                            )
+                val w = size.width
+                val h = size.height
+
+                val wavePath = Path().apply {
+                    moveTo(0f, h * 0.18f)
+                    cubicTo(
+                        w * 0.35f, h * 0.12f,
+                        w * 0.55f, h * 0.02f,
+                        w * 0.72f, 0f
+                    )
+                    lineTo(w, 0f)
+                    lineTo(w, h * 0.28f)
+                    cubicTo(
+                        w * 0.65f, h * 0.22f,
+                        w * 0.30f, h * 0.26f,
+                        0f, h * 0.18f
+                    )
+                    close()
+                }
+                drawPath(
+                    path = wavePath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.035f),
+                            Color.Transparent,
                         )
                     )
-                }
+                )
             }
     ) {
         LazyColumn(
@@ -453,24 +428,26 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        ProfileWaveformLogoIcon(modifier = Modifier.size(30.dp))
+                        ProfileWaveformLogoIcon(modifier = Modifier.size(32.dp))
                         Text(
                             text = stringResource(R.string.profile),
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = obsidianTextPrimary,
-                            letterSpacing = (-0.45).sp
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
+                            letterSpacing = (-0.3).sp
                         )
                     }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
-                                .obsidianGlassSurface(shape = CircleShape)
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF14151AL), CircleShape)
+                                .border(1.dp, com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.14f), CircleShape)
                                 .clickable { showQuickToolsSheet = true }
                                 .testTag("profile_quick_tools_button"),
                             contentAlignment = Alignment.Center
@@ -478,26 +455,30 @@ fun ProfileScreen(
                             Icon(
                                 painter = painterResource(R.drawable.history),
                                 contentDescription = stringResource(R.string.profile_quick_tools_cd),
-                                tint = obsidianTextPrimary.copy(alpha = 0.92f),
-                                modifier = Modifier.size(18.dp)
+                                tint = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.9f),
+                                modifier = Modifier.size(19.dp)
                             )
                         }
 
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
-                                .obsidianGlassSurface(shape = CircleShape, accentCyan = true)
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF14151AL), CircleShape)
+                                .border(1.dp, com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.14f), CircleShape)
                                 .clickable { navController.navigate("settings") }
                                 .testTag("profile_settings_button"),
                             contentAlignment = Alignment.Center
                         ) {
-                            ProfileGearIcon(modifier = Modifier.size(19.dp))
+                            ProfileGearIcon(modifier = Modifier.size(20.dp))
                         }
 
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
-                                .obsidianGlassSurface(shape = CircleShape)
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF14151AL), CircleShape)
+                                .border(1.dp, com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.14f), CircleShape)
                                 .clickable { showShareCanvasDialog = true }
                                 .testTag("profile_share_button"),
                             contentAlignment = Alignment.Center
@@ -505,301 +486,36 @@ fun ProfileScreen(
                             Icon(
                                 painter = painterResource(R.drawable.share),
                                 contentDescription = stringResource(R.string.profile_share_stats_cd),
-                                tint = if (isSoftProfile) obsidianTextPrimary else cyanAccent,
-                                modifier = Modifier.size(18.dp)
+                                tint = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
                 }
             }
 
-            // Clean Monochrome: avatar tengah + ambient blur redup, nama, badge, @handle, bio
-            item(key = "profile_clean_header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 10.dp)
-                        .testTag("profile_banner_container"),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(132.dp)
-                            .clickable { showEditProfileDialog = true }
-                            .testTag("profile_avatar_box"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (localAvatarUri.isNotBlank()) {
-                            AsyncImage(
-                                model = localAvatarUri,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(120.dp)
-                                    .alpha(0.20f)
-                                    .blur(36.dp)
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(120.dp)
-                                    .background(
-                                        Brush.radialGradient(
-                                            listOf(obsidianTextPrimary.copy(alpha = 0.10f), Color.Transparent)
-                                        ),
-                                        CircleShape
-                                    )
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(100.dp)
-                                .clip(CircleShape)
-                                .background(obsidianTextPrimary.copy(alpha = 0.08f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (localAvatarUri.isNotBlank()) {
-                                AsyncImage(
-                                    model = localAvatarUri,
-                                    contentDescription = "Avatar Profil",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                EmptyAvatarSilhouetteIcon(modifier = Modifier.size(44.dp))
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(end = 10.dp, bottom = 10.dp)
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF181B24), CircleShape)
-                                .clickable { showEditProfileDialog = true }
-                                .testTag("profile_edit_button"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.edit),
-                                contentDescription = stringResource(R.string.profile_edit_title),
-                                tint = Color.White,
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(6.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.clickable { showEditProfileDialog = true }
-                    ) {
-                        Text(
-                            text = displayName,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = obsidianTextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        VerifiedSealBadgeIcon(modifier = Modifier.size(18.dp))
-                    }
-                    Text(
-                        text = displayHandle,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = obsidianTextMuted,
-                        maxLines = 1
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = if (localBio.isBlank() || localBio == "Belum ada bio") stringResource(R.string.profile_no_bio) else localBio,
-                        fontSize = 12.5.sp,
-                        color = obsidianTextMuted,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 24.dp)
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable {
-                                bannerMediaPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                                )
-                            }
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                            .testTag("profile_upload_banner_button")
-                    ) {
-                        Text(
-                            text = if (localBannerUri.isBlank()) stringResource(R.string.profile_banner_photo_video) else if (localBannerIsVideo) stringResource(R.string.profile_change_video) else stringResource(R.string.profile_change_banner),
-                            fontSize = 11.sp,
-                            color = obsidianTextMuted.copy(alpha = 0.8f)
-                        )
-                    }
-                }
-            }
-
-            // Statistik typographic: 1 baris polos dipisah garis vertikal tipis
-            item(key = "profile_typo_stats") {
-                val sepColor = obsidianTextPrimary.copy(alpha = 0.16f)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = "${effectiveStreakDays} " + stringResource(R.string.streak_days_count, effectiveStreakDays).substringAfter(" "),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = obsidianTextPrimary,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { showStreakModal = true }
-                            .padding(horizontal = 14.dp, vertical = 4.dp)
-                            .testTag("profile_streak_card")
-                    )
-                    Box(Modifier.width(1.dp).height(18.dp).background(sepColor))
-                    Text(
-                        text = "${formatDotNumber(journeyState.totalHours)} " + stringResource(R.string.unit_hours),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = obsidianTextPrimary,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { showListeningDetailModal = true }
-                            .padding(horizontal = 14.dp, vertical = 4.dp)
-                            .testTag("profile_daily_record_card")
-                    )
-                    Box(Modifier.width(1.dp).height(18.dp).background(sepColor))
-                    Text(
-                        text = "${formatDotNumber(journeyState.totalSongsPlayed)} " + stringResource(R.string.songs),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = obsidianTextPrimary,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { showMonthlyRecordModal = true }
-                            .padding(horizontal = 14.dp, vertical = 4.dp)
-                            .testTag("profile_monthly_record_card")
-                    )
-                }
-            }
-
-            // Level & XP: 1 garis tipis 3dp putih/silver
-            item(key = "profile_thin_level") {
-                val thinProgress by animateFloatAsState(
-                    targetValue = journeyState.xpProgressFraction,
-                    animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-                    label = "profileThinXp"
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showLevelModal = true }
-                        .padding(vertical = 8.dp)
-                        .testTag("profile_level_card")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Lv.${levelSpec.level} ${levelSpec.title}",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = obsidianTextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "${formatDotNumber(journeyState.xp)} / ${formatDotNumber(journeyState.xpTargetForCurrentBanner)} XP",
-                            fontSize = 12.sp,
-                            color = obsidianTextMuted,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .clip(CircleShape)
-                            .background(obsidianTextPrimary.copy(alpha = 0.12f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(thinProgress.coerceIn(0.02f, 1f))
-                                .fillMaxHeight()
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFFCBD5E1), Color.White)
-                                            .map { c -> if (isDarkProfile) c else obsidianTextPrimary }
-                                    )
-                                )
-                        )
-                    }
-                }
-            }
-
-            if (false) item(key = "profile_identity_header") {
-                val cardShape = RoundedCornerShape(22.dp)
-                val useLightHeroText = localBannerUri.isNotBlank() || (isDarkProfile && !isSoftProfile)
-                val heroFg = if (useLightHeroText) Color.White else com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
-                val heroSub = if (useLightHeroText) Color(0xFFD0D5E0) else com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF64748BL)
-                val heroBio = if (useLightHeroText) Color(0xFF9EA4B0) else com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF64748BL)
-                val headerCardBrush = Brush.verticalGradient(
-                    colors = listOf(
-                        com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF171922L),
-                        com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF0E1016L)
-                    )
-                )
-
+            item(key = "profile_identity_header") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp)
-                        .let { mod ->
-                            if (isSoftProfile) {
-                                mod.softProfileCard(headerCardBrush, cardShape, 22.dp)
-                            } else {
-                                mod
-                                    .clip(cardShape)
-                                    .background(headerCardBrush, cardShape)
-                                    .border(
-                                        width = 1.dp,
-                                        color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(
-                                            alpha = if (isDarkProfile) 0.14f else 0.10f
-                                        ),
-                                        shape = cardShape
-                                    )
-                            }
-                        }
+                        .padding(top = 14.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color(0xFF151821), Color(0xFF0B0C10))
+                            ),
+                            RoundedCornerShape(22.dp)
+                        )
+                        .border(1.dp, cardBorderBrush, RoundedCornerShape(22.dp))
                         .testTag("profile_banner_container")
                 ) {
-                    // Custom photo/video banner or subtle monochrome vinyl grooves
                     if (localBannerUri.isNotBlank()) {
                         if (localBannerIsVideo) {
                             LoopingVideoBanner(
                                 videoUriString = localBannerUri,
                                 modifier = Modifier
                                     .matchParentSize()
-                                    .clip(cardShape)
+                                    .clip(RoundedCornerShape(22.dp))
                             )
                         } else {
                             AsyncImage(
@@ -808,7 +524,7 @@ fun ProfileScreen(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .matchParentSize()
-                                    .clip(cardShape)
+                                    .clip(RoundedCornerShape(22.dp))
                             )
                         }
                         Box(
@@ -817,25 +533,24 @@ fun ProfileScreen(
                                 .background(
                                     Brush.verticalGradient(
                                         colors = listOf(
-                                            Color(0x45050609),
-                                            Color(0x9908090D),
-                                            Color(0xD808090D)
+                                            Color.Black.copy(alpha = 0.30f),
+                                            Color(0xB808090D),
+                                            Color(0xE608090D)
                                         )
                                     )
                                 )
                         )
-                    } else if (!isSoftProfile) {
+                    } else {
                         Canvas(modifier = Modifier.matchParentSize()) {
                             val w = size.width
                             val h = size.height
-                            val vinylCenter = Offset(w * 0.90f, h * 0.50f)
-                            val maxVinylRadius = w * 0.44f
-                            val ringBaseColor = if (isDarkProfile) Color.White else Color(0xFF0F172A)
+                            val vinylCenter = Offset(w * 0.92f, h * 0.50f)
+                            val maxVinylRadius = w * 0.42f
                             drawCircle(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        ringBaseColor.copy(alpha = if (isDarkProfile) 0.10f else 0.06f),
-                                        ringBaseColor.copy(alpha = 0.03f),
+                                        Color.White.copy(alpha = 0.08f),
+                                        Color.White.copy(alpha = 0.02f),
                                         Color.Transparent
                                     ),
                                     center = vinylCenter,
@@ -844,104 +559,89 @@ fun ProfileScreen(
                                 radius = maxVinylRadius,
                                 center = vinylCenter
                             )
-                            for (ring in 1..5) {
-                                val r = maxVinylRadius * (0.28f + ring * 0.13f)
+                            for (ring in 1..6) {
+                                val r = maxVinylRadius * (0.30f + ring * 0.11f)
                                 drawCircle(
-                                    color = ringBaseColor.copy(
-                                        alpha = if (ring % 2 == 0) {
-                                            if (isDarkProfile) 0.09f else 0.06f
-                                        } else {
-                                            if (isDarkProfile) 0.05f else 0.035f
-                                        }
-                                    ),
+                                    color = Color.White.copy(alpha = if (ring % 2 == 0) 0.08f else 0.04f),
                                     radius = r,
                                     center = vinylCenter,
-                                    style = Stroke(width = if (ring == 2) 1.3.dp.toPx() else 0.8.dp.toPx())
+                                    style = Stroke(width = if (ring == 3) 2.dp.toPx() else 1.dp.toPx())
                                 )
                             }
                         }
                     }
 
-                    // Upload Banner Pill (Top-Right)
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(top = 12.dp, end = 12.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (useLightHeroText) Color(0x8A0D1017)
-                                else com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.08f),
-                                CircleShape
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (useLightHeroText) Color.White.copy(alpha = 0.22f)
-                                else com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.18f),
-                                shape = CircleShape
-                            )
-                            .clickable {
-                                bannerMediaPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                                )
-                            }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                            .testTag("profile_upload_banner_button")
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.edit),
-                                contentDescription = "Upload Banner Foto atau Video",
-                                tint = heroFg,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = if (localBannerUri.isBlank()) stringResource(R.string.profile_banner_photo_video) else if (localBannerIsVideo) stringResource(R.string.profile_change_video) else stringResource(R.string.profile_change_banner),
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = heroFg
-                            )
-                        }
-                    }
-
-                    // Identity Row (Avatar + Name/Handle/Bio)
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 46.dp, bottom = 18.dp),
+                            .align(Alignment.TopEnd)
+                            .padding(top = 10.dp, end = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(92.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.Black.copy(alpha = 0.58f))
+                                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
+                                .clickable {
+                                    bannerMediaPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                    )
+                                }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                .testTag("profile_upload_banner_button")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.edit),
+                                    contentDescription = "Upload Banner Foto atau Video",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = if (localBannerUri.isBlank()) stringResource(R.string.profile_banner_photo_video) else if (localBannerIsVideo) stringResource(R.string.profile_change_video) else stringResource(R.string.profile_change_banner),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 62.dp, bottom = 38.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(106.dp)
                                 .clickable { showEditProfileDialog = true }
                                 .testTag("profile_avatar_box"),
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(86.dp)
+                                    .size(104.dp)
                                     .clip(CircleShape)
                                     .border(
-                                        width = 2.dp,
+                                        width = 2.2.dp,
                                         brush = Brush.linearGradient(
-                                            colors = if (useLightHeroText) {
-                                                listOf(Color.White, Color(0xFF94A3B8), Color.White)
-                                            } else {
-                                                listOf(
-                                                    com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
-                                                    com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.5f),
-                                                    com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
-                                                )
-                                            }
+                                            colors = listOf(
+                                                Color.White,
+                                                Color(0xFFB8C0CC),
+                                                Color.White
+                                            )
                                         ),
                                         shape = CircleShape
                                     )
                                     .padding(3.dp)
                                     .clip(CircleShape)
-                                    .background(com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF14161DL)),
+                                    .background(Color(0xFF14161C)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (localAvatarUri.isNotBlank()) {
@@ -953,7 +653,7 @@ fun ProfileScreen(
                                     )
                                 } else {
                                     EmptyAvatarSilhouetteIcon(
-                                        modifier = Modifier.size(40.dp)
+                                        modifier = Modifier.size(46.dp)
                                     )
                                 }
                             }
@@ -962,10 +662,10 @@ fun ProfileScreen(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .padding(end = 2.dp, bottom = 2.dp)
-                                    .size(26.dp)
+                                    .size(28.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF181B24), CircleShape)
-                                    .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                                    .background(Color(0xFF1A1C22), CircleShape)
+                                    .border(1.2.dp, Color.White.copy(alpha = 0.35f), CircleShape)
                                     .clickable { showEditProfileDialog = true }
                                     .testTag("profile_edit_button"),
                                 contentAlignment = Alignment.Center
@@ -974,12 +674,12 @@ fun ProfileScreen(
                                     painter = painterResource(R.drawable.edit),
                                     contentDescription = stringResource(R.string.profile_edit_title),
                                     tint = Color.White,
-                                    modifier = Modifier.size(12.dp)
+                                    modifier = Modifier.size(14.dp)
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(14.dp))
+                        Spacer(modifier = Modifier.width(16.dp))
 
                         Column(
                             modifier = Modifier
@@ -992,20 +692,20 @@ fun ProfileScreen(
                             ) {
                                 Text(
                                     text = displayName,
-                                    fontSize = 22.sp,
+                                    fontSize = 25.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = heroFg,
+                                    color = Color.White,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
-                                VerifiedSealBadgeIcon(modifier = Modifier.size(17.dp))
+                                VerifiedSealBadgeIcon(modifier = Modifier.size(19.dp))
                                 LevelEmblemIcon(
                                     level = journeyState.levelSpec.level,
                                     staticResId = journeyState.levelSpec.drawableResId,
                                     contentDescription = "Badge Level ${journeyState.levelSpec.level}",
                                     modifier = Modifier
-                                        .size(22.dp)
+                                        .size(24.dp)
                                         .clickable { showLevelModal = true },
                                     contentScale = ContentScale.Fit
                                 )
@@ -1015,20 +715,20 @@ fun ProfileScreen(
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
                                     text = displayHandle,
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = heroSub,
+                                    color = Color(0xFFD0D5E0),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "✦",
                                     fontSize = 10.sp,
-                                    color = heroSub
+                                    color = Color.White.copy(alpha = 0.65f)
                                 )
                             }
 
@@ -1036,10 +736,10 @@ fun ProfileScreen(
 
                             Text(
                                 text = if (localBio.isBlank() || localBio == "Belum ada bio") stringResource(R.string.profile_no_bio) else localBio,
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = heroBio,
-                                maxLines = 2,
+                                color = Color(0xFFA0A6B4),
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -1047,7 +747,7 @@ fun ProfileScreen(
                 }
             }
 
-            if (false) item(key = "profile_level_card") {
+            item(key = "profile_level_card") {
                 val animatedXpProgress by animateFloatAsState(
                     targetValue = journeyState.xpProgressFraction,
                     animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
@@ -1057,16 +757,13 @@ fun ProfileScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .profileObsidianCard(
-                            shape = RoundedCornerShape(20.dp),
-                            corner = 20.dp,
-                            accentCyan = true
-                        )
+                        .clip(RoundedCornerShape(20.dp))
+                        .softProfileCard(cardBgBrush, RoundedCornerShape(20.dp), 20.dp)
                         .drawBehind {
                             drawCircle(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        (if (isSoftProfile) com.ikyvortex.vortexmusic.ui.theme.SoftMap.white else VortexObsidianGlass.CyanNeon).copy(alpha = 0.14f),
+                                        com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.11f),
                                         Color.Transparent
                                     ),
                                     center = Offset(size.width * 0.16f, size.height * 0.5f),
@@ -1076,6 +773,7 @@ fun ProfileScreen(
                                 center = Offset(size.width * 0.16f, size.height * 0.5f)
                             )
                         }
+                        .border(1.dp, cardBorderBrush, RoundedCornerShape(20.dp))
                         .clickable { showLevelModal = true }
                         .padding(horizontal = 16.dp, vertical = 15.dp)
                         .testTag("profile_level_card")
@@ -1088,7 +786,7 @@ fun ProfileScreen(
                             level = levelSpec.level,
                             staticResId = levelSpec.drawableResId,
                             contentDescription = "Level ${levelSpec.level}",
-                            modifier = Modifier.size(64.dp),
+                            modifier = Modifier.size(68.dp),
                             contentScale = ContentScale.Fit
                         )
 
@@ -1103,17 +801,17 @@ fun ProfileScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = stringResource(R.string.profile_level_label, levelSpec.level),
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSoftProfile) com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFD0D5E0L) else cyanAccent,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFD0D5E0L),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = levelSpec.title,
-                                        fontSize = 18.5.sp,
+                                        fontSize = 19.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = obsidianTextPrimary,
+                                        color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1124,8 +822,8 @@ fun ProfileScreen(
                                 Icon(
                                     painter = painterResource(R.drawable.navigate_next),
                                     contentDescription = "Lihat Level",
-                                    tint = if (isSoftProfile) obsidianTextPrimary.copy(alpha = 0.72f) else cyanAccent,
-                                    modifier = Modifier.size(21.dp)
+                                    tint = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.72f),
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
 
@@ -1134,7 +832,7 @@ fun ProfileScreen(
                             Text(
                                 text = levelSpec.subtitle,
                                 fontSize = 12.sp,
-                                color = obsidianTextMuted,
+                                color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF989EA9L),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1149,12 +847,9 @@ fun ProfileScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(8.dp)
+                                        .height(9.dp)
                                         .clip(CircleShape)
-                                        .background(
-                                            if (isDarkProfile) Color.White.copy(alpha = 0.09f)
-                                            else Color.Black.copy(alpha = 0.08f)
-                                        )
+                                        .background(com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.10f))
                                 ) {
                                     if (animatedXpProgress > 0f) {
                                         Box(
@@ -1164,13 +859,9 @@ fun ProfileScreen(
                                                 .clip(CircleShape)
                                                 .background(
                                                     Brush.horizontalGradient(
-                                                        colors = if (isSoftProfile) listOf(
+                                                        colors = listOf(
                                                             com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFD8DEE9L),
                                                             com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
-                                                        ) else listOf(
-                                                            VortexObsidianGlass.CyanNeonDeep,
-                                                            VortexObsidianGlass.CyanNeon,
-                                                            VortexObsidianGlass.CyanNeonBright
                                                         )
                                                     )
                                                 )
@@ -1182,7 +873,7 @@ fun ProfileScreen(
                                     text = buildAnnotatedString {
                                         withStyle(
                                             SpanStyle(
-                                                color = if (isSoftProfile) obsidianTextPrimary else VortexObsidianGlass.CyanNeonBright,
+                                                color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 12.sp
                                             )
@@ -1191,7 +882,7 @@ fun ProfileScreen(
                                         }
                                         withStyle(
                                             SpanStyle(
-                                                color = obsidianTextMuted,
+                                                color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF989EA9L),
                                                 fontWeight = FontWeight.Medium,
                                                 fontSize = 11.5.sp
                                             )
@@ -1208,213 +899,200 @@ fun ProfileScreen(
                 }
             }
 
-            if (false) item(key = "profile_records_row") {
+            item(key = "profile_records_row") {
                 val activeTier = StreakTier.fromStreak(effectiveStreakDays)
                 val activeFlameVisual = activeTier.toVisual()
-                val statCardShape = RoundedCornerShape(18.dp)
-                val statCardBrush = Brush.verticalGradient(
-                    colors = listOf(
-                        com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF171922L),
-                        com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF0F1117L)
-                    )
-                )
-                val statCardBorder = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(
-                    alpha = if (isDarkProfile) 0.12f else 0.09f
-                )
-                val statValueColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
-                val statLabelColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB0B6C2L)
-                val statSubColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF9EA4B0L)
 
-                // 3 Separate Stat Cards: Streak | Rekor Harian | Rekor Bulanan
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Box 1: Streak
-                    Column(
+                    Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight()
-                            .let { mod ->
-                                if (isSoftProfile) {
-                                    mod.softProfileCard(statCardBrush, statCardShape, 18.dp)
-                                } else {
-                                    mod
-                                        .clip(statCardShape)
-                                        .background(statCardBrush, statCardShape)
-                                        .drawBehind {
-                                            drawCircle(
-                                                brush = Brush.radialGradient(
-                                                    colors = listOf(
-                                                        activeFlameVisual.glowColor.copy(
-                                                            alpha = if (effectiveStreakDays > 0) 0.24f else 0.08f
-                                                        ),
-                                                        Color.Transparent
-                                                    ),
-                                                    center = Offset(size.width * 0.5f, size.height * 0.28f),
-                                                    radius = size.width * 0.72f
-                                                ),
-                                                radius = size.width * 0.72f,
-                                                center = Offset(size.width * 0.5f, size.height * 0.28f)
-                                            )
-                                        }
-                                        .border(1.dp, statCardBorder, statCardShape)
-                                }
+                            .clip(RoundedCornerShape(18.dp))
+                            .softProfileCard(cardBgBrush, RoundedCornerShape(18.dp), 18.dp)
+                            .drawBehind {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            activeFlameVisual.glowColor.copy(
+                                                alpha = if (effectiveStreakDays > 0) 0.22f else 0.06f
+                                            ),
+                                            Color.Transparent
+                                        ),
+                                        center = Offset(size.width * 0.28f, size.height * 0.35f),
+                                        radius = size.width * 0.72f
+                                    ),
+                                    radius = size.width * 0.72f,
+                                    center = Offset(size.width * 0.28f, size.height * 0.35f)
+                                )
                             }
+                            .border(1.dp, cardBorderBrush, RoundedCornerShape(18.dp))
                             .clickable { showStreakModal = true }
-                            .padding(horizontal = 10.dp, vertical = 14.dp)
-                            .testTag("profile_streak_card"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                            .padding(horizontal = 9.dp, vertical = 11.dp)
+                            .testTag("profile_streak_card")
                     ) {
-                        StreakFlameIcon(
-                            flame = activeFlameVisual,
-                            size = 28.dp,
-                            animated = true,
-                            animationTriggerToken = streakState.animationTriggerToken
-                        )
-                        Text(
-                            text = stringResource(R.string.streak_label),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = statLabelColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = stringResource(R.string.streak_days_count, effectiveStreakDays),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = statValueColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            MiniColorfulFlameIcon(
-                                flameColor = activeFlameVisual.outerColor,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Text(
-                                text = if (effectiveStreakDays > 0) stringResource(R.string.profile_keep_listening) else stringResource(R.string.profile_start_listening),
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = statSubColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                StreakFlameIcon(
+                                    flame = activeFlameVisual,
+                                    size = 30.dp,
+                                    animated = true,
+                                    animationTriggerToken = streakState.animationTriggerToken
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.streak_label),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB0B6C2L),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.streak_days_count, effectiveStreakDays),
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                MiniColorfulFlameIcon(
+                                    flameColor = if (effectiveStreakDays > 0) activeFlameVisual.midColor else com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF94A3B8L),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = if (effectiveStreakDays == 0) stringResource(R.string.profile_start_listening) else stringResource(R.string.profile_keep_listening),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
 
-                    // Box 2: Rekor Harian
-                    Column(
+                    Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight()
-                            .let { mod ->
-                                if (isSoftProfile) {
-                                    mod.softProfileCard(statCardBrush, statCardShape, 18.dp)
-                                } else {
-                                    mod
-                                        .clip(statCardShape)
-                                        .background(statCardBrush, statCardShape)
-                                        .border(1.dp, statCardBorder, statCardShape)
-                                }
-                            }
+                            .clip(RoundedCornerShape(18.dp))
+                            .softProfileCard(cardBgBrush, RoundedCornerShape(18.dp), 18.dp)
+                            .border(1.dp, cardBorderBrush, RoundedCornerShape(18.dp))
                             .clickable { showDailyRecordModal = true }
-                            .padding(horizontal = 10.dp, vertical = 14.dp)
-                            .testTag("profile_daily_record_card"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                            .padding(horizontal = 9.dp, vertical = 11.dp)
+                            .testTag("profile_daily_record_card")
                     ) {
-                        MonochromeClockIcon(modifier = Modifier.size(26.dp))
-                        Text(
-                            text = stringResource(R.string.profile_daily_record),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = statLabelColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = journeyState.dailyRecordCompactText,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = statValueColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            MonochromeStarIcon(modifier = Modifier.size(11.dp))
-                            Text(
-                                text = stringResource(R.string.profile_best_day),
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = statSubColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                MonochromeClockIcon(modifier = Modifier.size(26.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.profile_daily_record),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB0B6C2L),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = journeyState.dailyRecordCompactText,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                MonochromeStarIcon(modifier = Modifier.size(12.dp))
+                                Text(
+                                    text = stringResource(R.string.profile_best_day),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
 
-                    // Box 3: Rekor Bulanan
-                    Column(
+                    Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight()
-                            .let { mod ->
-                                if (isSoftProfile) {
-                                    mod.softProfileCard(statCardBrush, statCardShape, 18.dp)
-                                } else {
-                                    mod
-                                        .clip(statCardShape)
-                                        .background(statCardBrush, statCardShape)
-                                        .border(1.dp, statCardBorder, statCardShape)
+                            .clip(RoundedCornerShape(18.dp))
+                            .softProfileCard(cardBgBrush, RoundedCornerShape(18.dp), 18.dp)
+                            .border(1.dp, cardBorderBrush, RoundedCornerShape(18.dp))
+                            .clickable { showMonthlyRecordModal = true }
+                            .padding(horizontal = 9.dp, vertical = 11.dp)
+                            .testTag("profile_monthly_record_card")
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                MonochromeCalendarIcon(modifier = Modifier.size(26.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.profile_monthly_record),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB0B6C2L),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = journeyState.monthlyRecordHoursText,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
-                            .clickable { showMonthlyRecordModal = true }
-                            .padding(horizontal = 10.dp, vertical = 14.dp)
-                            .testTag("profile_monthly_record_card"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        MonochromeCalendarIcon(modifier = Modifier.size(26.dp))
-                        Text(
-                            text = stringResource(R.string.profile_monthly_record),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = statLabelColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = journeyState.monthlyRecordHoursText,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = statValueColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            MonochromeCrownIcon(modifier = Modifier.size(11.dp))
-                            Text(
-                                text = stringResource(R.string.profile_best_month),
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = statSubColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                MonochromeCrownIcon(modifier = Modifier.size(12.dp))
+                                Text(
+                                    text = stringResource(R.string.profile_best_month),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -1424,7 +1102,9 @@ fun ProfileScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .profileObsidianCard(shape = RoundedCornerShape(20.dp), corner = 20.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .softProfileCard(cardBgBrush, RoundedCornerShape(20.dp), 20.dp)
+                        .border(1.dp, cardBorderBrush, RoundedCornerShape(20.dp))
                         .clickable { showListeningDetailModal = true }
                         .padding(horizontal = 16.dp, vertical = 16.dp)
                         .testTag("profile_listening_summary_card")
@@ -1439,19 +1119,12 @@ fun ProfileScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(3.dp)
-                                        .height(15.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isSoftProfile) obsidianTextPrimary else cyanAccent)
-                                )
-                                MonochromeBarChartIcon(modifier = Modifier.size(18.dp))
+                                MonochromeBarChartIcon(modifier = Modifier.size(19.dp))
                                 Text(
                                     text = stringResource(R.string.profile_listening_summary),
-                                    fontSize = 15.5.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = obsidianTextPrimary
+                                    color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
                                 )
                             }
 
@@ -1464,15 +1137,15 @@ fun ProfileScreen(
                             ) {
                                 Text(
                                     text = stringResource(R.string.profile_view_details),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isSoftProfile) obsidianTextMuted else cyanAccent
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L)
                                 )
                                 Icon(
                                     painter = painterResource(R.drawable.navigate_next),
                                     contentDescription = null,
-                                    tint = if (isSoftProfile) obsidianTextMuted else cyanAccent,
-                                    modifier = Modifier.size(16.dp)
+                                    tint = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L),
+                                    modifier = Modifier.size(17.dp)
                                 )
                             }
                         }
@@ -1491,9 +1164,9 @@ fun ProfileScreen(
                                     text = buildAnnotatedString {
                                         withStyle(
                                             SpanStyle(
-                                                fontSize = 34.sp,
+                                                fontSize = 35.sp,
                                                 fontWeight = FontWeight.ExtraBold,
-                                                color = obsidianTextPrimary
+                                                color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
                                             )
                                         ) {
                                             if (showMinutesInstead) {
@@ -1505,9 +1178,9 @@ fun ProfileScreen(
                                         val unitLabel = if (showMinutesInstead) stringResource(R.string.unit_minutes) else stringResource(R.string.unit_hours)
                                         withStyle(
                                             SpanStyle(
-                                                fontSize = 19.sp,
+                                                fontSize = 21.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (isSoftProfile) obsidianTextPrimary else cyanAccent
+                                                color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
                                             )
                                         ) {
                                             append(unitLabel)
@@ -1523,7 +1196,7 @@ fun ProfileScreen(
                                     Text(
                                         text = stringResource(R.string.profile_total_listening_time),
                                         fontSize = 12.sp,
-                                        color = obsidianTextMuted,
+                                        color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF9EA4B0L),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1533,12 +1206,9 @@ fun ProfileScreen(
                             Box(
                                 modifier = Modifier
                                     .padding(horizontal = 12.dp)
-                                    .width(0.8.dp)
-                                    .height(46.dp)
-                                    .background(
-                                        if (isDarkProfile) VortexObsidianGlass.CyanNeon.copy(alpha = 0.22f)
-                                        else Color.Black.copy(alpha = 0.12f)
-                                    )
+                                    .width(1.dp)
+                                    .height(48.dp)
+                                    .background(com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.14f))
                             )
 
                             Row(
@@ -1549,20 +1219,20 @@ fun ProfileScreen(
                                 Icon(
                                     painter = painterResource(R.drawable.music_note),
                                     contentDescription = null,
-                                    tint = if (isSoftProfile) obsidianTextPrimary else cyanAccent,
-                                    modifier = Modifier.size(28.dp)
+                                    tint = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
+                                    modifier = Modifier.size(30.dp)
                                 )
                                 Column {
                                     Text(
                                         text = formatDotNumber(periodSongs),
-                                        fontSize = 26.sp,
+                                        fontSize = 27.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = obsidianTextPrimary
+                                        color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
                                     )
                                     Text(
                                         text = stringResource(R.string.profile_total_songs),
                                         fontSize = 12.sp,
-                                        color = obsidianTextMuted
+                                        color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF9EA4B0L)
                                     )
                                 }
                             }
@@ -1578,9 +1248,12 @@ fun ProfileScreen(
                                 val selected = selectedPeriod == period
                                 Box(
                                     modifier = Modifier
-                                        .liquidGlassPill(isSelected = selected, shape = CircleShape)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(
+                                            if (selected) com.ikyvortex.vortexmusic.ui.theme.SoftMap.white else com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.06f)
+                                        )
                                         .clickable { selectedPeriod = period }
-                                        .padding(horizontal = 11.dp, vertical = 5.dp)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
                                     val periodLabel = when (period) {
                                         SummaryPeriodFilter.ALL -> stringResource(R.string.profile_period_all)
@@ -1592,13 +1265,8 @@ fun ProfileScreen(
                                     Text(
                                         text = periodLabel,
                                         fontSize = 11.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = when {
-                                            isSoftProfile -> com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
-                                            selected && isDarkProfile -> Color(0xFFE0F2FE)
-                                            selected && !isDarkProfile -> VortexObsidianGlass.CyanNeonDeep
-                                            else -> obsidianTextMuted
-                                        }
+                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                        color = if (selected) com.ikyvortex.vortexmusic.ui.theme.SoftMap.black else com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB4BAC6L)
                                     )
                                 }
                             }
@@ -1621,7 +1289,9 @@ fun ProfileScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .profileObsidianCard(shape = RoundedCornerShape(20.dp), corner = 20.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .softProfileCard(cardBgBrush, RoundedCornerShape(20.dp), 20.dp)
+                        .border(1.dp, cardBorderBrush, RoundedCornerShape(20.dp))
                         .clickable { showTopSongsModal = true }
                         .padding(horizontal = 16.dp, vertical = 15.dp)
                         .testTag("profile_top_song_card")
@@ -1636,19 +1306,12 @@ fun ProfileScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(3.dp)
-                                        .height(15.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isSoftProfile) obsidianTextPrimary else cyanAccent)
-                                )
-                                MonochromeStarIcon(modifier = Modifier.size(18.dp))
+                                MonochromeStarIcon(modifier = Modifier.size(19.dp))
                                 Text(
                                     text = stringResource(R.string.profile_top_songs_title),
-                                    fontSize = 15.5.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = obsidianTextPrimary
+                                    color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
                                 )
                             }
 
@@ -1661,15 +1324,15 @@ fun ProfileScreen(
                             ) {
                                 Text(
                                     text = stringResource(R.string.profile_view_all),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isSoftProfile) obsidianTextMuted else cyanAccent
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L)
                                 )
                                 Icon(
                                     painter = painterResource(R.drawable.navigate_next),
                                     contentDescription = null,
-                                    tint = if (isSoftProfile) obsidianTextMuted else cyanAccent,
-                                    modifier = Modifier.size(16.dp)
+                                    tint = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L),
+                                    modifier = Modifier.size(17.dp)
                                 )
                             }
                         }
@@ -1682,14 +1345,10 @@ fun ProfileScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(64.dp)
+                                    .size(66.dp)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isDarkProfile) Color(0xFF0A0D14) else Color(0xFFE2E8F0))
-                                    .border(
-                                        0.9.dp,
-                                        VortexObsidianGlass.CyanNeon.copy(alpha = if (isDarkProfile) 0.36f else 0.22f),
-                                        RoundedCornerShape(14.dp)
-                                    ),
+                                    .background(com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF0A0B0EL))
+                                    .border(1.dp, com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.14f), RoundedCornerShape(14.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (topSong?.thumbnailUrl != null) {
@@ -1700,7 +1359,7 @@ fun ProfileScreen(
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 } else {
-                                    GeometricLinkinPrismArt(modifier = Modifier.size(42.dp))
+                                    GeometricLinkinPrismArt(modifier = Modifier.size(44.dp))
                                 }
                             }
 
@@ -1709,9 +1368,9 @@ fun ProfileScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = topSong?.title ?: stringResource(R.string.profile_no_songs_yet),
-                                    fontSize = 17.sp,
+                                    fontSize = 18.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = obsidianTextPrimary,
+                                    color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1720,7 +1379,7 @@ fun ProfileScreen(
                                     text = topSong?.artist ?: stringResource(R.string.profile_play_to_start),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = obsidianTextMuted,
+                                    color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF9EA4B0L),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1732,9 +1391,9 @@ fun ProfileScreen(
                                     MonochromeHeadphoneMiniIcon(modifier = Modifier.size(14.dp))
                                     Text(
                                         text = stringResource(R.string.profile_play_count, topSong?.playCount ?: 0),
-                                        fontSize = 12.sp,
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (isSoftProfile) obsidianTextMuted else VortexObsidianGlass.CyanNeonBright
+                                        color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB8BECBL)
                                     )
                                 }
                             }
@@ -1744,12 +1403,19 @@ fun ProfileScreen(
 
                                 Box(
                                     modifier = Modifier
-                                        .size(46.dp)
-                                        .obsidianGlassSurface(
-                                            shape = CircleShape,
-                                            isHighlighted = true,
-                                            accentCyan = true,
-                                            baseTint = cyanAccent.copy(alpha = if (isDarkProfile) 0.22f else 0.14f)
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF14161BL), CircleShape)
+                                        .border(
+                                            width = 1.4.dp,
+                                            brush = Brush.linearGradient(
+                                                colors = listOf(
+                                                    com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.55f),
+                                                    com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.18f),
+                                                    com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.45f)
+                                                )
+                                            ),
+                                            shape = CircleShape
                                         )
                                         .clickable {
                                             playerConnection?.playQueue(
@@ -1764,8 +1430,8 @@ fun ProfileScreen(
                                     Icon(
                                         painter = painterResource(R.drawable.play),
                                         contentDescription = "Putar ${topSong.title}",
-                                        tint = if (isSoftProfile) obsidianTextPrimary else if (isDarkProfile) VortexObsidianGlass.CyanNeonBright else VortexObsidianGlass.CyanNeonDeep,
-                                        modifier = Modifier.size(21.dp)
+                                        tint = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                             }
@@ -1778,11 +1444,9 @@ fun ProfileScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .profileObsidianCard(
-                            shape = RoundedCornerShape(20.dp),
-                            corner = 20.dp,
-                            accentCyan = true
-                        )
+                        .clip(RoundedCornerShape(20.dp))
+                        .softProfileCard(cardBgBrush, RoundedCornerShape(20.dp), 20.dp)
+                        .border(1.dp, cardBorderBrush, RoundedCornerShape(20.dp))
                         .clickable { showLevelModal = true }
                         .padding(horizontal = 16.dp, vertical = 15.dp)
                         .testTag("profile_achievement_banner")
@@ -1791,31 +1455,28 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        MonochromeTrophyIcon(modifier = Modifier.size(46.dp))
+                        MonochromeTrophyIcon(modifier = Modifier.size(48.dp))
 
                         Box(
                             modifier = Modifier
                                 .padding(horizontal = 14.dp)
-                                .width(0.8.dp)
-                                .height(42.dp)
-                                .background(
-                                    if (isDarkProfile) VortexObsidianGlass.CyanNeon.copy(alpha = 0.22f)
-                                    else Color.Black.copy(alpha = 0.12f)
-                                )
+                                .width(1.dp)
+                                .height(44.dp)
+                                .background(com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.14f))
                         )
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.profile_you_are_at),
-                                fontSize = 11.5.sp,
-                                color = obsidianTextMuted
+                                fontSize = 12.sp,
+                                color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L)
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = "${stringResource(R.string.profile_level_label, levelSpec.level)} – ${levelSpec.title}!",
-                                fontSize = 15.5.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = obsidianTextPrimary,
+                                color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1823,7 +1484,7 @@ fun ProfileScreen(
                             Text(
                                 text = stringResource(R.string.profile_keep_listening_favorite),
                                 fontSize = 12.sp,
-                                color = obsidianTextMuted,
+                                color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF9096A4L),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1831,7 +1492,7 @@ fun ProfileScreen(
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        RisingBarsArrowIcon(modifier = Modifier.size(42.dp))
+                        RisingBarsArrowIcon(modifier = Modifier.size(44.dp))
                     }
                 }
             }
@@ -1840,34 +1501,29 @@ fun ProfileScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .profileObsidianCard(shape = RoundedCornerShape(20.dp), corner = 20.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .softProfileCard(cardBgBrush, RoundedCornerShape(20.dp), 20.dp)
+                        .border(1.dp, cardBorderBrush, RoundedCornerShape(20.dp))
                         .padding(horizontal = 16.dp, vertical = 14.dp)
                         .testTag("profile_backup_stats_card")
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(3.dp)
-                                    .height(15.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isSoftProfile) obsidianTextPrimary else cyanAccent)
-                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = stringResource(R.string.profile_backup_restore_stats),
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = obsidianTextPrimary
+                                    color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
                                 )
                                 Text(
                                     text = stringResource(R.string.profile_backup_restore_stats_desc),
                                     fontSize = 11.5.sp,
-                                    color = obsidianTextMuted
+                                    color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF989EA9L)
                                 )
                             }
                         }
@@ -1876,73 +1532,60 @@ fun ProfileScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
+                            OutlinedButton(
+                                onClick = {
+                                    val formatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmm")
+                                    exportAllStatsLauncher.launch(
+                                        "Statistik_Musik_${LocalDateTime.now().format(formatter)}.json"
+                                    )
+                                },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp)
-                                    .obsidianGlassSurface(shape = RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        val formatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmm")
-                                        exportAllStatsLauncher.launch(
-                                            "Statistik_Musik_${LocalDateTime.now().format(formatter)}.json"
-                                        )
-                                    }
-                                    .padding(horizontal = 12.dp)
                                     .testTag("profile_export_stats_button"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.28f))
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.backup),
                                     contentDescription = null,
-                                    tint = obsidianTextPrimary,
+                                    tint = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = stringResource(R.string.profile_backup_file),
-                                    color = obsidianTextPrimary,
+                                    color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
 
-                            Row(
+                            Button(
+                                onClick = {
+                                    importAllStatsLauncher.launch(
+                                        arrayOf("application/json", "application/octet-stream", "*/*")
+                                    )
+                                },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp)
-                                    .obsidianGlassSurface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        isHighlighted = true,
-                                        accentCyan = true,
-                                        baseTint = if (isSoftProfile) null else cyanAccent.copy(alpha = if (isDarkProfile) 0.24f else 0.16f)
-                                    )
-                                    .clickable {
-                                        importAllStatsLauncher.launch(
-                                            arrayOf("application/json", "application/octet-stream", "*/*")
-                                        )
-                                    }
-                                    .padding(horizontal = 12.dp)
                                     .testTag("profile_import_stats_button"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
+                                    contentColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.black
+                                )
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.restore),
                                     contentDescription = null,
-                                    tint = if (isSoftProfile) obsidianTextPrimary else if (isDarkProfile) VortexObsidianGlass.CyanNeonBright else VortexObsidianGlass.CyanNeonDeep,
+                                    tint = com.ikyvortex.vortexmusic.ui.theme.SoftMap.black,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = stringResource(R.string.profile_restore_file),
-                                    color = if (isSoftProfile) obsidianTextPrimary else if (isDarkProfile) Color(0xFFE0F2FE) else VortexObsidianGlass.CyanNeonDeep,
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                             }
                         }
@@ -2577,22 +2220,9 @@ private fun MonochromeWaveformGraph(
             val barH = h * baseFrac
             val x = i * step + step / 2f
             val topY = h - barH
-            val alpha = if (isActive) (0.38f + baseFrac * 0.62f).coerceIn(0.38f, 1f) else 0.24f
-            val barColor = if (com.ikyvortex.vortexmusic.ui.theme.SoftMap.active || !com.ikyvortex.vortexmusic.ui.theme.SoftMap.light) {
-                if (com.ikyvortex.vortexmusic.ui.theme.SoftMap.active) {
-                    com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = alpha)
-                } else if (baseFrac > 0.55f) {
-                    Color.White.copy(alpha = alpha)
-                } else {
-                    Color(0xFF94A3B8).copy(alpha = alpha * 0.85f)
-                }
-            } else if (baseFrac > 0.55f) {
-                Color(0xFF0F172A).copy(alpha = alpha)
-            } else {
-                Color(0xFF64748B).copy(alpha = alpha * 0.85f)
-            }
+            val alpha = if (isActive) (0.35f + baseFrac * 0.65f).coerceIn(0.35f, 1f) else 0.24f
             drawLine(
-                color = barColor,
+                color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = alpha),
                 start = Offset(x, topY),
                 end = Offset(x, h),
                 strokeWidth = strokeW,

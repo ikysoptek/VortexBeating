@@ -410,26 +410,6 @@
                 android:resource="@xml/liquid_glass_wide_widget_info" />
         </receiver>
 
-        <!-- Mi Music Style Modern Card Widget (4x2) -->
-        <receiver
-            android:name=".widget.MiCardWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_mi_card">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.MI_CARD_PLAY_PAUSE" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.MI_CARD_LIKE" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.MI_CARD_NEXT" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.MI_CARD_PREVIOUS" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.MI_CARD_UPDATE" />
-                <action android:name="com.ikyvortex.vortexmusic.widget.MI_CARD_PLAY_SONG" />
-            </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/mi_card_widget_info" />
-        </receiver>
-
         <!-- Streak Flame Widget (2x2) -->
         <receiver
             android:name=".widget.StreakWidgetReceiver"

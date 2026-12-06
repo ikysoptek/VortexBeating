@@ -16,8 +16,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import com.ikyvortex.vortexmusic.ui.theme.AuraAnimatedVisibility
 import com.ikyvortex.vortexmusic.ui.theme.AuraTransitions
+import com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme
+import com.ikyvortex.vortexmusic.ui.theme.SoftPalette
 import com.ikyvortex.vortexmusic.ui.theme.StaggeredAnimatedVisibility
 import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
+import com.ikyvortex.vortexmusic.ui.theme.softNeo
 import com.ikyvortex.vortexmusic.ui.theme.tabularNumbers
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -36,6 +39,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,6 +49,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -846,6 +851,7 @@ fun HomeScreen(
 
         LazyColumn(
             state = lazylistState,
+            modifier = if (isDark && !LocalSoftTheme.current) Modifier.fillMaxSize().background(Color(0xFF050507)) else Modifier,
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
         ) {
             // Refresh indicator at top
@@ -881,7 +887,262 @@ fun HomeScreen(
 
             if (selectedChip == null) {
                 // 1. Time-based Greeting ("Selamat malam" / "Selamat pagi" / "Selamat siang" / "Selamat sore")
-                item(key = "home_greeting_header") {
+                // 1. Editorial borderless header: "Beranda" kiri, riwayat + avatar kanan
+                item(key = "home_header_editorial") {
+                    val headFg = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(top = 6.dp, bottom = 10.dp)
+                            .animateItem(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home),
+                            color = headFg,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.8).sp
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.history),
+                                contentDescription = stringResource(R.string.history),
+                                tint = headFg.copy(alpha = 0.88f),
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .clickable { navController.navigate("history") }
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(headFg.copy(alpha = 0.10f), CircleShape)
+                                    .clickable { navController.navigate("account") },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (url != null) {
+                                    AsyncImage(
+                                        model = url,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(
+                                        painter = painterResource(R.drawable.person),
+                                        contentDescription = null,
+                                        tint = headFg.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. Pilihan Cepat: grid 2 kolom compact (cover kecil kiri, judul & artis kanan)
+                if (compactGridItems.isNotEmpty()) {
+                    item(key = "home_quick_picks_grid") {
+                        val qFg = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+                        val qSub = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .animateItem(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            compactGridItems.chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    pair.forEach { qp ->
+                                        Row(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .combinedClickable(
+                                                    onClick = { qp.onClick() },
+                                                    onLongClick = { qp.onLongClick() }
+                                                ),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(qFg.copy(alpha = 0.08f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (!qp.thumbnailUrl.isNullOrBlank()) {
+                                                    AsyncImage(
+                                                        model = qp.thumbnailUrl,
+                                                        contentDescription = qp.title,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxSize()
+                                                    )
+                                                } else {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.music_note),
+                                                        contentDescription = null,
+                                                        tint = qSub,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = qp.title,
+                                                    color = if (qp.isActive) MaterialTheme.colorScheme.primary else qFg,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (!qp.subtitle.isNullOrBlank()) {
+                                                    Text(
+                                                        text = qp.subtitle,
+                                                        color = qSub,
+                                                        fontSize = 11.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. Vortex Status Bar: 1 baris kapsul tipis (Streak | Level | Wrapped & Mix)
+                item(key = "home_status_bar") {
+                    var showStatusStreakModal by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        StreakManager.ensureInitialized(context)
+                        MusicJourneyManager.ensureInitialized(context)
+                    }
+                    val sStreak by StreakManager.state.collectAsState()
+                    val sJourney by MusicJourneyManager.state.collectAsState()
+                    val sTier = StreakTier.fromStreak(sStreak.currentStreak)
+                    val sFg = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+                    val sSub = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+                    val dividerColor = sFg.copy(alpha = 0.14f)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .height(44.dp)
+                            .clip(CircleShape)
+                            .background(if (isDark) Color(0xFF0E1015) else Color(0xFFF1F3F7), CircleShape)
+                            .padding(horizontal = 14.dp)
+                            .animateItem(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { showStatusStreakModal = true },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            StreakFlameIcon(
+                                flame = sTier.toVisual(),
+                                size = 20.dp,
+                                animated = true,
+                                animationTriggerToken = sStreak.animationTriggerToken
+                            )
+                            Text(
+                                text = stringResource(R.string.streak_days_count, sStreak.currentStreak),
+                                style = MaterialTheme.typography.labelLarge.tabularNumbers(),
+                                color = sFg,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                        }
+                        Box(Modifier.width(1.dp).height(18.dp).background(dividerColor))
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    val startDestId = navController.graph.startDestinationId
+                                    navController.navigate(Screens.Profile.route) {
+                                        popUpTo(startDestId) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            LevelEmblemIcon(
+                                level = sJourney.levelSpec.level,
+                                staticResId = sJourney.levelSpec.drawableResId,
+                                contentDescription = "Level ${sJourney.levelSpec.level}",
+                                modifier = Modifier.size(22.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                            Text(
+                                text = "Lv.${sJourney.levelSpec.level} ${sJourney.levelSpec.title}",
+                                color = sFg,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Box(Modifier.width(1.dp).height(18.dp).background(dividerColor))
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    if (isWrappedDataReady) navController.navigate("wrapped")
+                                    else navController.navigate("mixes")
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.wrapped_and_mix),
+                                color = sSub,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                            Icon(
+                                painter = painterResource(R.drawable.navigate_next),
+                                contentDescription = null,
+                                tint = sSub,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                    if (showStatusStreakModal) {
+                        StreakDetailModalDialog(
+                            state = sStreak,
+                            onDismiss = { showStatusStreakModal = false }
+                        )
+                    }
+                }
+
+                // (Legacy, dinonaktifkan) header sapaan lama
+                if (false) item(key = "home_greeting_header") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -934,8 +1195,8 @@ fun HomeScreen(
                     }
                 }
 
-                // 2. Compact Now Playing Strip Horizontal (Cover Kiri + Info & Mini Waveform Tengah + Tombol Play Kaca Kanan)
-                item(key = "home_editorial_hero_pager") {
+                // 2. Large Full-Bleed Hero Card Pager
+                if (false) item(key = "home_editorial_hero_pager") {
                     val heroItems = remember(mediaMetadata?.id, mediaMetadata?.title, mediaMetadata?.thumbnailUrl, keepListening, compactGridItems) {
                         val list = mutableListOf<CompactQuickPlayCardItem>()
                         val seen = mutableSetOf<String>()
@@ -964,157 +1225,219 @@ fun HomeScreen(
                         LaunchedEffect(mediaMetadata?.id) {
                             if (mediaMetadata != null && pagerState.currentPage != 0) pagerState.animateScrollToPage(0)
                         }
-                        val stripShape = RoundedCornerShape(18.dp)
-                        val coverShape = RoundedCornerShape(12.dp)
-                        val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
-                        val fgPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-                        val fgSecondary = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF475569)
+                        val heroShape = RoundedCornerShape(24.dp)
+                        val isSoft = LocalSoftTheme.current
+                        val heroBorderColor = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f)
 
                         HorizontalPager(
                             state = pagerState,
                             contentPadding = PaddingValues(horizontal = 16.dp),
-                            pageSpacing = 10.dp,
+                            pageSpacing = 12.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 0.dp, bottom = 10.dp)
+                                .padding(top = 0.dp, bottom = 12.dp)
                                 .animateItem()
                         ) { page ->
                             val item = heroItems[page]
                             val isItemPlaying = item.isActive && isPlaying
-                            Row(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(78.dp)
-                                    .obsidianGlassSurface(
-                                        shape = stripShape,
-                                        isHighlighted = item.isActive,
-                                        accentCyan = isItemPlaying
-                                    )
+                                    .height(216.dp)
+                                    .let { mod ->
+                                        if (isSoft) {
+                                            mod.softNeo(
+                                                fill = if (isDark) Color(0xFF1A2242) else Color(0xFF1E293B),
+                                                ink = SoftPalette.ink(isDark),
+                                                corner = 24.dp,
+                                                border = 2.5.dp,
+                                                shadow = 4.dp
+                                            )
+                                        } else {
+                                            mod
+                                                .clip(heroShape)
+                                                .background(
+                                                    if (isDark) Color(0xFF15171F) else Color(0xFF1E222B),
+                                                    heroShape
+                                                )
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = heroBorderColor,
+                                                    shape = heroShape
+                                                )
+                                        }
+                                    }
                                     .combinedClickable(
                                         onClick = { item.onClick() },
                                         onLongClick = { item.onLongClick() }
                                     )
-                                    .padding(horizontal = 12.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                // Kiri: Cover Kotak
-                                Box(
-                                    modifier = Modifier
-                                        .size(54.dp)
-                                        .clip(coverShape)
-                                        .background(
-                                            if (isDark) Color(0xFF141B25) else Color(0xFFE2E8F0),
-                                            coverShape
-                                        )
-                                        .border(
-                                            width = 0.8.dp,
-                                            color = if (isItemPlaying) cyanAccent.copy(alpha = 0.55f)
-                                            else VortexObsidianGlass.SilverSpecular.copy(alpha = if (isDark) 0.24f else 0.14f),
-                                            shape = coverShape
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (!item.thumbnailUrl.isNullOrBlank()) {
-                                        AsyncImage(
-                                            model = item.thumbnailUrl,
-                                            contentDescription = item.title,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    } else {
+                                // Full-bleed cover art
+                                if (!item.thumbnailUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = item.thumbnailUrl,
+                                        contentDescription = item.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.linearGradient(
+                                                    colors = listOf(
+                                                        Color(0xFF232736),
+                                                        Color(0xFF11131A)
+                                                    )
+                                                )
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Icon(
                                             painter = painterResource(R.drawable.music_note),
                                             contentDescription = null,
-                                            tint = cyanAccent,
-                                            modifier = Modifier.size(22.dp)
+                                            tint = Color.White.copy(alpha = 0.35f),
+                                            modifier = Modifier.size(56.dp)
                                         )
                                     }
                                 }
 
-                                // Tengah: Info Lagu + Mini Waveform
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                // Smooth dark readability scrim
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colorStops = arrayOf(
+                                                    0.00f to Color.Black.copy(alpha = 0.24f),
+                                                    0.42f to Color.Black.copy(alpha = 0.16f),
+                                                    0.72f to Color.Black.copy(alpha = 0.60f),
+                                                    1.00f to Color.Black.copy(alpha = 0.88f)
+                                                )
+                                            )
+                                        )
+                                )
+
+                                // Top status badge + pager indicators
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .align(Alignment.TopStart)
+                                        .padding(14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(Color.Black.copy(alpha = 0.48f), CircleShape)
+                                            .border(0.8.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(5.dp)
+                                                .size(6.dp)
                                                 .clip(CircleShape)
-                                                .background(if (item.isActive) cyanAccent else fgSecondary.copy(alpha = 0.55f))
+                                                .background(
+                                                    if (item.isActive) MaterialTheme.colorScheme.primary
+                                                    else Color.White.copy(alpha = 0.72f)
+                                                )
                                         )
                                         Text(
                                             text = if (item.isActive) stringResource(R.string.now_playing) else stringResource(R.string.recently_played),
-                                            color = if (item.isActive) cyanAccent else fgSecondary,
-                                            fontSize = 10.5.sp,
+                                            color = Color.White,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            letterSpacing = 0.1.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
-                                        )
-                                        CompactMiniWaveform(
-                                            isAnimating = isItemPlaying,
-                                            barColor = if (item.isActive) cyanAccent else fgSecondary.copy(alpha = 0.6f)
                                         )
                                     }
-                                    Text(
-                                        text = item.title,
-                                        color = fgPrimary,
-                                        fontSize = 14.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = (-0.25).sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (!item.subtitle.isNullOrBlank()) {
-                                        Text(
-                                            text = item.subtitle,
-                                            color = fgSecondary,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+
+                                    if (heroItems.size > 1) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            for (idx in heroItems.indices) {
+                                                val isCurrent = idx == pagerState.currentPage
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(if (isCurrent) 14.dp else 5.dp)
+                                                        .height(5.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (isCurrent) Color.White
+                                                            else Color.White.copy(alpha = 0.38f)
+                                                        )
+                                                )
+                                            }
+                                        }
                                     }
                                 }
 
-                                // Kanan: Tombol Play Kaca
-                                Box(
+                                // Bottom song title, artist & Play FAB
+                                Row(
                                     modifier = Modifier
-                                        .size(40.dp)
-                                        .obsidianGlassSurface(
-                                            shape = CircleShape,
-                                            isHighlighted = item.isActive,
-                                            accentCyan = item.isActive,
-                                            baseTint = if (item.isActive) {
-                                                VortexObsidianGlass.CyanNeon.copy(alpha = if (isDark) 0.20f else 0.16f)
-                                            } else {
-                                                null
-                                            }
-                                        )
-                                        .clickable { item.onClick() },
-                                    contentAlignment = Alignment.Center
+                                        .fillMaxWidth()
+                                        .align(Alignment.BottomStart)
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Icon(
-                                        painter = painterResource(if (isItemPlaying) R.drawable.pause else R.drawable.play),
-                                        contentDescription = stringResource(if (isItemPlaying) R.string.pause else R.string.play),
-                                        tint = if (item.isActive) cyanAccent else fgPrimary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Text(
+                                            text = item.title,
+                                            color = Color.White,
+                                            fontSize = 20.sp,
+                                            lineHeight = 24.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            letterSpacing = (-0.4).sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (!item.subtitle.isNullOrBlank()) {
+                                            Text(
+                                                text = item.subtitle,
+                                                color = Color.White.copy(alpha = 0.82f),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White, CircleShape)
+                                            .clickable { item.onClick() },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(if (isItemPlaying) R.drawable.pause else R.drawable.play),
+                                            contentDescription = stringResource(if (isItemPlaying) R.string.pause else R.string.play),
+                                            tint = Color(0xFF0A0C10),
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // 3. Vortex Status Bento:
-                //    - Atas: Strip horizontal tipis (Badge Level kiri + Progress XP tengah + Api Streak kanan)
-                //    - Bawah: Kartu Wrapped & Mix landscape banner (Tombol putar kiri + 3 thumbnail bertumpuk miring kanan)
-                item(key = "home_streak_card") {
+                // 3. Bento Home Cards:
+                //    - Kiri: Kartu Wrapped & Mix besar
+                //    - Kanan: Kartu Level (atas) + Kartu Streak (bawah) bertumpuk
+                if (false) item(key = "home_streak_card") {
                     var showHomeStreakModal by remember { mutableStateOf(false) }
                     LaunchedEffect(Unit) {
                         StreakManager.ensureInitialized(context)
@@ -1123,36 +1446,169 @@ fun HomeScreen(
                     val streakState by StreakManager.state.collectAsState()
                     val journeyState by MusicJourneyManager.state.collectAsState()
                     val activeTier = StreakTier.fromStreak(streakState.currentStreak)
-                    val bentoFg = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-                    val bentoSub = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF475569)
-                    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
-                    val statusStripShape = RoundedCornerShape(16.dp)
-                    val wrappedBannerShape = RoundedCornerShape(18.dp)
-                    val previewThumbs = remember(compactGridItems) {
-                        compactGridItems.mapNotNull { it.thumbnailUrl }.distinct().take(3)
-                    }
+                    val isSoft = LocalSoftTheme.current
+                    val primaryColor = MaterialTheme.colorScheme.primary
+                    val cardBgStart = if (isDark) Color(0xFF181A22) else Color(0xFFF6F7FA)
+                    val cardBgEnd = if (isDark) Color(0xFF111319) else Color(0xFFECEEF4)
+                    val cardBorder = if (isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.08f)
+                    val bentoFg = if (isSoft) SoftPalette.ink(isDark)
+                    else if (isDark) Color.White else Color(0xFF0E1015)
+                    val bentoSub = if (isSoft) SoftPalette.ink(isDark).copy(alpha = 0.72f)
+                    else if (isDark) Color(0xFF9EA2AE) else Color(0xFF5A6070)
+                    val wrappedCardShape = RoundedCornerShape(22.dp)
+                    val rightCardShape = RoundedCornerShape(20.dp)
 
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .height(166.dp)
                             .animateItem(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Atas: Strip Horizontal Tipis (Badge Level Kiri + Progress XP Tengah + Api Streak Kanan)
-                        Row(
+                        // Kiri: Kartu Wrapped & Mix
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .obsidianGlassSurface(shape = statusStripShape)
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                .weight(1.05f)
+                                .fillMaxHeight()
+                                .let { mod ->
+                                    if (isSoft) {
+                                        mod.softNeo(
+                                            fill = if (isDark) SoftPalette.PastelsDark[0] else SoftPalette.Yellow,
+                                            ink = SoftPalette.ink(isDark),
+                                            corner = 22.dp,
+                                            border = 2.5.dp,
+                                            shadow = 4.dp
+                                        )
+                                    } else {
+                                        mod
+                                            .clip(wrappedCardShape)
+                                            .background(
+                                                Brush.linearGradient(
+                                                    colors = if (isDark) listOf(Color(0xFF1E2130), Color(0xFF12141C))
+                                                    else listOf(Color(0xFFF5F6FB), Color(0xFFE9ECF5))
+                                                ),
+                                                wrappedCardShape
+                                            )
+                                            .drawBehind {
+                                                drawCircle(
+                                                    brush = Brush.radialGradient(
+                                                        colors = listOf(
+                                                            primaryColor.copy(alpha = if (isDark) 0.22f else 0.14f),
+                                                            Color.Transparent
+                                                        ),
+                                                        center = Offset(size.width * 0.85f, size.height * 0.18f),
+                                                        radius = size.width * 0.85f
+                                                    ),
+                                                    radius = size.width * 0.85f,
+                                                    center = Offset(size.width * 0.85f, size.height * 0.18f)
+                                                )
+                                            }
+                                            .border(1.dp, cardBorder, wrappedCardShape)
+                                    }
+                                }
+                                .clickable {
+                                    if (isWrappedDataReady) navController.navigate("wrapped")
+                                    else navController.navigate("mixes")
+                                }
+                                .padding(14.dp)
                         ) {
-                            // Kiri + Tengah: Level Badge & XP Progress (ketuk ke Profil)
-                            Row(
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.wrapped_and_mix),
+                                    color = bentoSub,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                Text(
+                                    text = stringResource(R.string.listen_your_recap),
+                                    color = bentoFg,
+                                    fontSize = 19.sp,
+                                    lineHeight = 23.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.4).sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.open_wrapped),
+                                        color = bentoSub,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSoft) SoftPalette.ink(isDark)
+                                                else if (isDark) Color.White else Color(0xFF111318),
+                                                CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.play),
+                                            contentDescription = stringResource(R.string.open_wrapped),
+                                            tint = if (isSoft) {
+                                                if (isDark) Color(0xFF131A33) else Color.White
+                                            } else {
+                                                if (isDark) Color(0xFF0A0C10) else Color.White
+                                            },
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Kanan: Level (Atas) + Streak (Bawah) bertumpuk
+                        Column(
+                            modifier = Modifier
+                                .weight(0.95f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            // Atas Kanan: Kartu Level (ketuk ke Profil)
+                            Box(
                                 modifier = Modifier
+                                    .fillMaxWidth()
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .let { mod ->
+                                        if (isSoft) {
+                                            mod.softNeo(
+                                                fill = if (isDark) SoftPalette.PastelsDark[2] else SoftPalette.SkyBlue,
+                                                ink = SoftPalette.ink(isDark),
+                                                corner = 20.dp,
+                                                border = 2.5.dp,
+                                                shadow = 4.dp
+                                            )
+                                        } else {
+                                            mod
+                                                .clip(rightCardShape)
+                                                .background(
+                                                    Brush.verticalGradient(listOf(cardBgStart, cardBgEnd)),
+                                                    rightCardShape
+                                                )
+                                                .border(1.dp, cardBorder, rightCardShape)
+                                        }
+                                    }
                                     .clickable {
                                         val startDestId = navController.graph.startDestinationId
                                         navController.navigate(Screens.Profile.route) {
@@ -1160,265 +1616,140 @@ fun HomeScreen(
                                             launchSingleTop = true
                                             restoreState = true
                                         }
-                                    },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
                             ) {
-                                LevelEmblemIcon(
-                                    level = journeyState.levelSpec.level,
-                                    staticResId = journeyState.levelSpec.drawableResId,
-                                    contentDescription = "Level ${journeyState.levelSpec.level}",
-                                    modifier = Modifier.size(30.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    LevelEmblemIcon(
+                                        level = journeyState.levelSpec.level,
+                                        staticResId = journeyState.levelSpec.drawableResId,
+                                        contentDescription = "Level ${journeyState.levelSpec.level}",
+                                        modifier = Modifier.size(36.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Row(
-                                            modifier = Modifier.weight(1f),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                        ) {
-                                            Text(
-                                                text = "Lv.${journeyState.levelSpec.level}",
-                                                style = MaterialTheme.typography.labelMedium.tabularNumbers(),
-                                                color = cyanAccent,
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                maxLines = 1
-                                            )
-                                            Text(
-                                                text = journeyState.levelSpec.title,
-                                                color = bentoFg,
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        Spacer(Modifier.width(6.dp))
                                         Text(
-                                            text = "${(journeyState.xpProgressFraction * 100f).toInt().coerceIn(0, 100)}%",
+                                            text = "Lv.${journeyState.levelSpec.level}",
                                             style = MaterialTheme.typography.labelSmall.tabularNumbers(),
                                             color = bentoSub,
                                             fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = journeyState.levelSpec.title,
+                                            color = bentoFg,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(4.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (isDark) Color.White.copy(alpha = 0.12f)
+                                                    else Color.Black.copy(alpha = 0.10f)
+                                                )
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(journeyState.xpProgressFraction.coerceIn(0.06f, 1f))
+                                                    .height(4.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (isSoft) SoftPalette.ink(isDark)
+                                                        else if (isDark) Color.White else Color(0xFF14161C)
+                                                    )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Bawah Kanan: Kartu Streak (ketuk buka detail Streak)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .let { mod ->
+                                        if (isSoft) {
+                                            mod.softNeo(
+                                                fill = if (isDark) SoftPalette.PastelsDark[5] else SoftPalette.Peach,
+                                                ink = SoftPalette.ink(isDark),
+                                                corner = 20.dp,
+                                                border = 2.5.dp,
+                                                shadow = 4.dp
+                                            )
+                                        } else {
+                                            mod
+                                                .clip(rightCardShape)
+                                                .background(
+                                                    Brush.verticalGradient(listOf(cardBgStart, cardBgEnd)),
+                                                    rightCardShape
+                                                )
+                                                .drawBehind {
+                                                    drawCircle(
+                                                        brush = Brush.radialGradient(
+                                                            colors = listOf(
+                                                                activeTier.glowColor.copy(
+                                                                    alpha = if (streakState.currentStreak > 0) 0.24f else 0.08f
+                                                                ),
+                                                                Color.Transparent
+                                                            ),
+                                                            center = Offset(size.height * 0.45f, size.height * 0.5f),
+                                                            radius = size.height * 0.95f
+                                                        ),
+                                                        radius = size.height * 0.95f,
+                                                        center = Offset(size.height * 0.45f, size.height * 0.5f)
+                                                    )
+                                                }
+                                                .border(1.dp, cardBorder, rightCardShape)
+                                        }
+                                    }
+                                    .clickable { showHomeStreakModal = true }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    StreakFlameIcon(
+                                        flame = activeTier.toVisual(),
+                                        size = 34.dp,
+                                        animated = true,
+                                        animationTriggerToken = streakState.animationTriggerToken
+                                    )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.streak_label),
+                                            color = bentoSub,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1
                                         )
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(4.5.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (isDark) Color.White.copy(alpha = 0.10f)
-                                                else Color.Black.copy(alpha = 0.08f)
-                                            )
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(journeyState.xpProgressFraction.coerceIn(0.05f, 1f))
-                                                .height(4.5.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    Brush.horizontalGradient(
-                                                        listOf(
-                                                            VortexObsidianGlass.CyanNeonDeep,
-                                                            VortexObsidianGlass.CyanNeon,
-                                                            VortexObsidianGlass.CyanNeonBright
-                                                        )
-                                                    )
-                                                )
+                                        Text(
+                                            text = stringResource(R.string.streak_days_count, streakState.currentStreak),
+                                            style = MaterialTheme.typography.titleSmall.tabularNumbers(),
+                                            color = bentoFg,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
-                                    }
-                                }
-                            }
-
-                            // Divider tipis
-                            Box(
-                                modifier = Modifier
-                                    .width(0.8.dp)
-                                    .height(26.dp)
-                                    .background(
-                                        if (isDark) Color.White.copy(alpha = 0.12f)
-                                        else Color.Black.copy(alpha = 0.10f)
-                                    )
-                            )
-
-                            // Kanan: Api Streak (ketuk buka detail Streak)
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { showHomeStreakModal = true }
-                                    .padding(horizontal = 2.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                StreakFlameIcon(
-                                    flame = activeTier.toVisual(),
-                                    size = 26.dp,
-                                    animated = true,
-                                    animationTriggerToken = streakState.animationTriggerToken
-                                )
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                                    horizontalAlignment = Alignment.Start
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.streak_days_count, streakState.currentStreak),
-                                        style = MaterialTheme.typography.labelLarge.tabularNumbers(),
-                                        color = bentoFg,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.streak_label),
-                                        color = bentoSub,
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-
-                        // Bawah: Kartu Wrapped & Mix Landscape Banner (Tombol Putar Kiri + 3 Thumbnail Bertumpuk Miring Kanan)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(86.dp)
-                                .obsidianGlassSurface(
-                                    shape = wrappedBannerShape,
-                                    isHighlighted = true,
-                                    accentCyan = isWrappedDataReady
-                                )
-                                .drawBehind {
-                                    drawRect(
-                                        brush = Brush.horizontalGradient(
-                                            colors = listOf(
-                                                VortexObsidianGlass.CyanNeon.copy(alpha = if (isDark) 0.10f else 0.08f),
-                                                Color.Transparent,
-                                                VortexObsidianGlass.CyanNeonBright.copy(alpha = if (isDark) 0.07f else 0.05f)
-                                            )
-                                        )
-                                    )
-                                }
-                                .clickable {
-                                    if (isWrappedDataReady) navController.navigate("wrapped")
-                                    else navController.navigate("mixes")
-                                }
-                                .padding(horizontal = 14.dp, vertical = 12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                // Kiri: Tombol Putar Kaca Cyan
-                                Box(
-                                    modifier = Modifier
-                                        .size(42.dp)
-                                        .obsidianGlassSurface(
-                                            shape = CircleShape,
-                                            isHighlighted = true,
-                                            accentCyan = true,
-                                            baseTint = VortexObsidianGlass.CyanNeon.copy(alpha = if (isDark) 0.20f else 0.16f)
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.play),
-                                        contentDescription = stringResource(R.string.open_wrapped),
-                                        tint = cyanAccent,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-
-                                // Tengah: Judul & Subjudul Wrapped & Mix
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.wrapped_and_mix),
-                                        color = bentoFg,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = (-0.3).sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.listen_your_recap).replace("\n", " "),
-                                        color = bentoSub,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                // Kanan: 3 Thumbnail Bertumpuk Miring
-                                Box(
-                                    modifier = Modifier
-                                        .width(100.dp)
-                                        .height(60.dp),
-                                    contentAlignment = Alignment.CenterStart
-                                ) {
-                                    val deckAngles = listOf(-11f, -2f, 9f)
-                                    val deckOffsetsX = listOf(0.dp, 26.dp, 52.dp)
-                                    val deckOffsetsY = listOf(6.dp, 1.dp, 5.dp)
-                                    val thumbShape = RoundedCornerShape(10.dp)
-
-                                    for (idx in 0 until 3) {
-                                        val thumbUrl = previewThumbs.getOrNull(idx)
-                                        Box(
-                                            modifier = Modifier
-                                                .offset(x = deckOffsetsX[idx], y = deckOffsetsY[idx])
-                                                .zIndex(idx.toFloat())
-                                                .size(46.dp)
-                                                .graphicsLayer {
-                                                    rotationZ = deckAngles[idx]
-                                                    shadowElevation = (3 + idx * 2).dp.toPx()
-                                                    shape = thumbShape
-                                                    clip = true
-                                                }
-                                                .background(
-                                                    if (isDark) Color(0xFF141B25) else Color(0xFFE2E8F0),
-                                                    thumbShape
-                                                )
-                                                .border(
-                                                    width = 0.8.dp,
-                                                    color = if (idx == 2) cyanAccent.copy(alpha = 0.55f)
-                                                    else VortexObsidianGlass.SilverSpecular.copy(alpha = if (isDark) 0.28f else 0.16f),
-                                                    shape = thumbShape
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (!thumbUrl.isNullOrBlank()) {
-                                                AsyncImage(
-                                                    model = thumbUrl,
-                                                    contentDescription = null,
-                                                    contentScale = ContentScale.Crop,
-                                                    modifier = Modifier.fillMaxSize()
-                                                )
-                                            } else {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.music_note),
-                                                    contentDescription = null,
-                                                    tint = cyanAccent.copy(alpha = 0.72f),
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        }
                                     }
                                 }
                             }
@@ -1474,7 +1805,7 @@ fun HomeScreen(
                     }
                 }
 
-                // 5. "Lanjutkan mendengarkan" (Keep Listening) dengan kartu Obsidian Glass 14dp & badge durasi/play kaca
+                // 5. "Lanjutkan mendengarkan" (Keep Listening)
                 keepListening?.takeIf { it.isNotEmpty() }?.let { keepListeningList ->
                     item(key = "keep_listening_top_title") {
                         NavigationTitle(
@@ -1484,79 +1815,63 @@ fun HomeScreen(
                     }
 
                     item(key = "keep_listening_top_list") {
-                        val insetsPadding = WindowInsets.systemBars
-                            .only(WindowInsetsSides.Horizontal)
-                            .asPaddingValues()
-                        LazyRow(
-                            contentPadding = PaddingValues(
-                                start = 16.dp + insetsPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
-                                end = 16.dp + insetsPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
-                            ),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.animateItem()
-                        ) {
-                            items(keepListeningList, key = { "top_keep_${it.id}" }) { item ->
-                                KeepListeningObsidianCard(
-                                    item = item,
-                                    cardWidth = currentGridHeight + 16.dp,
-                                    isActive = when (item) {
-                                        is Song -> item.id == mediaMetadata?.id
-                                        is Album -> item.id == mediaMetadata?.album?.id
-                                        else -> false
-                                    },
-                                    isPlaying = isPlaying,
-                                    isDark = isDark,
-                                    onClick = {
-                                        when (item) {
-                                            is Song -> {
-                                                if (item.id == mediaMetadata?.id) {
+                        if (homeLayoutMode == HomeLayoutMode.LIST) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem()
+                            ) {
+                                keepListeningList.take(8).forEach { item ->
+                                    localListItem(item)
+                                }
+                            }
+                        } else {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier.animateItem()
+                            ) {
+                                items(keepListeningList, key = { "top_keep_${it.id}" }) { item ->
+                                    FloatingCoverItem(
+                                        item = item,
+                                        isDark = isDark,
+                                        isActive = when (item) {
+                                            is Song -> item.id == mediaMetadata?.id
+                                            is Album -> item.id == mediaMetadata?.album?.id
+                                            else -> false
+                                        },
+                                        onClick = {
+                                            when (item) {
+                                                is Song -> if (item.id == mediaMetadata?.id) {
                                                     playerConnection.togglePlayPause()
                                                 } else {
-                                                    playerConnection.playQueue(
-                                                        YouTubeQueue.radio(item.toMediaMetadata())
-                                                    )
+                                                    playerConnection.playQueue(YouTubeQueue.radio(item.toMediaMetadata()))
+                                                }
+                                                is Album -> navController.navigate("album/${item.id}")
+                                                is Artist -> navController.navigate("artist/${item.id}")
+                                                is Playlist -> {
+                                                    val browseId = item.playlist.browseId
+                                                    if (item.songCount == 0 && !browseId.isNullOrBlank()) {
+                                                        navController.navigate("online_playlist/${browseId.removePrefix("VL")}")
+                                                    } else {
+                                                        navController.navigate("local_playlist/${item.id}")
+                                                    }
                                                 }
                                             }
-                                            is Album -> navController.navigate("album/${item.id}")
-                                            is Artist -> navController.navigate("artist/${item.id}")
-                                            is Playlist -> {
-                                                val browseId = item.playlist.browseId
-                                                if (item.songCount == 0 && !browseId.isNullOrBlank()) {
-                                                    navController.navigate("online_playlist/${browseId.removePrefix("VL")}")
-                                                } else {
-                                                    navController.navigate("local_playlist/${item.id}")
+                                        },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            menuState.show {
+                                                when (item) {
+                                                    is Song -> SongMenu(originalSong = item, navController = navController, onDismiss = menuState::dismiss)
+                                                    is Album -> AlbumMenu(originalAlbum = item, navController = navController, onDismiss = menuState::dismiss)
+                                                    is Artist -> ArtistMenu(originalArtist = item, coroutineScope = scope, onDismiss = menuState::dismiss)
+                                                    is Playlist -> PlaylistMenu(playlist = item, coroutineScope = scope, onDismiss = menuState::dismiss)
                                                 }
                                             }
                                         }
-                                    },
-                                    onLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        menuState.show {
-                                            when (item) {
-                                                is Song -> SongMenu(
-                                                    originalSong = item,
-                                                    navController = navController,
-                                                    onDismiss = menuState::dismiss
-                                                )
-                                                is Album -> AlbumMenu(
-                                                    originalAlbum = item,
-                                                    navController = navController,
-                                                    onDismiss = menuState::dismiss
-                                                )
-                                                is Artist -> ArtistMenu(
-                                                    originalArtist = item,
-                                                    coroutineScope = scope,
-                                                    onDismiss = menuState::dismiss
-                                                )
-                                                is Playlist -> PlaylistMenu(
-                                                    playlist = item,
-                                                    coroutineScope = scope,
-                                                    onDismiss = menuState::dismiss
-                                                )
-                                            }
-                                        }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
                     }
@@ -2552,6 +2867,104 @@ item(key = "speed_dial_shuffle") {
     }
 }
 
+/** Cover album murni melayang (12dp) tanpa card; judul & artis langsung di bawahnya. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FloatingCoverItem(
+    item: LocalItem,
+    isDark: Boolean,
+    isActive: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val coverSize = 140.dp
+    val shape = RoundedCornerShape(12.dp)
+    val fg = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val sub = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+    val title = when (item) {
+        is Song -> item.song.title
+        is Album -> item.album.title
+        is Artist -> item.artist.name
+        is Playlist -> item.playlist.name
+    }
+    val subtitle = when (item) {
+        is Song -> item.artists.joinToString { it.name }
+        is Album -> item.artists.joinToString { it.name }
+        is Artist -> stringResource(R.string.artists)
+        is Playlist -> stringResource(R.string.playlists)
+    }
+    Column(
+        modifier = Modifier
+            .width(coverSize)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(coverSize)
+                .clip(shape)
+                .background(fg.copy(alpha = 0.08f)),
+            contentAlignment = Alignment.Center
+        ) {
+            when (item) {
+                is Playlist -> PlaylistThumbnail(
+                    thumbnails = item.thumbnails,
+                    size = coverSize,
+                    placeHolder = {
+                        Icon(
+                            painter = painterResource(R.drawable.queue_music),
+                            contentDescription = null,
+                            tint = sub,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    },
+                    shape = shape
+                )
+                else -> {
+                    val thumbUrl = when (item) {
+                        is Song -> item.song.thumbnailUrl
+                        is Album -> item.album.thumbnailUrl
+                        is Artist -> item.artist.thumbnailUrl
+                        is Playlist -> null
+                    }
+                    if (!thumbUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = thumbUrl,
+                            contentDescription = title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.music_note),
+                            contentDescription = null,
+                            tint = sub,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = title,
+            color = if (isActive) MaterialTheme.colorScheme.primary else fg,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (subtitle.isNotBlank()) {
+            Text(
+                text = subtitle,
+                color = sub,
+                fontSize = 11.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
 @Composable
 fun CommunityPlaylistCard(
     item: CommunityPlaylistItem,
@@ -2740,289 +3153,6 @@ fun CommunityPlaylistCard(
                     }
                 }
             }
-        }
-    }
-}
-
-/**
- * Mini animated audio waveform for the Compact Now Playing Strip.
- */
-@Composable
-private fun CompactMiniWaveform(
-    isAnimating: Boolean,
-    barColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "compactMiniWaveform")
-    val bar0 by infiniteTransition.animateFloat(
-        initialValue = 0.28f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 420),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wf0"
-    )
-    val bar1 by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 0.30f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 360),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wf1"
-    )
-    val bar2 by infiniteTransition.animateFloat(
-        initialValue = 0.40f,
-        targetValue = 1.00f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 490),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wf2"
-    )
-    val bar3 by infiniteTransition.animateFloat(
-        initialValue = 0.72f,
-        targetValue = 0.25f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 390),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wf3"
-    )
-    val bar4 by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.82f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 450),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wf4"
-    )
-
-    val heights = if (isAnimating) {
-        listOf(bar0, bar1, bar2, bar3, bar4)
-    } else {
-        listOf(0.32f, 0.56f, 0.40f, 0.64f, 0.36f)
-    }
-
-    Row(
-        modifier = modifier.height(11.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        heights.forEach { frac ->
-            Box(
-                modifier = Modifier
-                    .width(2.dp)
-                    .height((11f * frac).dp)
-                    .clip(CircleShape)
-                    .background(barColor)
-            )
-        }
-    }
-}
-
-/**
- * Vortex Obsidian Glass card for "Lanjutkan mendengarkan" (Keep Listening):
- * - Crisp 14dp corner radius
- * - Translucent glass duration / play badge in the bottom-right corner of the cover
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun KeepListeningObsidianCard(
-    item: LocalItem,
-    cardWidth: androidx.compose.ui.unit.Dp,
-    isActive: Boolean,
-    isPlaying: Boolean,
-    isDark: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val cardShape = RoundedCornerShape(14.dp)
-    val coverShape = RoundedCornerShape(14.dp)
-    val badgeShape = RoundedCornerShape(9.dp)
-    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
-    val fgPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-    val fgSecondary = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF475569)
-
-    val title = when (item) {
-        is Song -> item.song.title
-        is Album -> item.album.title
-        is Artist -> item.artist.name
-        is Playlist -> item.playlist.name
-    }
-    val subtitle = when (item) {
-        is Song -> item.artists.joinToString { it.name }
-        is Album -> item.artists.joinToString { it.name }
-        is Artist -> stringResource(R.string.artists)
-        is Playlist -> stringResource(R.string.playlists)
-    }
-    val durationBadgeText: String? = when (item) {
-        is Song -> if (item.song.duration > 0) makeTimeString(item.song.duration * 1000L) else null
-        is Album -> if (item.album.songCount > 0) "${item.album.songCount}" else null
-        is Playlist -> {
-            val count = if (item.songCount == 0 && item.playlist.remoteSongCount != null) {
-                item.playlist.remoteSongCount
-            } else {
-                item.songCount
-            }
-            if (count > 0) "$count" else null
-        }
-        is Artist -> null
-    }
-
-    Column(
-        modifier = modifier
-            .width(cardWidth)
-            .obsidianGlassSurface(
-                shape = cardShape,
-                isHighlighted = isActive,
-                accentCyan = isActive
-            )
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
-            .padding(8.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(coverShape)
-                .background(if (isDark) Color(0xFF141B25) else Color(0xFFE2E8F0), coverShape)
-                .border(
-                    width = 0.8.dp,
-                    color = if (isActive) cyanAccent.copy(alpha = 0.55f)
-                    else VortexObsidianGlass.SilverSpecular.copy(alpha = if (isDark) 0.22f else 0.12f),
-                    shape = coverShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            when (item) {
-                is Playlist -> {
-                    PlaylistThumbnail(
-                        thumbnails = item.thumbnails,
-                        size = cardWidth - 16.dp,
-                        placeHolder = {
-                            Icon(
-                                painter = painterResource(R.drawable.queue_music),
-                                contentDescription = null,
-                                tint = cyanAccent,
-                                modifier = Modifier.size(32.dp)
-                            )
-                        },
-                        shape = coverShape
-                    )
-                }
-                else -> {
-                    val thumbUrl = when (item) {
-                        is Song -> item.song.thumbnailUrl
-                        is Album -> item.album.thumbnailUrl
-                        is Artist -> item.artist.thumbnailUrl
-                        is Playlist -> null
-                    }
-                    if (!thumbUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(LocalContext.current)
-                                .data(thumbUrl)
-                                .memoryCachePolicy(CachePolicy.ENABLED)
-                                .diskCachePolicy(CachePolicy.ENABLED)
-                                .networkCachePolicy(CachePolicy.ENABLED)
-                                .crossfade(true)
-                                .build(),
-                            contentDescription = title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Icon(
-                            painter = painterResource(R.drawable.music_note),
-                            contentDescription = null,
-                            tint = cyanAccent,
-                            modifier = Modifier.size(32.dp)
-                        )
-                    }
-                }
-            }
-
-            if (isActive) {
-                PlayingIndicatorBox(
-                    isActive = true,
-                    playWhenReady = isPlaying,
-                    color = VortexObsidianGlass.CyanNeon,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color(0xFF050507).copy(alpha = 0.54f), coverShape)
-                )
-            }
-
-            // Glass duration / play badge at bottom-right corner
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp)
-                    .clip(badgeShape)
-                    .background(VortexObsidianGlass.ObsidianBg.copy(alpha = 0.76f), badgeShape)
-                    .border(
-                        width = 0.8.dp,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                if (isActive) VortexObsidianGlass.CyanNeon.copy(alpha = 0.75f)
-                                else VortexObsidianGlass.SilverSpecular.copy(alpha = 0.44f),
-                                VortexObsidianGlass.CyanNeon.copy(alpha = 0.26f)
-                            )
-                        ),
-                        shape = badgeShape
-                    )
-                    .padding(horizontal = if (durationBadgeText != null) 7.dp else 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    painter = painterResource(if (isActive && isPlaying) R.drawable.pause else R.drawable.play),
-                    contentDescription = null,
-                    tint = if (isActive) VortexObsidianGlass.CyanNeon else Color.White,
-                    modifier = Modifier.size(11.dp)
-                )
-                if (!durationBadgeText.isNullOrBlank()) {
-                    Text(
-                        text = durationBadgeText,
-                        style = MaterialTheme.typography.labelSmall.tabularNumbers(),
-                        color = Color(0xFFF8FAFC),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = title,
-            color = if (isActive) cyanAccent else fgPrimary,
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.2).sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-        )
-        if (subtitle.isNotBlank()) {
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                color = fgSecondary,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }

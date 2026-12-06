@@ -1392,4 +1392,9 @@
     <string name="profile_shortcut_poster_desc">Video 8–15 dtk dengan potongan lagu</string>
     <string name="profile_shortcut_settings_title">Pengaturan Aplikasi</string>
     <string name="profile_shortcut_settings_desc">Pengaturan audio, lirik, akun, dan cadangan</string>
+
+    <!-- Mi Music Card Widget -->
+    <string name="widget_mi_card">Vortex Card 4×2 (Mi Style)</string>
+    <string name="widget_mi_card_desc">Widget kartu musik modern 4×2 dengan 4 lagu terbaru dan pencarian cepat</string>
+    <string name="widget_mi_quick_search">Cari lagu, artis, atau album…</string>
 </resources>

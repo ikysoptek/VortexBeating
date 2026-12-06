@@ -598,6 +598,9 @@ object StreakManager {
             val file = File(context.filesDir, STREAK_FILENAME)
             file.writeText(toJsonString(state))
         }
+        runCatching {
+            com.ikyvortex.vortexmusic.widget.StreakWidgetReceiver.refreshAll(context)
+        }
     }
 
     fun writeBackupFileSync(context: Context): File {

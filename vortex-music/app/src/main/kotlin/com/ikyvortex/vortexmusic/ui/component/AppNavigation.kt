@@ -680,23 +680,23 @@ fun AppNavigationBar(
                         val pillW = (basePillW + 10.dp.toPx() * speedMag * exp)
                             .coerceAtMost((barW - horizontalPadPx * 2f).coerceAtLeast(1f))
                             .coerceAtLeast(1f)
-                        val pillH = (barH - 12.dp.toPx()).coerceAtLeast(20.dp.toPx()).coerceAtMost(barH.coerceAtLeast(1f))
+                        val pillH = (barH - 6.dp.toPx() + 8.dp.toPx() * exp).coerceAtLeast(20.dp.toPx())
                         val maxPillLeft = (barW - pillW - horizontalPadPx).coerceAtLeast(horizontalPadPx)
                         val pillLeft = (slotCenterX - pillW / 2f).coerceIn(horizontalPadPx, maxPillLeft)
                         val pillTop = (barH - pillH) / 2f
-                        val pillCorner = CornerRadius(14.dp.toPx(), 14.dp.toPx())
+                        val pillCorner = CornerRadius(pillH / 2f, pillH / 2f)
 
                         drawRoundRect(
                             brush = Brush.verticalGradient(
                                 colors = if (isDark) {
                                     listOf(
-                                        cyanNeon.copy(alpha = 0.17f + 0.06f * exp),
-                                        cyanNeon.copy(alpha = 0.09f + 0.04f * exp)
+                                        cyanNeon.copy(alpha = 0.34f + 0.12f * exp),
+                                        cyanNeon.copy(alpha = 0.18f + 0.08f * exp)
                                     )
                                 } else {
                                     listOf(
-                                        cyanNeon.copy(alpha = 0.16f + 0.05f * exp),
-                                        cyanNeon.copy(alpha = 0.08f + 0.03f * exp)
+                                        cyanNeon.copy(alpha = 0.30f + 0.10f * exp),
+                                        cyanNeon.copy(alpha = 0.16f + 0.06f * exp)
                                     )
                                 },
                                 startY = pillTop,
@@ -720,7 +720,7 @@ fun AppNavigationBar(
                             topLeft = Offset(pillLeft, pillTop),
                             size = Size(pillW, pillH),
                             cornerRadius = pillCorner,
-                            style = Stroke(width = 0.8.dp.toPx())
+                            style = Stroke(width = 1.4.dp.toPx())
                         )
 
                         // 3. Foreground Tab Icons & Labels

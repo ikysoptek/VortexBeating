@@ -219,6 +219,7 @@ import com.ikyvortex.vortexmusic.widget.CompactSquareWidgetReceiver
 import com.ikyvortex.vortexmusic.widget.CompactWideWidgetReceiver
 import com.ikyvortex.vortexmusic.widget.LiquidGlassWidgetReceiver
 import com.ikyvortex.vortexmusic.widget.LiquidGlassWideWidgetReceiver
+import com.ikyvortex.vortexmusic.widget.MiCardWidgetReceiver
 import com.ikyvortex.vortexmusic.widget.MusicWidgetReceiver
 import com.ikyvortex.vortexmusic.widget.VortexMusicWidgetManager
 import dagger.hilt.android.AndroidEntryPoint
@@ -3672,8 +3673,29 @@ class MusicService :
                 toggleLike()
             }
             LiquidGlassWidgetReceiver.ACTION_LIQUID_GLASS_UPDATE,
-            LiquidGlassWideWidgetReceiver.ACTION_LIQUID_GLASS_WIDE_UPDATE -> {
+            LiquidGlassWideWidgetReceiver.ACTION_LIQUID_GLASS_WIDE_UPDATE,
+            MiCardWidgetReceiver.ACTION_MI_CARD_UPDATE -> {
                 updateWidgetUI(player.isPlaying)
+            }
+            MiCardWidgetReceiver.ACTION_MI_CARD_PLAY_SONG -> {
+                val songId = intent?.getStringExtra(MiCardWidgetReceiver.EXTRA_SONG_ID)
+                if (!songId.isNullOrBlank()) {
+                    if (!scope.isActive) scope = CoroutineScope(Dispatchers.Main) + Job()
+                    scope.launch {
+                        val song = withContext(Dispatchers.IO) { database.getSongById(songId) }
+                        if (song != null) {
+                            playQueue(
+                                queue = com.ikyvortex.vortexmusic.playback.queues.ListQueue(
+                                    title = song.song.title,
+                                    items = listOf(song.toMediaItem()),
+                                    startIndex = 0,
+                                    position = 0L,
+                                ),
+                                playWhenReady = true,
+                            )
+                        }
+                    }
+                }
             }
         }
 

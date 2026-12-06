@@ -2837,7 +2837,7 @@ fun BottomSheetPlayer(
                                             mediaMetadata?.let { resolveArtworkUrl(it.thumbnailUrl?.toHighQualityThumbnail(), it.id) }
                                         }
                                         val coverScale by animateFloatAsState(
-                                            targetValue = if (effectiveIsPlaying) 1.0f else 0.94f,
+                                            targetValue = if (effectiveIsPlaying) 1.0f else 0.97f,
                                             animationSpec = spring(
                                                 dampingRatio = Spring.DampingRatioMediumBouncy,
                                                 stiffness = Spring.StiffnessLow
@@ -2881,7 +2881,7 @@ fun BottomSheetPlayer(
                                                     )
                                                 }
                                         ) {
-                                            val cardSize = minOf(maxWidth - 52.dp, maxHeight - 28.dp).coerceIn(120.dp, 326.dp)
+                                            val cardSize = minOf(maxWidth - 20.dp, maxHeight - 8.dp).coerceIn(120.dp, 460.dp)
                                             val activePulse = if (effectiveIsPlaying) glowPulse else 0.82f
 
                                             // Multi-layer Dynamic Ambient Glow di belakang kartu cover

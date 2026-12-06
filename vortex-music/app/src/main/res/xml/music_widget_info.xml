@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
-    android:minHeight="110dp"
+    android:minHeight="60dp"
     android:minResizeWidth="180dp"
-    android:minResizeHeight="80dp"
+    android:minResizeHeight="52dp"
     android:maxResizeWidth="530dp"
-    android:maxResizeHeight="220dp"
+    android:maxResizeHeight="160dp"
     android:updatePeriodMillis="3600000"
     android:initialLayout="@layout/widget_music_player"
     android:resizeMode="horizontal|vertical"
@@ -14,6 +14,6 @@
     android:previewLayout="@layout/widget_music_player"
     android:description="@string/widget_music_player_desc"
     android:targetCellWidth="4"
-    android:targetCellHeight="2"
+    android:targetCellHeight="1"
     android:widgetFeatures="reconfigurable|configuration_optional">
 </appwidget-provider>

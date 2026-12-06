@@ -1,132 +1,127 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_music_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/widget_primary_container">
+    android:background="@android:color/transparent">
 
-    <!-- Full cover album art -->
+    <!-- Translucent 3D Liquid Glass Capsule Backdrop -->
     <ImageView
-        android:id="@+id/widget_album_art"
+        android:id="@+id/widget_backdrop"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="centerCrop"
-        android:src="@drawable/ic_widget_music_placeholder" />
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_liquid_glass_bg"
+        android:contentDescription="@null" />
 
-    <!-- Gradient overlay for readability -->
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:text=""
-        android:background="@drawable/widget_gradient_overlay" />
-
-    <!-- Top content area -->
+    <!-- Capsule Content Row -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_above="@id/widget_controls_container"
-        android:layout_alignParentTop="true"
-        android:orientation="vertical"
-        android:padding="16dp"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="8dp"
         android:paddingBottom="8dp">
 
-        <!-- Song info -->
-        <TextView
-            android:id="@+id/widget_song_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/no_song_playing"
-            android:textColor="#FFFFFF"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:shadowColor="#000000"
-            android:shadowRadius="6" />
-
-        <TextView
-            android:id="@+id/widget_artist_name"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/tap_to_open"
-            android:textColor="#CCFFFFFF"
-            android:textSize="14sp"
-            android:shadowColor="#000000"
-            android:shadowRadius="4" />
-
-    </LinearLayout>
-
-    <!-- Bottom controls container -->
-    <LinearLayout
-        android:id="@+id/widget_controls_container"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_alignParentBottom="true"
-        android:orientation="vertical"
-        android:padding="16dp"
-        android:background="@drawable/widget_bottom_gradient">
-
-        <!-- Progress bar -->
+        <!-- Circular Album Art Disc on Left -->
         <ImageView
-            android:id="@+id/widget_progress_fill"
-            android:layout_width="match_parent"
-            android:layout_height="4dp"
-            android:scaleType="fitXY"
-            android:src="@drawable/widget_progress" />
+            android:id="@+id/widget_album_art"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_music_placeholder"
+            android:contentDescription="@string/widget_album_art" />
 
-        <!-- Control buttons -->
+        <!-- Song Title, Artist & Thin Glass Progress Bar -->
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="horizontal"
-            android:gravity="center">
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="10dp"
+            android:orientation="vertical">
 
-            <ImageView
-                android:id="@+id/widget_like_button"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="@drawable/widget_button_transparent"
-                android:padding="10dp"
-                android:src="@drawable/ic_widget_heart_outline_nav" />
+            <TextView
+                android:id="@+id/widget_song_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/no_song_playing"
+                android:textColor="#FFFFFF"
+                android:textSize="15.5sp"
+                android:textStyle="bold"
+                android:shadowColor="#CC000000"
+                android:shadowDy="1"
+                android:shadowRadius="6" />
 
-            <ImageView
-                android:id="@+id/widget_previous"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginStart="20dp"
-                android:background="@drawable/widget_button_circle"
-                android:padding="12dp"
-                android:src="@drawable/ic_widget_skip_previous" />
+            <TextView
+                android:id="@+id/widget_artist_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/tap_to_open"
+                android:textColor="#F0FFFFFF"
+                android:textSize="12.5sp"
+                android:textStyle="bold"
+                android:shadowColor="#CC000000"
+                android:shadowDy="1"
+                android:shadowRadius="5" />
 
-            <ImageView
-                android:id="@+id/widget_play_pause"
-                android:layout_width="64dp"
-                android:layout_height="64dp"
-                android:layout_marginStart="16dp"
-                android:layout_marginEnd="16dp"
-                android:background="@drawable/widget_play_button_large"
-                android:padding="16dp"
-                android:src="@drawable/ic_widget_play" />
-
-            <ImageView
-                android:id="@+id/widget_next"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginEnd="20dp"
-                android:background="@drawable/widget_button_circle"
-                android:padding="12dp"
-                android:src="@drawable/ic_widget_skip_next" />
-
-            <ImageView
-                android:id="@+id/widget_placeholder"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:visibility="invisible" />
-
+            <ProgressBar
+                android:id="@+id/widget_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginTop="6dp"
+                android:max="10000"
+                android:progress="0"
+                android:progressDrawable="@drawable/widget_liquid_glass_progress" />
         </LinearLayout>
+
+        <!-- Glass Capsule Controls: Like, Prev, Play/Pause, Next -->
+        <ImageView
+            android:id="@+id/widget_like_button"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/widget_liquid_glass_btn_circle"
+            android:padding="8dp"
+            android:src="@drawable/ic_widget_heart_outline_nav"
+            android:contentDescription="@string/widget_like_button" />
+
+        <ImageView
+            android:id="@+id/widget_previous"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_liquid_glass_btn_circle"
+            android:padding="8dp"
+            android:src="@drawable/ic_widget_skip_previous"
+            android:contentDescription="Sebelumnya" />
+
+        <ImageView
+            android:id="@+id/widget_play_pause"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginStart="7dp"
+            android:background="@drawable/widget_liquid_glass_play_circle"
+            android:padding="11dp"
+            android:src="@drawable/ic_widget_play_black"
+            android:contentDescription="@string/widget_play_pause" />
+
+        <ImageView
+            android:id="@+id/widget_next"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="7dp"
+            android:background="@drawable/widget_liquid_glass_btn_circle"
+            android:padding="8dp"
+            android:src="@drawable/ic_widget_skip_next"
+            android:contentDescription="Berikutnya" />
 
     </LinearLayout>
 

@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_mi_card_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent">
+
+    <!-- Modern Mi-style Album-Tinted Card Backdrop -->
+    <ImageView
+        android:id="@+id/widget_mi_card_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_mi_card_bg"
+        android:contentDescription="@null" />
+
+    <!-- Card Interior -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center_vertical"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp">
+
+        <!-- Top Row: Cover + Title/Artist + Primary Controls -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageView
+                android:id="@+id/widget_mi_album_art"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:scaleType="centerCrop"
+                android:src="@drawable/ic_widget_music_placeholder"
+                android:contentDescription="@string/widget_album_art" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="11dp"
+                android:layout_marginEnd="8dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_mi_song_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/no_song_playing"
+                    android:textColor="#FFFFFF"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:shadowColor="#99000000"
+                    android:shadowDy="1"
+                    android:shadowRadius="4" />
+
+                <TextView
+                    android:id="@+id/widget_mi_artist_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/tap_to_open"
+                    android:textColor="#D6FFFFFF"
+                    android:textSize="12sp"
+                    android:shadowColor="#80000000"
+                    android:shadowDy="1"
+                    android:shadowRadius="3" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/widget_mi_previous"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:background="@drawable/widget_mi_card_btn_circle"
+                android:padding="7dp"
+                android:src="@drawable/ic_widget_skip_previous"
+                android:contentDescription="Sebelumnya" />
+
+            <ImageView
+                android:id="@+id/widget_mi_play_pause"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/widget_liquid_glass_play_circle"
+                android:padding="10dp"
+                android:src="@drawable/ic_widget_play_black"
+                android:contentDescription="@string/widget_play_pause" />
+
+            <ImageView
+                android:id="@+id/widget_mi_next"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:background="@drawable/widget_mi_card_btn_circle"
+                android:padding="7dp"
+                android:src="@drawable/ic_widget_skip_next"
+                android:contentDescription="Berikutnya" />
+        </LinearLayout>
+
+        <!-- Slim Progress Bar -->
+        <ProgressBar
+            android:id="@+id/widget_mi_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3.5dp"
+            android:layout_marginTop="9dp"
+            android:layout_marginBottom="9dp"
+            android:max="10000"
+            android:progress="0"
+            android:progressDrawable="@drawable/widget_liquid_glass_progress" />
+
+        <!-- Bottom Rounded Tray: 4 Recent Song Thumbnails OR Rounded Quick Search Bar -->
+        <FrameLayout
+            android:id="@+id/widget_mi_bottom_tray"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:minHeight="48dp"
+            android:background="@drawable/widget_mi_card_tray_bg"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp">
+
+            <!-- 4 Recent Song Thumbnails Row -->
+            <LinearLayout
+                android:id="@+id/widget_mi_recent_row"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/widget_mi_recent_1"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_widget_music_placeholder"
+                    android:contentDescription="@string/recently_played" />
+
+                <ImageView
+                    android:id="@+id/widget_mi_recent_2"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_widget_music_placeholder"
+                    android:contentDescription="@string/recently_played" />
+
+                <ImageView
+                    android:id="@+id/widget_mi_recent_3"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_widget_music_placeholder"
+                    android:contentDescription="@string/recently_played" />
+
+                <ImageView
+                    android:id="@+id/widget_mi_recent_4"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_widget_music_placeholder"
+                    android:contentDescription="@string/recently_played" />
+            </LinearLayout>
+
+            <!-- Rounded Quick Search Bar Fallback (shown when no recent songs yet) -->
+            <LinearLayout
+                android:id="@+id/widget_mi_search_bar"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:visibility="visible">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:src="@drawable/search"
+                    android:tint="#CCFFFFFF"
+                    android:contentDescription="@null" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="9dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/widget_mi_quick_search"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="12.5sp" />
+
+                <ImageView
+                    android:id="@+id/widget_mi_like_button"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:padding="5dp"
+                    android:src="@drawable/ic_widget_heart_outline_nav"
+                    android:contentDescription="@string/widget_like_button" />
+            </LinearLayout>
+
+        </FrameLayout>
+
+    </LinearLayout>
+
+</RelativeLayout>

@@ -502,6 +502,9 @@ object MusicJourneyManager {
         runCatching {
             File(context.filesDir, JOURNEY_FILENAME).writeText(json)
         }
+        runCatching {
+            com.ikyvortex.vortexmusic.widget.StreakWidgetReceiver.refreshAll(context)
+        }
     }
 
     fun writeBackupFileSync(context: Context): File {

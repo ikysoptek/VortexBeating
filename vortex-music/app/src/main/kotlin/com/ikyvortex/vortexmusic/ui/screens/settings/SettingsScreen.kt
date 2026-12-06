@@ -238,7 +238,6 @@ fun SettingsScreen(
     val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
     val fgPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
     val fgMuted = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF475569)
-    val hasUpdate = latestVersionName.isNotBlank() && latestVersionName != BuildConfig.VERSION_NAME
 
     Column(
         modifier = Modifier
@@ -290,33 +289,6 @@ fun SettingsScreen(
                     ),
                     color = fgPrimary,
                     maxLines = 1
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .obsidianGlassSurface(
-                        shape = CircleShape,
-                        isHighlighted = hasUpdate,
-                        accentCyan = true,
-                        baseTint = if (hasUpdate) cyanAccent.copy(alpha = if (isDark) 0.20f else 0.14f) else null
-                    )
-                    .clickable { navController.navigate("settings/updater") }
-                    .padding(horizontal = 11.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(if (hasUpdate) Color(0xFF4ADE80) else cyanAccent)
-                )
-                Text(
-                    text = "v${BuildConfig.VERSION_NAME}",
-                    color = if (isDark) Color(0xFFE0F2FE) else VortexObsidianGlass.CyanNeonDeep,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold
                 )
             }
         }

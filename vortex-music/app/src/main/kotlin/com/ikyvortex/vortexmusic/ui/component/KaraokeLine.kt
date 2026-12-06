@@ -28,6 +28,8 @@ fun KaraokeLine(
     dimAlpha: Float = 0.42f,
     brightColor: Color = Color.White,
     maxLines: Int = 3,
+    softWrap: Boolean = true,
+    overflow: TextOverflow = TextOverflow.Ellipsis,
 ) {
     val clampedFill = fill.coerceIn(0f, 1f)
     var layoutResult by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
@@ -38,7 +40,8 @@ fun KaraokeLine(
             text = text,
             style = style.copy(color = brightColor.copy(alpha = dimAlpha)),
             maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
+            softWrap = softWrap,
+            overflow = overflow,
             onTextLayout = { layoutResult = it }
         )
 
@@ -48,7 +51,8 @@ fun KaraokeLine(
                 text = text,
                 style = style.copy(color = brightColor),
                 maxLines = maxLines,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = softWrap,
+                overflow = overflow,
                 modifier = Modifier.drawWithContent {
                     val layout = layoutResult
                     if (layout == null || layout.lineCount <= 1) {

@@ -342,22 +342,6 @@ fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
                         modifier = Modifier.size(14.dp)
                     )
                 }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(cyanAccent.copy(alpha = if (isDark) 0.14f else 0.10f))
-                        .border(0.7.dp, cyanAccent.copy(alpha = 0.40f), CircleShape)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = "${displayedTools.size}",
-                        color = if (isDark) VortexObsidianGlass.CyanNeonBright else VortexObsidianGlass.CyanNeonDeep,
-                        fontFamily = SoftMonoFont,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
             }
         }
 

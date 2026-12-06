@@ -39,19 +39,19 @@ jobs:
 
     # 3. Kasih izin eksekusi
     - name: Grant execute permission for gradlew
-      working-directory: Beatles-3.1.1
+      working-directory: vortex-music
       run: chmod +x gradlew
 
     # 4. Build pakai perintah Release dari README
     - name: Build with Gradle (Release)
-      working-directory: Beatles-3.1.1
+      working-directory: vortex-music
       run: ./gradlew assembleFossMobileArm64Release
 
     # 5. Ganti nama file APK jadi VortexMusic-Release.apk
     - name: Rename APK
       run: |
-        APK_FILE=$(ls Beatles-3.1.1/app/build/outputs/apk/fossMobileArm64/release/*.apk | head -n 1)
-        mv "$APK_FILE" Beatles-3.1.1/app/build/outputs/apk/fossMobileArm64/release/VortexMusic-Release.apk
+        APK_FILE=$(ls vortex-music/app/build/outputs/apk/fossMobileArm64/release/*.apk | head -n 1)
+        mv "$APK_FILE" vortex-music/app/build/outputs/apk/fossMobileArm64/release/VortexMusic-Release.apk
 
     # 6. Ambil APK-nya
     - name: Upload APK ke GitHub Release

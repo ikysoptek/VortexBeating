@@ -195,10 +195,12 @@ import com.ikyvortex.vortexmusic.ui.screens.settings.NavigationTab
 import com.ikyvortex.vortexmusic.ui.theme.ColorSaver
 import com.ikyvortex.vortexmusic.ui.theme.DefaultThemeColor
 import com.ikyvortex.vortexmusic.ui.theme.AuraMusicTheme
+import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
 import com.ikyvortex.vortexmusic.ui.theme.extractThemeColor
 import com.ikyvortex.vortexmusic.ui.utils.appBarScrollBehavior
 import com.ikyvortex.vortexmusic.ui.utils.frostedGlassSurface
 import com.ikyvortex.vortexmusic.ui.utils.liquidGlassPill
+import com.ikyvortex.vortexmusic.ui.utils.obsidianGlassSurface
 import com.ikyvortex.vortexmusic.ui.utils.resetHeightOffset
 import com.ikyvortex.vortexmusic.utils.AppLanguageManager
 import com.ikyvortex.vortexmusic.utils.SyncUtils
@@ -964,7 +966,7 @@ class MainActivity : ComponentActivity() {
                     defaultValue = false
                 )
 
-                val baseBg = if (useDarkTheme) Color.Black else Color.White
+                val baseBg = if (useDarkTheme) VortexObsidianGlass.ObsidianBg else Color.White
 
                 CompositionLocalProvider(
                     LocalDatabase provides database,
@@ -1020,9 +1022,10 @@ class MainActivity : ComponentActivity() {
                                             text = currentTitleRes?.let { stringResource(it) } ?: "",
                                             style = MaterialTheme.typography.headlineSmall.copy(
                                                 fontSize = 22.sp,
-                                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                                letterSpacing = (-0.45).sp
                                             ),
-                                            color = if (useDarkTheme) Color.White else Color.Black,
+                                            color = if (useDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0A0C10),
                                             maxLines = 1
                                         )
 
@@ -1030,8 +1033,7 @@ class MainActivity : ComponentActivity() {
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            val iconBg = if (useDarkTheme) Color(0xFF16171B) else Color(0xFFF0F1F5)
-                                            val iconTint = if (useDarkTheme) Color.White else Color.Black
+                                            val iconTint = if (useDarkTheme) Color(0xFFE2E8F0) else Color(0xFF0A0C10)
                                             val isLibraryRoute = currentRoute == Screens.Library.route
                                             val (localProfileAvatarUri, _) = rememberPreference(
                                                 com.ikyvortex.vortexmusic.constants.ProfileLocalAvatarUriV2Key,
@@ -1041,8 +1043,7 @@ class MainActivity : ComponentActivity() {
                                                 Box(
                                                     modifier = Modifier
                                                         .size(34.dp)
-                                                        .clip(CircleShape)
-                                                        .background(iconBg, CircleShape)
+                                                        .obsidianGlassSurface(shape = CircleShape)
                                                         .clickable { navController.navigate("history") },
                                                     contentAlignment = Alignment.Center
                                                 ) {
@@ -1056,8 +1057,7 @@ class MainActivity : ComponentActivity() {
                                                 Box(
                                                     modifier = Modifier
                                                         .size(34.dp)
-                                                        .clip(CircleShape)
-                                                        .background(iconBg, CircleShape)
+                                                        .obsidianGlassSurface(shape = CircleShape)
                                                         .clickable { navController.navigate("stats") },
                                                     contentAlignment = Alignment.Center
                                                 ) {
@@ -1072,8 +1072,7 @@ class MainActivity : ComponentActivity() {
                                             Box(
                                                 modifier = Modifier
                                                     .size(34.dp)
-                                                    .clip(CircleShape)
-                                                    .background(iconBg, CircleShape)
+                                                    .obsidianGlassSurface(shape = CircleShape)
                                                     .clickable {
                                                         navController.navigate("settings/appearance/theme") {
                                                             launchSingleTop = true
@@ -1092,14 +1091,15 @@ class MainActivity : ComponentActivity() {
                                             Box(
                                                 modifier = Modifier
                                                     .size(34.dp)
-                                                    .clip(CircleShape)
-                                                    .background(
-                                                        if (isIslandActive) {
-                                                            if (useDarkTheme) Color.White else Color.Black
+                                                    .obsidianGlassSurface(
+                                                        shape = CircleShape,
+                                                        isHighlighted = isIslandActive,
+                                                        accentCyan = isIslandActive,
+                                                        baseTint = if (isIslandActive) {
+                                                            VortexObsidianGlass.CyanNeon.copy(alpha = if (useDarkTheme) 0.22f else 0.16f)
                                                         } else {
-                                                            iconBg
-                                                        },
-                                                        CircleShape
+                                                            null
+                                                        }
                                                     )
                                                     .clickable {
                                                         if ((dynamicIslandAutoMode || dynamicIslandEnabled) && dynamicIslandDismissed) {
@@ -1114,7 +1114,7 @@ class MainActivity : ComponentActivity() {
                                                     painter = painterResource(R.drawable.equalizer),
                                                     contentDescription = "Dynamic Island",
                                                     tint = if (isIslandActive) {
-                                                        if (useDarkTheme) Color.Black else Color.White
+                                                        if (useDarkTheme) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
                                                     } else {
                                                         iconTint
                                                     },
@@ -1124,8 +1124,7 @@ class MainActivity : ComponentActivity() {
                                             Box(
                                                 modifier = Modifier
                                                     .size(34.dp)
-                                                    .clip(CircleShape)
-                                                    .background(iconBg, CircleShape)
+                                                    .obsidianGlassSurface(shape = CircleShape)
                                                     .clickable {
                                                         val startDestId = navController.graph.startDestinationId
                                                         navController.navigate(Screens.Profile.route) {

@@ -32,7 +32,21 @@ import com.materialkolor.score.Score
 import kotlin.math.max
 import kotlin.math.min
 
-val DefaultThemeColor = Color(0xFFE0E0E0)
+object VortexObsidianGlass {
+    val ObsidianBg = Color(0xFF050507)
+    val ObsidianSurface = Color(0xFF0D1117)
+    const val ObsidianSurfaceAlpha = 0.72f
+    val ObsidianSurfaceElevated = Color(0xFF131A24)
+    val CyanNeon = Color(0xFF38BDF8)
+    val CyanNeonBright = Color(0xFF7DD3FC)
+    val CyanNeonDeep = Color(0xFF0284C7)
+    val SilverSpecular = Color(0xFFE2E8F0)
+    val MutedSlate = Color(0xFF94A3B8)
+}
+
+val DefaultThemeColor = VortexObsidianGlass.CyanNeon
+
+fun TextStyle.tabularNumbers(): TextStyle = copy(fontFeatureSettings = "tnum")
 
 /**
  * Provides the active visual theme style across the app:
@@ -255,51 +269,52 @@ fun VortexMusicTheme(
                     outlineVariant = Color(0xFF2A2A30),
                 )
             } else {
-                // TEMA HITAM + LIQUID GLASS (#000000 Hitam Solid & Kontras Putih Tajam)
+                // TEMA HITAM + VORTEX OBSIDIAN GLASS v2 (#050507 Obsidian Black, #0D1117 Glass Surface, #38BDF8 Cyan Neon)
+                val accentPrimary = if (isMonochrome) Color.White else vibrantPrimary
                 val primaryCont = if (isMonochrome) {
                     Color(0xFFEAECEF)
                 } else {
-                    androidx.compose.ui.graphics.lerp(Color(0xFF14151A), vibrantPrimary, 0.30f)
+                    androidx.compose.ui.graphics.lerp(VortexObsidianGlass.ObsidianSurface, accentPrimary, 0.24f)
                 }
                 val onPrimaryCont = if (isMonochrome) {
-                    Color.Black
+                    VortexObsidianGlass.ObsidianBg
                 } else {
-                    if (primaryCont.luminance() > 0.5f) Color.Black else Color.White
+                    if (primaryCont.luminance() > 0.55f) VortexObsidianGlass.ObsidianBg else Color(0xFFE0F2FE)
                 }
                 val secondaryCont = if (isMonochrome) {
-                    Color(0xFF22252D)
+                    Color(0xFF1A212D)
                 } else {
-                    androidx.compose.ui.graphics.lerp(Color(0xFF14151A), vibrantPrimary, 0.24f)
+                    androidx.compose.ui.graphics.lerp(VortexObsidianGlass.ObsidianSurface, accentPrimary, 0.18f)
                 }
 
                 baseColorScheme.copy(
-                    primary = vibrantPrimary,
-                    onPrimary = if (vibrantPrimary.luminance() > 0.5f) Color.Black else Color.White,
+                    primary = accentPrimary,
+                    onPrimary = if (accentPrimary.luminance() > 0.45f) Color(0xFF04131C) else Color.White,
                     primaryContainer = primaryCont,
                     onPrimaryContainer = onPrimaryCont,
-                    secondary = if (isMonochrome) Color(0xFFD4D7E0) else vibrantPrimary,
-                    onSecondary = if (isMonochrome) Color.Black else if (vibrantPrimary.luminance() > 0.5f) Color.Black else Color.White,
+                    secondary = if (isMonochrome) Color(0xFFD4D7E0) else VortexObsidianGlass.CyanNeonBright,
+                    onSecondary = Color(0xFF04131C),
                     secondaryContainer = secondaryCont,
-                    onSecondaryContainer = Color.White,
-                    tertiary = if (isMonochrome) Color(0xFFB8BDC8) else vibrantPrimary,
-                    onTertiary = Color.Black,
-                    tertiaryContainer = if (isMonochrome) Color(0xFF262932) else secondaryCont,
-                    onTertiaryContainer = Color.White,
-                    background = Color.Black,
-                    onBackground = Color.White,
-                    surface = Color.Black,
-                    onSurface = Color.White,
-                    surfaceVariant = Color(0xFF1E2028),
-                    onSurfaceVariant = Color(0xFFA6AAB4),
-                    surfaceDim = Color.Black,
-                    surfaceBright = Color(0xFF1E2028),
-                    surfaceContainerLowest = Color.Black,
-                    surfaceContainerLow = Color(0xFF0D0E12),
-                    surfaceContainer = Color(0xFF14151A),
-                    surfaceContainerHigh = Color(0xFF1C1E24),
-                    surfaceContainerHighest = Color(0xFF252830),
-                    outline = Color(0xFF444854),
-                    outlineVariant = Color(0xFF262932),
+                    onSecondaryContainer = Color(0xFFF1F5F9),
+                    tertiary = if (isMonochrome) Color(0xFFB8BDC8) else accentPrimary,
+                    onTertiary = Color(0xFF04131C),
+                    tertiaryContainer = if (isMonochrome) Color(0xFF1D2430) else secondaryCont,
+                    onTertiaryContainer = Color(0xFFF1F5F9),
+                    background = VortexObsidianGlass.ObsidianBg,
+                    onBackground = Color(0xFFF8FAFC),
+                    surface = VortexObsidianGlass.ObsidianBg,
+                    onSurface = Color(0xFFF8FAFC),
+                    surfaceVariant = Color(0xFF141B25),
+                    onSurfaceVariant = VortexObsidianGlass.MutedSlate,
+                    surfaceDim = VortexObsidianGlass.ObsidianBg,
+                    surfaceBright = Color(0xFF161E2B),
+                    surfaceContainerLowest = VortexObsidianGlass.ObsidianBg,
+                    surfaceContainerLow = Color(0xFF090C11),
+                    surfaceContainer = VortexObsidianGlass.ObsidianSurface,
+                    surfaceContainerHigh = Color(0xFF131A24),
+                    surfaceContainerHighest = Color(0xFF1B2432),
+                    outline = Color(0xFF334155),
+                    outlineVariant = Color(0xFF1E293B),
                 )
             }
         }
@@ -494,8 +509,8 @@ fun Bitmap.extractGradientColors(): List<Color> {
 
 fun ColorScheme.pureBlack(apply: Boolean) =
     if (apply) copy(
-        surface = Color.Black,
-        background = Color.Black
+        surface = VortexObsidianGlass.ObsidianBg,
+        background = VortexObsidianGlass.ObsidianBg
     ) else this
 
 val ColorSaver = object : Saver<Color, Int> {

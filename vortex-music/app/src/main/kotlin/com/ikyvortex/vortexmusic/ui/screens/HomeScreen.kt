@@ -7,12 +7,18 @@ import com.ikyvortex.vortexmusic.ui.screens.wrapped.WrappedConstants
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import com.ikyvortex.vortexmusic.ui.theme.AuraAnimatedVisibility
 import com.ikyvortex.vortexmusic.ui.theme.AuraTransitions
 import com.ikyvortex.vortexmusic.ui.theme.StaggeredAnimatedVisibility
+import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
+import com.ikyvortex.vortexmusic.ui.theme.tabularNumbers
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +39,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -102,6 +109,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -161,6 +169,7 @@ import com.ikyvortex.vortexmusic.ui.component.LocalBottomSheetPageState
 import com.ikyvortex.vortexmusic.ui.component.LocalMenuState
 import com.ikyvortex.vortexmusic.ui.component.NavigationTitle
 import com.ikyvortex.vortexmusic.ui.component.PlaylistGridItem
+import com.ikyvortex.vortexmusic.ui.component.PlaylistThumbnail
 import com.ikyvortex.vortexmusic.ui.component.SongGridItem
 import com.ikyvortex.vortexmusic.ui.component.SongListItem
 import com.ikyvortex.vortexmusic.ui.component.SpeedDialGridItem
@@ -178,6 +187,7 @@ import com.ikyvortex.vortexmusic.ui.menu.YouTubePlaylistMenu
 import com.ikyvortex.vortexmusic.ui.menu.YouTubeSongMenu
 import com.ikyvortex.vortexmusic.ui.utils.SnapLayoutInfoProvider
 import com.ikyvortex.vortexmusic.ui.utils.liquidGlassFromPrefs
+import com.ikyvortex.vortexmusic.ui.utils.obsidianGlassSurface
 import com.ikyvortex.vortexmusic.constants.LiquidGlassApplyHomeCardsKey
 import com.ikyvortex.vortexmusic.utils.makeTimeString
 import com.ikyvortex.vortexmusic.utils.rememberEnumPreference
@@ -197,6 +207,7 @@ private const val SpeedDialLoadingMinDurationMillis = 650L
 private data class CompactQuickPlayCardItem(
     val id: String,
     val title: String,
+    val subtitle: String? = null,
     val thumbnailUrl: String?,
     val isActive: Boolean,
     val onClick: () -> Unit,
@@ -670,6 +681,7 @@ fun HomeScreen(
                         CompactQuickPlayCardItem(
                             id = localItem.id,
                             title = localItem.title,
+                            subtitle = localItem.artists.joinToString { it.name }.ifBlank { null },
                             thumbnailUrl = localItem.thumbnailUrl,
                             isActive = localItem.id == mediaMetadata?.id,
                             onClick = {
@@ -695,6 +707,7 @@ fun HomeScreen(
                         CompactQuickPlayCardItem(
                             id = localItem.id,
                             title = localItem.title,
+                            subtitle = localItem.artists.joinToString { it.name }.ifBlank { null },
                             thumbnailUrl = localItem.thumbnailUrl,
                             isActive = localItem.id == mediaMetadata?.album?.id,
                             onClick = { navController.navigate("album/${localItem.id}") },
@@ -764,6 +777,14 @@ fun HomeScreen(
                     CompactQuickPlayCardItem(
                         id = ytItem.id,
                         title = ytItem.title,
+                        subtitle = when (ytItem) {
+                            is SongItem -> ytItem.artists.joinToString { it.name }.ifBlank { null }
+                            is AlbumItem -> ytItem.artists?.joinToString { it.name }?.ifBlank { null }
+                            is PlaylistItem -> ytItem.author?.name
+                            is PodcastItem -> ytItem.author?.name
+                            is EpisodeItem -> ytItem.author?.name
+                            else -> null
+                        },
                         thumbnailUrl = ytItem.thumbnail,
                         isActive = ytItem.id in listOf(mediaMetadata?.album?.id, mediaMetadata?.id),
                         onClick = {
@@ -906,14 +927,14 @@ fun HomeScreen(
                             style = MaterialTheme.typography.headlineSmall.copy(
                                 fontSize = if (isEditorial) 25.sp else 22.sp,
                                 fontWeight = if (isEditorial) FontWeight.ExtraBold else FontWeight.Bold,
-                                letterSpacing = if (isEditorial) (-0.6).sp else (-0.3).sp
+                                letterSpacing = if (isEditorial) (-0.6).sp else (-0.45).sp
                             ),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
 
-                // 2b. Swipeable Hero Card Besar (Lagu Sedang Diputar + Riwayat Terbaru)
+                // 2. Compact Now Playing Strip Horizontal (Cover Kiri + Info & Mini Waveform Tengah + Tombol Play Kaca Kanan)
                 item(key = "home_editorial_hero_pager") {
                     val heroItems = remember(mediaMetadata?.id, mediaMetadata?.title, mediaMetadata?.thumbnailUrl, keepListening, compactGridItems) {
                         val list = mutableListOf<CompactQuickPlayCardItem>()
@@ -924,6 +945,7 @@ fun HomeScreen(
                                     CompactQuickPlayCardItem(
                                         id = meta.id,
                                         title = meta.title,
+                                        subtitle = meta.artists.joinToString { it.name }.ifBlank { null },
                                         thumbnailUrl = meta.thumbnailUrl,
                                         isActive = true,
                                         onClick = { playerConnection.togglePlayPause() },
@@ -942,83 +964,156 @@ fun HomeScreen(
                         LaunchedEffect(mediaMetadata?.id) {
                             if (mediaMetadata != null && pagerState.currentPage != 0) pagerState.animateScrollToPage(0)
                         }
-                        val heroShape = RoundedCornerShape(24.dp)
+                        val stripShape = RoundedCornerShape(18.dp)
+                        val coverShape = RoundedCornerShape(12.dp)
+                        val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+                        val fgPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+                        val fgSecondary = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF475569)
+
                         HorizontalPager(
                             state = pagerState,
                             contentPadding = PaddingValues(horizontal = 16.dp),
-                            pageSpacing = 12.dp,
-                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp).animateItem()
+                            pageSpacing = 10.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 0.dp, bottom = 10.dp)
+                                .animateItem()
                         ) { page ->
                             val item = heroItems[page]
-                            Box(
+                            val isItemPlaying = item.isActive && isPlaying
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(268.dp)
-                                    .clip(heroShape)
-                                    .background(if (isDark) Color(0xFF14161D) else Color(0xFFE7EAF2))
-                                    .border(1.dp, if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f), heroShape)
-                                    .clickable { item.onClick() }
+                                    .height(78.dp)
+                                    .obsidianGlassSurface(
+                                        shape = stripShape,
+                                        isHighlighted = item.isActive,
+                                        accentCyan = isItemPlaying
+                                    )
+                                    .combinedClickable(
+                                        onClick = { item.onClick() },
+                                        onLongClick = { item.onLongClick() }
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                if (!item.thumbnailUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = item.thumbnailUrl,
-                                        contentDescription = item.title,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
+                                // Kiri: Cover Kotak
                                 Box(
-                                    modifier = Modifier.fillMaxSize().background(
-                                        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.05f), Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.76f)))
-                                    )
-                                )
-                                Row(
                                     modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .fillMaxWidth()
-                                        .padding(12.dp)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(Color(0xB810131C))
-                                        .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(18.dp))
-                                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                        .size(54.dp)
+                                        .clip(coverShape)
+                                        .background(
+                                            if (isDark) Color(0xFF141B25) else Color(0xFFE2E8F0),
+                                            coverShape
+                                        )
+                                        .border(
+                                            width = 0.8.dp,
+                                            color = if (isItemPlaying) cyanAccent.copy(alpha = 0.55f)
+                                            else VortexObsidianGlass.SilverSpecular.copy(alpha = if (isDark) 0.24f else 0.14f),
+                                            shape = coverShape
+                                        ),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                        Text(
-                                            text = if (item.isActive) stringResource(R.string.now_playing) else stringResource(R.string.recently_played),
-                                            color = Color.White.copy(alpha = 0.76f),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1
+                                    if (!item.thumbnailUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = item.thumbnailUrl,
+                                            contentDescription = item.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Icon(
+                                            painter = painterResource(R.drawable.music_note),
+                                            contentDescription = null,
+                                            tint = cyanAccent,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+
+                                // Tengah: Info Lagu + Mini Waveform
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(5.dp)
+                                                .clip(CircleShape)
+                                                .background(if (item.isActive) cyanAccent else fgSecondary.copy(alpha = 0.55f))
                                         )
                                         Text(
-                                            text = item.title,
-                                            color = Color.White,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.ExtraBold,
+                                            text = if (item.isActive) stringResource(R.string.now_playing) else stringResource(R.string.recently_played),
+                                            color = if (item.isActive) cyanAccent else fgSecondary,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = 0.1.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        CompactMiniWaveform(
+                                            isAnimating = isItemPlaying,
+                                            barColor = if (item.isActive) cyanAccent else fgSecondary.copy(alpha = 0.6f)
+                                        )
+                                    }
+                                    Text(
+                                        text = item.title,
+                                        color = fgPrimary,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.25).sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (!item.subtitle.isNullOrBlank()) {
+                                        Text(
+                                            text = item.subtitle,
+                                            color = fgSecondary,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Medium,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    Box(
-                                        modifier = Modifier.size(38.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f), CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(if (item.isActive && isPlaying) R.drawable.pause else R.drawable.play),
-                                            contentDescription = stringResource(R.string.play),
-                                            tint = Color.White,
-                                            modifier = Modifier.size(19.dp)
+                                }
+
+                                // Kanan: Tombol Play Kaca
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .obsidianGlassSurface(
+                                            shape = CircleShape,
+                                            isHighlighted = item.isActive,
+                                            accentCyan = item.isActive,
+                                            baseTint = if (item.isActive) {
+                                                VortexObsidianGlass.CyanNeon.copy(alpha = if (isDark) 0.20f else 0.16f)
+                                            } else {
+                                                null
+                                            }
                                         )
-                                    }
+                                        .clickable { item.onClick() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(if (isItemPlaying) R.drawable.pause else R.drawable.play),
+                                        contentDescription = stringResource(if (isItemPlaying) R.string.pause else R.string.play),
+                                        tint = if (item.isActive) cyanAccent else fgPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
                         }
                     }
                 }
 
-                // 3. Asymmetric 2-Column Bento Grid: Wrapped & Mix | Level Ikon Musik (GIF Sayap) + Streak
+                // 3. Vortex Status Bento:
+                //    - Atas: Strip horizontal tipis (Badge Level kiri + Progress XP tengah + Api Streak kanan)
+                //    - Bawah: Kartu Wrapped & Mix landscape banner (Tombol putar kiri + 3 thumbnail bertumpuk miring kanan)
                 item(key = "home_streak_card") {
                     var showHomeStreakModal by remember { mutableStateOf(false) }
                     LaunchedEffect(Unit) {
@@ -1028,127 +1123,36 @@ fun HomeScreen(
                     val streakState by StreakManager.state.collectAsState()
                     val journeyState by MusicJourneyManager.state.collectAsState()
                     val activeTier = StreakTier.fromStreak(streakState.currentStreak)
-                    val bentoBg = if (isDark) Color(0xFF14161D).copy(alpha = 0.82f) else Color.White.copy(alpha = 0.85f)
-                    val bentoBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
-                    val bentoFg = if (isDark) Color.White else Color(0xFF10131A)
-                    val bentoSub = bentoFg.copy(alpha = 0.65f)
-                    val bentoShape = RoundedCornerShape(20.dp)
+                    val bentoFg = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+                    val bentoSub = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF475569)
+                    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+                    val statusStripShape = RoundedCornerShape(16.dp)
+                    val wrappedBannerShape = RoundedCornerShape(18.dp)
                     val previewThumbs = remember(compactGridItems) {
                         compactGridItems.mapNotNull { it.thumbnailUrl }.distinct().take(3)
                     }
 
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .height(174.dp)
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
                             .animateItem(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Kolom Kiri: Wrapped & Mix
-                        Box(
+                        // Atas: Strip Horizontal Tipis (Badge Level Kiri + Progress XP Tengah + Api Streak Kanan)
+                        Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(174.dp)
-                                .clip(bentoShape)
-                                .background(bentoBg, bentoShape)
-                                .border(1.dp, bentoBorder, bentoShape)
-                                .clickable {
-                                    if (isWrappedDataReady) navController.navigate("wrapped")
-                                    else navController.navigate("mixes")
-                                }
-                                .padding(14.dp)
+                                .fillMaxWidth()
+                                .obsidianGlassSurface(shape = statusStripShape)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.wrapped_and_mix),
-                                    color = bentoFg,
-                                    fontSize = 14.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (previewThumbs.isNotEmpty()) {
-                                        previewThumbs.forEach { thumb ->
-                                            AsyncImage(
-                                                model = thumb,
-                                                contentDescription = null,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier
-                                                    .size(42.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(Color.White.copy(alpha = 0.08f))
-                                            )
-                                        }
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(44.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.music_note),
-                                                contentDescription = null,
-                                                tint = bentoFg,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.listen_your_recap),
-                                        color = bentoSub,
-                                        fontSize = 11.5.sp,
-                                        lineHeight = 14.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(CircleShape)
-                                            .background(bentoFg.copy(alpha = 0.14f), CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.play),
-                                            contentDescription = stringResource(R.string.open_wrapped),
-                                            tint = bentoFg,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Kolom Kanan: Level Ikon Musik (GIF Sayap) + Streak Harian
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(174.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // Atas: Kartu Level & Ikon Musik (GIF sayap)
-                            Box(
+                            // Kiri + Tengah: Level Badge & XP Progress (ketuk ke Profil)
+                            Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
                                     .weight(1f)
-                                    .clip(bentoShape)
-                                    .background(bentoBg, bentoShape)
-                                    .border(1.dp, bentoBorder, bentoShape)
+                                    .clip(RoundedCornerShape(10.dp))
                                     .clickable {
                                         val startDestId = navController.graph.startDestinationId
                                         navController.navigate(Screens.Profile.route) {
@@ -1156,93 +1160,265 @@ fun HomeScreen(
                                             launchSingleTop = true
                                             restoreState = true
                                         }
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                LevelEmblemIcon(
+                                    level = journeyState.levelSpec.level,
+                                    staticResId = journeyState.levelSpec.drawableResId,
+                                    contentDescription = "Level ${journeyState.levelSpec.level}",
+                                    modifier = Modifier.size(30.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    LevelEmblemIcon(
-                                        level = journeyState.levelSpec.level,
-                                        staticResId = journeyState.levelSpec.drawableResId,
-                                        contentDescription = "Level ${journeyState.levelSpec.level}",
-                                        modifier = Modifier.size(40.dp),
-                                        contentScale = ContentScale.Fit
-                                    )
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text(
-                                            text = "Lv.${journeyState.levelSpec.level} • ${journeyState.levelSpec.title}",
-                                            color = bentoFg,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(5.dp)
-                                                .clip(CircleShape)
-                                                .background(bentoFg.copy(alpha = 0.14f))
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth(journeyState.xpProgressFraction.coerceIn(0.05f, 1f))
-                                                    .height(5.dp)
-                                                    .clip(CircleShape)
-                                                    .background(bentoFg)
+                                            Text(
+                                                text = "Lv.${journeyState.levelSpec.level}",
+                                                style = MaterialTheme.typography.labelMedium.tabularNumbers(),
+                                                color = cyanAccent,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                maxLines = 1
+                                            )
+                                            Text(
+                                                text = journeyState.levelSpec.title,
+                                                color = bentoFg,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "${(journeyState.xpProgressFraction * 100f).toInt().coerceIn(0, 100)}%",
+                                            style = MaterialTheme.typography.labelSmall.tabularNumbers(),
+                                            color = bentoSub,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(4.5.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isDark) Color.White.copy(alpha = 0.10f)
+                                                else Color.Black.copy(alpha = 0.08f)
+                                            )
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(journeyState.xpProgressFraction.coerceIn(0.05f, 1f))
+                                                .height(4.5.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    Brush.horizontalGradient(
+                                                        listOf(
+                                                            VortexObsidianGlass.CyanNeonDeep,
+                                                            VortexObsidianGlass.CyanNeon,
+                                                            VortexObsidianGlass.CyanNeonBright
+                                                        )
+                                                    )
+                                                )
+                                        )
                                     }
                                 }
                             }
 
-                            // Bawah: Kartu Streak Harian (ketuk untuk buka detail Terpanjang / Total / Pemulihan)
+                            // Divider tipis
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .clip(bentoShape)
-                                    .background(bentoBg, bentoShape)
-                                    .border(1.dp, bentoBorder, bentoShape)
-                                    .clickable { showHomeStreakModal = true }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    StreakFlameIcon(
-                                        flame = activeTier.toVisual(),
-                                        size = 34.dp,
-                                        animated = true,
-                                        animationTriggerToken = streakState.animationTriggerToken
+                                    .width(0.8.dp)
+                                    .height(26.dp)
+                                    .background(
+                                        if (isDark) Color.White.copy(alpha = 0.12f)
+                                        else Color.Black.copy(alpha = 0.10f)
                                     )
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.streak_label),
-                                            color = bentoSub,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1
+                            )
+
+                            // Kanan: Api Streak (ketuk buka detail Streak)
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { showHomeStreakModal = true }
+                                    .padding(horizontal = 2.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                StreakFlameIcon(
+                                    flame = activeTier.toVisual(),
+                                    size = 26.dp,
+                                    animated = true,
+                                    animationTriggerToken = streakState.animationTriggerToken
+                                )
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                                    horizontalAlignment = Alignment.Start
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.streak_days_count, streakState.currentStreak),
+                                        style = MaterialTheme.typography.labelLarge.tabularNumbers(),
+                                        color = bentoFg,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.streak_label),
+                                        color = bentoSub,
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        // Bawah: Kartu Wrapped & Mix Landscape Banner (Tombol Putar Kiri + 3 Thumbnail Bertumpuk Miring Kanan)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(86.dp)
+                                .obsidianGlassSurface(
+                                    shape = wrappedBannerShape,
+                                    isHighlighted = true,
+                                    accentCyan = isWrappedDataReady
+                                )
+                                .drawBehind {
+                                    drawRect(
+                                        brush = Brush.horizontalGradient(
+                                            colors = listOf(
+                                                VortexObsidianGlass.CyanNeon.copy(alpha = if (isDark) 0.10f else 0.08f),
+                                                Color.Transparent,
+                                                VortexObsidianGlass.CyanNeonBright.copy(alpha = if (isDark) 0.07f else 0.05f)
+                                            )
                                         )
-                                        Text(
-                                            text = stringResource(R.string.streak_days_count, streakState.currentStreak),
-                                            color = bentoFg,
-                                            fontSize = 14.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                    )
+                                }
+                                .clickable {
+                                    if (isWrappedDataReady) navController.navigate("wrapped")
+                                    else navController.navigate("mixes")
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                // Kiri: Tombol Putar Kaca Cyan
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .obsidianGlassSurface(
+                                            shape = CircleShape,
+                                            isHighlighted = true,
+                                            accentCyan = true,
+                                            baseTint = VortexObsidianGlass.CyanNeon.copy(alpha = if (isDark) 0.20f else 0.16f)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.play),
+                                        contentDescription = stringResource(R.string.open_wrapped),
+                                        tint = cyanAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+
+                                // Tengah: Judul & Subjudul Wrapped & Mix
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.wrapped_and_mix),
+                                        color = bentoFg,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = (-0.3).sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.listen_your_recap).replace("\n", " "),
+                                        color = bentoSub,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                // Kanan: 3 Thumbnail Bertumpuk Miring
+                                Box(
+                                    modifier = Modifier
+                                        .width(100.dp)
+                                        .height(60.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    val deckAngles = listOf(-11f, -2f, 9f)
+                                    val deckOffsetsX = listOf(0.dp, 26.dp, 52.dp)
+                                    val deckOffsetsY = listOf(6.dp, 1.dp, 5.dp)
+                                    val thumbShape = RoundedCornerShape(10.dp)
+
+                                    for (idx in 0 until 3) {
+                                        val thumbUrl = previewThumbs.getOrNull(idx)
+                                        Box(
+                                            modifier = Modifier
+                                                .offset(x = deckOffsetsX[idx], y = deckOffsetsY[idx])
+                                                .zIndex(idx.toFloat())
+                                                .size(46.dp)
+                                                .graphicsLayer {
+                                                    rotationZ = deckAngles[idx]
+                                                    shadowElevation = (3 + idx * 2).dp.toPx()
+                                                    shape = thumbShape
+                                                    clip = true
+                                                }
+                                                .background(
+                                                    if (isDark) Color(0xFF141B25) else Color(0xFFE2E8F0),
+                                                    thumbShape
+                                                )
+                                                .border(
+                                                    width = 0.8.dp,
+                                                    color = if (idx == 2) cyanAccent.copy(alpha = 0.55f)
+                                                    else VortexObsidianGlass.SilverSpecular.copy(alpha = if (isDark) 0.28f else 0.16f),
+                                                    shape = thumbShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (!thumbUrl.isNullOrBlank()) {
+                                                AsyncImage(
+                                                    model = thumbUrl,
+                                                    contentDescription = null,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            } else {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.music_note),
+                                                    contentDescription = null,
+                                                    tint = cyanAccent.copy(alpha = 0.72f),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1298,7 +1474,7 @@ fun HomeScreen(
                     }
                 }
 
-                // 5. "Lanjutkan" (Keep Listening) directly below ChipsRow matching the reference video
+                // 5. "Lanjutkan mendengarkan" (Keep Listening) dengan kartu Obsidian Glass 14dp & badge durasi/play kaca
                 keepListening?.takeIf { it.isNotEmpty() }?.let { keepListeningList ->
                     item(key = "keep_listening_top_title") {
                         NavigationTitle(
@@ -1308,14 +1484,79 @@ fun HomeScreen(
                     }
 
                     item(key = "keep_listening_top_list") {
+                        val insetsPadding = WindowInsets.systemBars
+                            .only(WindowInsetsSides.Horizontal)
+                            .asPaddingValues()
                         LazyRow(
-                            contentPadding = WindowInsets.systemBars
-                                .only(WindowInsetsSides.Horizontal)
-                                .asPaddingValues(),
+                            contentPadding = PaddingValues(
+                                start = 16.dp + insetsPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+                                end = 16.dp + insetsPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.animateItem()
                         ) {
-                            items(keepListeningList, key = { "top_keep_${it.id}" }) {
-                                localGridItem(it)
+                            items(keepListeningList, key = { "top_keep_${it.id}" }) { item ->
+                                KeepListeningObsidianCard(
+                                    item = item,
+                                    cardWidth = currentGridHeight + 16.dp,
+                                    isActive = when (item) {
+                                        is Song -> item.id == mediaMetadata?.id
+                                        is Album -> item.id == mediaMetadata?.album?.id
+                                        else -> false
+                                    },
+                                    isPlaying = isPlaying,
+                                    isDark = isDark,
+                                    onClick = {
+                                        when (item) {
+                                            is Song -> {
+                                                if (item.id == mediaMetadata?.id) {
+                                                    playerConnection.togglePlayPause()
+                                                } else {
+                                                    playerConnection.playQueue(
+                                                        YouTubeQueue.radio(item.toMediaMetadata())
+                                                    )
+                                                }
+                                            }
+                                            is Album -> navController.navigate("album/${item.id}")
+                                            is Artist -> navController.navigate("artist/${item.id}")
+                                            is Playlist -> {
+                                                val browseId = item.playlist.browseId
+                                                if (item.songCount == 0 && !browseId.isNullOrBlank()) {
+                                                    navController.navigate("online_playlist/${browseId.removePrefix("VL")}")
+                                                } else {
+                                                    navController.navigate("local_playlist/${item.id}")
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        menuState.show {
+                                            when (item) {
+                                                is Song -> SongMenu(
+                                                    originalSong = item,
+                                                    navController = navController,
+                                                    onDismiss = menuState::dismiss
+                                                )
+                                                is Album -> AlbumMenu(
+                                                    originalAlbum = item,
+                                                    navController = navController,
+                                                    onDismiss = menuState::dismiss
+                                                )
+                                                is Artist -> ArtistMenu(
+                                                    originalArtist = item,
+                                                    coroutineScope = scope,
+                                                    onDismiss = menuState::dismiss
+                                                )
+                                                is Playlist -> PlaylistMenu(
+                                                    playlist = item,
+                                                    coroutineScope = scope,
+                                                    onDismiss = menuState::dismiss
+                                                )
+                                            }
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
@@ -2499,6 +2740,289 @@ fun CommunityPlaylistCard(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Mini animated audio waveform for the Compact Now Playing Strip.
+ */
+@Composable
+private fun CompactMiniWaveform(
+    isAnimating: Boolean,
+    barColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "compactMiniWaveform")
+    val bar0 by infiniteTransition.animateFloat(
+        initialValue = 0.28f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 420),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "wf0"
+    )
+    val bar1 by infiniteTransition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 0.30f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 360),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "wf1"
+    )
+    val bar2 by infiniteTransition.animateFloat(
+        initialValue = 0.40f,
+        targetValue = 1.00f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 490),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "wf2"
+    )
+    val bar3 by infiniteTransition.animateFloat(
+        initialValue = 0.72f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 390),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "wf3"
+    )
+    val bar4 by infiniteTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.82f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 450),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "wf4"
+    )
+
+    val heights = if (isAnimating) {
+        listOf(bar0, bar1, bar2, bar3, bar4)
+    } else {
+        listOf(0.32f, 0.56f, 0.40f, 0.64f, 0.36f)
+    }
+
+    Row(
+        modifier = modifier.height(11.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        heights.forEach { frac ->
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .height((11f * frac).dp)
+                    .clip(CircleShape)
+                    .background(barColor)
+            )
+        }
+    }
+}
+
+/**
+ * Vortex Obsidian Glass card for "Lanjutkan mendengarkan" (Keep Listening):
+ * - Crisp 14dp corner radius
+ * - Translucent glass duration / play badge in the bottom-right corner of the cover
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun KeepListeningObsidianCard(
+    item: LocalItem,
+    cardWidth: androidx.compose.ui.unit.Dp,
+    isActive: Boolean,
+    isPlaying: Boolean,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cardShape = RoundedCornerShape(14.dp)
+    val coverShape = RoundedCornerShape(14.dp)
+    val badgeShape = RoundedCornerShape(9.dp)
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+    val fgPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val fgSecondary = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF475569)
+
+    val title = when (item) {
+        is Song -> item.song.title
+        is Album -> item.album.title
+        is Artist -> item.artist.name
+        is Playlist -> item.playlist.name
+    }
+    val subtitle = when (item) {
+        is Song -> item.artists.joinToString { it.name }
+        is Album -> item.artists.joinToString { it.name }
+        is Artist -> stringResource(R.string.artists)
+        is Playlist -> stringResource(R.string.playlists)
+    }
+    val durationBadgeText: String? = when (item) {
+        is Song -> if (item.song.duration > 0) makeTimeString(item.song.duration * 1000L) else null
+        is Album -> if (item.album.songCount > 0) "${item.album.songCount}" else null
+        is Playlist -> {
+            val count = if (item.songCount == 0 && item.playlist.remoteSongCount != null) {
+                item.playlist.remoteSongCount
+            } else {
+                item.songCount
+            }
+            if (count > 0) "$count" else null
+        }
+        is Artist -> null
+    }
+
+    Column(
+        modifier = modifier
+            .width(cardWidth)
+            .obsidianGlassSurface(
+                shape = cardShape,
+                isHighlighted = isActive,
+                accentCyan = isActive
+            )
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .padding(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(coverShape)
+                .background(if (isDark) Color(0xFF141B25) else Color(0xFFE2E8F0), coverShape)
+                .border(
+                    width = 0.8.dp,
+                    color = if (isActive) cyanAccent.copy(alpha = 0.55f)
+                    else VortexObsidianGlass.SilverSpecular.copy(alpha = if (isDark) 0.22f else 0.12f),
+                    shape = coverShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            when (item) {
+                is Playlist -> {
+                    PlaylistThumbnail(
+                        thumbnails = item.thumbnails,
+                        size = cardWidth - 16.dp,
+                        placeHolder = {
+                            Icon(
+                                painter = painterResource(R.drawable.queue_music),
+                                contentDescription = null,
+                                tint = cyanAccent,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        },
+                        shape = coverShape
+                    )
+                }
+                else -> {
+                    val thumbUrl = when (item) {
+                        is Song -> item.song.thumbnailUrl
+                        is Album -> item.album.thumbnailUrl
+                        is Artist -> item.artist.thumbnailUrl
+                        is Playlist -> null
+                    }
+                    if (!thumbUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(LocalContext.current)
+                                .data(thumbUrl)
+                                .memoryCachePolicy(CachePolicy.ENABLED)
+                                .diskCachePolicy(CachePolicy.ENABLED)
+                                .networkCachePolicy(CachePolicy.ENABLED)
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.music_note),
+                            contentDescription = null,
+                            tint = cyanAccent,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                }
+            }
+
+            if (isActive) {
+                PlayingIndicatorBox(
+                    isActive = true,
+                    playWhenReady = isPlaying,
+                    color = VortexObsidianGlass.CyanNeon,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0xFF050507).copy(alpha = 0.54f), coverShape)
+                )
+            }
+
+            // Glass duration / play badge at bottom-right corner
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .clip(badgeShape)
+                    .background(VortexObsidianGlass.ObsidianBg.copy(alpha = 0.76f), badgeShape)
+                    .border(
+                        width = 0.8.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                if (isActive) VortexObsidianGlass.CyanNeon.copy(alpha = 0.75f)
+                                else VortexObsidianGlass.SilverSpecular.copy(alpha = 0.44f),
+                                VortexObsidianGlass.CyanNeon.copy(alpha = 0.26f)
+                            )
+                        ),
+                        shape = badgeShape
+                    )
+                    .padding(horizontal = if (durationBadgeText != null) 7.dp else 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    painter = painterResource(if (isActive && isPlaying) R.drawable.pause else R.drawable.play),
+                    contentDescription = null,
+                    tint = if (isActive) VortexObsidianGlass.CyanNeon else Color.White,
+                    modifier = Modifier.size(11.dp)
+                )
+                if (!durationBadgeText.isNullOrBlank()) {
+                    Text(
+                        text = durationBadgeText,
+                        style = MaterialTheme.typography.labelSmall.tabularNumbers(),
+                        color = Color(0xFFF8FAFC),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = title,
+            color = if (isActive) cyanAccent else fgPrimary,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.2).sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (subtitle.isNotBlank()) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                color = fgSecondary,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

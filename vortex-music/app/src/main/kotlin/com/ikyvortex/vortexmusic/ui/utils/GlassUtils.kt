@@ -35,12 +35,13 @@ import com.ikyvortex.vortexmusic.ui.theme.LocalAppVisualStyle
 import com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme
 import com.ikyvortex.vortexmusic.ui.theme.SoftNotebookBackground
 import com.ikyvortex.vortexmusic.ui.theme.SoftPalette
+import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
 import com.ikyvortex.vortexmusic.ui.theme.softNeo
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 
 /**
- * Clean Backdrop that adapts to both Liquid Glass (#000000 / #FFFFFF)
- * and Editorial (Carbon Black #08080A / Warm Magazine Paper #FBF9F5).
+ * Vortex Obsidian Glass v2 Backdrop (#050507 obsidian black with subtle cyan zenith glow)
+ * that also preserves Editorial (#08080A / #FBF9F5) and Soft Notebook styles.
  */
 @Composable
 fun GlassmorphicAmbientBackdrop(
@@ -55,14 +56,127 @@ fun GlassmorphicAmbientBackdrop(
     val bgColor = when {
         isEditorial && isDark -> Color(0xFF08080A)
         isEditorial && !isDark -> Color(0xFFFBF9F5)
-        isDark -> Color.Black
-        else -> Color.White
+        isDark -> VortexObsidianGlass.ObsidianBg
+        else -> Color(0xFFF8FAFC)
     }
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(bgColor)
+            .drawBehind {
+                if (!isEditorial && isDark) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                VortexObsidianGlass.CyanNeon.copy(alpha = 0.065f),
+                                Color(0xFF0D1117).copy(alpha = 0.25f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.5f, -size.height * 0.06f),
+                            radius = (size.width * 0.95f).coerceAtLeast(1f)
+                        )
+                    )
+                }
+            }
     )
+}
+
+/**
+ * Reusable Vortex Obsidian Glass v2 surface modifier:
+ * - Translucent dark obsidian glass fill (#0D1117 at 0.72 alpha)
+ * - Subtle top-down glass reflection
+ * - Crisp 0.8dp silver-cyan specular gradient border accented along the top rim
+ */
+@Composable
+fun Modifier.obsidianGlassSurface(
+    shape: Shape = RoundedCornerShape(18.dp),
+    isHighlighted: Boolean = false,
+    baseTint: Color? = null,
+    accentCyan: Boolean = false,
+): Modifier {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isEditorial = LocalAppVisualStyle.current == "EDITORIAL"
+    if (LocalSoftTheme.current || isEditorial) {
+        return this.frostedGlassSurface(shape = shape, isHighlighted = isHighlighted, baseTint = baseTint)
+    }
+
+    val fill = baseTint ?: if (isDark) {
+        VortexObsidianGlass.ObsidianSurface.copy(
+            alpha = if (isHighlighted) 0.82f else VortexObsidianGlass.ObsidianSurfaceAlpha
+        )
+    } else {
+        Color.White.copy(alpha = if (isHighlighted) 0.88f else 0.78f)
+    }
+
+    val topSheen = Brush.verticalGradient(
+        colorStops = if (isDark) {
+            arrayOf(
+                0.00f to if (accentCyan) VortexObsidianGlass.CyanNeon.copy(alpha = 0.12f) else VortexObsidianGlass.SilverSpecular.copy(alpha = 0.07f),
+                0.30f to Color.White.copy(alpha = 0.02f),
+                1.00f to Color.Transparent
+            )
+        } else {
+            arrayOf(
+                0.00f to Color.White.copy(alpha = 0.65f),
+                0.45f to Color.White.copy(alpha = 0.18f),
+                1.00f to Color.Transparent
+            )
+        }
+    )
+
+    val specularBorderBrush = Brush.verticalGradient(
+        colorStops = if (isDark) {
+            arrayOf(
+                0.00f to if (accentCyan || isHighlighted) {
+                    VortexObsidianGlass.CyanNeon.copy(alpha = 0.56f)
+                } else {
+                    VortexObsidianGlass.SilverSpecular.copy(alpha = 0.34f)
+                },
+                0.24f to VortexObsidianGlass.CyanNeon.copy(alpha = if (accentCyan || isHighlighted) 0.34f else 0.22f),
+                0.62f to Color.White.copy(alpha = 0.07f),
+                1.00f to Color.White.copy(alpha = 0.04f)
+            )
+        } else {
+            arrayOf(
+                0.00f to if (accentCyan || isHighlighted) {
+                    VortexObsidianGlass.CyanNeonDeep.copy(alpha = 0.42f)
+                } else {
+                    Color.Black.copy(alpha = 0.14f)
+                },
+                0.35f to VortexObsidianGlass.CyanNeon.copy(alpha = 0.18f),
+                1.00f to Color.Black.copy(alpha = 0.06f)
+            )
+        }
+    )
+
+    return this
+        .clip(shape)
+        .background(fill, shape)
+        .background(topSheen, shape)
+        .drawWithContent {
+            drawContent()
+            if (isDark && size.width > 24.dp.toPx()) {
+                val inset = (size.width * 0.12f).coerceAtMost(24.dp.toPx())
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.00f to Color.Transparent,
+                            0.25f to VortexObsidianGlass.SilverSpecular.copy(alpha = if (isHighlighted) 0.44f else 0.28f),
+                            0.55f to VortexObsidianGlass.CyanNeon.copy(alpha = if (accentCyan || isHighlighted) 0.52f else 0.34f),
+                            0.82f to VortexObsidianGlass.SilverSpecular.copy(alpha = 0.24f),
+                            1.00f to Color.Transparent
+                        ),
+                        startX = inset,
+                        endX = size.width - inset
+                    ),
+                    start = Offset(inset, 0.6.dp.toPx()),
+                    end = Offset(size.width - inset, 0.6.dp.toPx()),
+                    strokeWidth = 0.8.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+        }
+        .border(width = 0.8.dp, brush = specularBorderBrush, shape = shape)
 }
 
 /**
@@ -117,95 +231,80 @@ fun Modifier.crystalLiquidGlassSurface(
             )
     }
 
-    // Very clear ("bening") translucent glass base
+    // Vortex Obsidian Glass v2 translucent dark glass base (#0D1117 alpha 0.72) + 0.8dp silver-cyan top specular rim
     val resolvedBaseTint = baseTint ?: if (isDark) {
-        Color(0xFF0C0E14).copy(alpha = if (isHighlighted) 0.52f else 0.42f)
+        VortexObsidianGlass.ObsidianSurface.copy(
+            alpha = if (isHighlighted) 0.80f else VortexObsidianGlass.ObsidianSurfaceAlpha
+        )
     } else {
-        Color.White.copy(alpha = if (isHighlighted) 0.68f else 0.56f)
+        Color.White.copy(alpha = if (isHighlighted) 0.82f else 0.72f)
     }
 
     val clearSheenGradient = Brush.verticalGradient(
         colors = if (isDark) {
             listOf(
-                Color.White.copy(alpha = if (isHighlighted) 0.18f else 0.12f),
-                Color.White.copy(alpha = 0.03f),
+                VortexObsidianGlass.SilverSpecular.copy(alpha = if (isHighlighted) 0.11f else 0.07f),
+                VortexObsidianGlass.CyanNeon.copy(alpha = if (isHighlighted) 0.06f else 0.03f),
                 Color.Transparent,
-                Color.White.copy(alpha = if (isHighlighted) 0.07f else 0.04f)
+                Color.White.copy(alpha = 0.02f)
             )
         } else {
             listOf(
                 Color.White.copy(alpha = 0.85f),
                 Color.White.copy(alpha = 0.35f),
                 Color.White.copy(alpha = 0.15f),
-                Color.White.copy(alpha = 0.55f)
+                Color.White.copy(alpha = 0.50f)
             )
         }
     )
 
-    val specularBorder = Brush.linearGradient(
-        colors = if (isDark) {
-            listOf(
-                Color.White.copy(alpha = if (isHighlighted) 0.52f else 0.34f),
-                Color.White.copy(alpha = if (isHighlighted) 0.18f else 0.10f),
-                Color.White.copy(alpha = if (isHighlighted) 0.32f else 0.20f)
+    val specularBorder = Brush.verticalGradient(
+        colorStops = if (isDark) {
+            arrayOf(
+                0.00f to VortexObsidianGlass.SilverSpecular.copy(alpha = if (isHighlighted) 0.48f else 0.34f),
+                0.28f to VortexObsidianGlass.CyanNeon.copy(alpha = if (isHighlighted) 0.42f else 0.26f),
+                0.68f to Color.White.copy(alpha = 0.08f),
+                1.00f to Color.White.copy(alpha = 0.04f)
             )
         } else {
-            listOf(
-                Color.Black.copy(alpha = if (isHighlighted) 0.16f else 0.10f),
-                Color.Black.copy(alpha = 0.04f),
-                Color.Black.copy(alpha = if (isHighlighted) 0.12f else 0.08f)
+            arrayOf(
+                0.00f to Color.Black.copy(alpha = if (isHighlighted) 0.16f else 0.10f),
+                0.35f to VortexObsidianGlass.CyanNeonDeep.copy(alpha = 0.16f),
+                1.00f to Color.Black.copy(alpha = 0.06f)
             )
         }
     )
-
-    val topGlintColor = if (isDark) {
-        Color.White.copy(alpha = if (isHighlighted) 0.62f else 0.42f)
-    } else {
-        Color.White.copy(alpha = 0.95f)
-    }
 
     return this
         .clip(shape)
         .background(resolvedBaseTint, shape)
         .background(clearSheenGradient, shape)
         .drawWithContent {
-            val topDomeHeight = (size.height * 0.42f).coerceAtMost(28.dp.toPx())
-            if (topDomeHeight > 0f) {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (isDark) 0.14f else 0.45f),
-                            Color.Transparent
-                        ),
-                        startY = 0f,
-                        endY = topDomeHeight
-                    )
-                )
-            }
-
             drawContent()
 
-            // Crisp top meniscus catchlight
-            val glintWidth = size.width * 0.72f
+            // Crisp 0.8dp silver-cyan top specular catchlight
+            val glintWidth = size.width * 0.74f
             val startX = (size.width - glintWidth) / 2f
             drawLine(
                 brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        topGlintColor,
-                        Color.Transparent
+                    colorStops = arrayOf(
+                        0.00f to Color.Transparent,
+                        0.28f to VortexObsidianGlass.SilverSpecular.copy(alpha = if (isDark) 0.38f else 0.85f),
+                        0.55f to VortexObsidianGlass.CyanNeon.copy(alpha = if (isDark) 0.46f else 0.35f),
+                        0.80f to VortexObsidianGlass.SilverSpecular.copy(alpha = if (isDark) 0.30f else 0.75f),
+                        1.00f to Color.Transparent
                     ),
                     startX = startX,
                     endX = startX + glintWidth
                 ),
-                start = Offset(startX, 1.dp.toPx()),
-                end = Offset(startX + glintWidth, 1.dp.toPx()),
-                strokeWidth = 1.2.dp.toPx(),
+                start = Offset(startX, 0.7.dp.toPx()),
+                end = Offset(startX + glintWidth, 0.7.dp.toPx()),
+                strokeWidth = 0.8.dp.toPx(),
                 cap = StrokeCap.Round
             )
         }
         .border(
-            width = if (isHighlighted) 1.2.dp else 1.dp,
+            width = 0.8.dp,
             brush = specularBorder,
             shape = shape
         )
@@ -250,27 +349,27 @@ fun Modifier.crystalLiquidGlassPill(
             .border(width = 1.dp, color = border, shape = editorialShape)
     }
 
-    val accent = accentColor ?: if (isDark) Color.White else Color.Black
+    val accent = accentColor ?: if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
 
     val baseColor = when {
-        isSelected && isDark -> Color.White.copy(alpha = 0.20f)
-        isSelected && !isDark -> Color.Black.copy(alpha = 0.12f)
-        isDark -> Color.White.copy(alpha = 0.08f)
-        else -> Color.Black.copy(alpha = 0.05f)
+        isSelected && isDark -> accent.copy(alpha = 0.18f)
+        isSelected && !isDark -> accent.copy(alpha = 0.14f)
+        isDark -> VortexObsidianGlass.ObsidianSurface.copy(alpha = VortexObsidianGlass.ObsidianSurfaceAlpha)
+        else -> Color.White.copy(alpha = 0.72f)
     }
 
-    val rimBrush = Brush.linearGradient(
-        colors = if (isDark) {
-            listOf(
-                Color.White.copy(alpha = if (isSelected) 0.65f else 0.32f),
-                Color.White.copy(alpha = if (isSelected) 0.20f else 0.08f),
-                accent.copy(alpha = if (isSelected) 0.42f else 0.18f)
+    val rimBrush = Brush.verticalGradient(
+        colorStops = if (isDark) {
+            arrayOf(
+                0.00f to if (isSelected) accent.copy(alpha = 0.68f) else VortexObsidianGlass.SilverSpecular.copy(alpha = 0.34f),
+                0.35f to accent.copy(alpha = if (isSelected) 0.42f else 0.22f),
+                1.00f to Color.White.copy(alpha = 0.06f)
             )
         } else {
-            listOf(
-                Color.Black.copy(alpha = if (isSelected) 0.28f else 0.12f),
-                Color.Black.copy(alpha = 0.04f),
-                Color.Black.copy(alpha = if (isSelected) 0.20f else 0.08f)
+            arrayOf(
+                0.00f to if (isSelected) accent.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.12f),
+                0.45f to accent.copy(alpha = 0.14f),
+                1.00f to Color.Black.copy(alpha = 0.05f)
             )
         }
     )
@@ -278,23 +377,7 @@ fun Modifier.crystalLiquidGlassPill(
     return this
         .clip(shape)
         .background(baseColor, shape)
-        .drawWithContent {
-            val topDepth = (size.height * 0.45f).coerceAtMost(18.dp.toPx())
-            if (topDepth > 0f) {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (isDark) (if (isSelected) 0.22f else 0.12f) else 0.55f),
-                            Color.Transparent
-                        ),
-                        startY = 0f,
-                        endY = topDepth
-                    )
-                )
-            }
-            drawContent()
-        }
-        .border(width = if (isSelected) 1.2.dp else 0.9.dp, brush = rimBrush, shape = shape)
+        .border(width = 0.8.dp, brush = rimBrush, shape = shape)
 }
 
 /**
@@ -335,30 +418,47 @@ fun Modifier.frostedGlassSurface(
         }
     } else {
         if (isDark) {
-            if (isHighlighted) Color(0xFF1C1D22) else Color(0xFF121316)
+            VortexObsidianGlass.ObsidianSurface.copy(
+                alpha = if (isHighlighted) 0.84f else VortexObsidianGlass.ObsidianSurfaceAlpha
+            )
         } else {
-            if (isHighlighted) Color(0xFFE8EAEF) else Color(0xFFF3F4F7)
+            if (isHighlighted) Color(0xFFE8EEF5) else Color.White.copy(alpha = 0.78f)
         }
     }
 
-    val borderColor = if (isEditorial) {
-        if (isDark) {
+    if (isEditorial) {
+        val borderColor = if (isDark) {
             Color(0xFFF5F2EB).copy(alpha = if (isHighlighted) 0.35f else 0.16f)
         } else {
             Color(0xFF111111).copy(alpha = if (isHighlighted) 0.35f else 0.16f)
         }
-    } else {
-        if (isDark) {
-            Color.White.copy(alpha = if (isHighlighted) 0.16f else 0.07f)
-        } else {
-            Color.Black.copy(alpha = if (isHighlighted) 0.14f else 0.06f)
-        }
+        return this
+            .clip(effectiveShape)
+            .background(bg, effectiveShape)
+            .border(width = 1.dp, color = borderColor, shape = effectiveShape)
     }
+
+    val obsidianBorderBrush = Brush.verticalGradient(
+        colorStops = if (isDark) {
+            arrayOf(
+                0.00f to VortexObsidianGlass.SilverSpecular.copy(alpha = if (isHighlighted) 0.42f else 0.28f),
+                0.28f to VortexObsidianGlass.CyanNeon.copy(alpha = if (isHighlighted) 0.38f else 0.22f),
+                0.70f to Color.White.copy(alpha = 0.06f),
+                1.00f to Color.White.copy(alpha = 0.03f)
+            )
+        } else {
+            arrayOf(
+                0.00f to Color.Black.copy(alpha = if (isHighlighted) 0.16f else 0.10f),
+                0.35f to VortexObsidianGlass.CyanNeonDeep.copy(alpha = 0.14f),
+                1.00f to Color.Black.copy(alpha = 0.05f)
+            )
+        }
+    )
 
     return this
         .clip(effectiveShape)
         .background(bg, effectiveShape)
-        .border(width = 1.dp, color = borderColor, shape = effectiveShape)
+        .border(width = 0.8.dp, brush = obsidianBorderBrush, shape = effectiveShape)
 }
 
 /**
@@ -380,6 +480,8 @@ fun Modifier.liquidGlassPill(
     val isEditorial = LocalAppVisualStyle.current == "EDITORIAL"
     val effectiveShape = if (isEditorial) RoundedCornerShape(8.dp) else shape
 
+    val accent = accentColor ?: if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+
     val bg = when {
         isEditorial -> when {
             isSelected && isDark -> Color(0xFFF5F2EB)
@@ -387,24 +489,41 @@ fun Modifier.liquidGlassPill(
             isDark -> Color(0xFF141418)
             else -> Color(0xFFEDE9E0)
         }
-        isSelected -> if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.14f)
-        isDark -> Color.White.copy(alpha = 0.10f)
-        else -> Color.Black.copy(alpha = 0.06f)
+        isSelected -> accent.copy(alpha = if (isDark) 0.18f else 0.14f)
+        isDark -> VortexObsidianGlass.ObsidianSurface.copy(alpha = VortexObsidianGlass.ObsidianSurfaceAlpha)
+        else -> Color.White.copy(alpha = 0.72f)
     }
-    val border = when {
-        isEditorial -> when {
+
+    if (isEditorial) {
+        val border = when {
             isSelected -> Color.Transparent
             isDark -> Color(0xFFF5F2EB).copy(alpha = 0.20f)
             else -> Color(0xFF111111).copy(alpha = 0.18f)
         }
-        isSelected -> if (isDark) Color.White.copy(alpha = 0.38f) else Color.Black.copy(alpha = 0.22f)
-        isDark -> Color.White.copy(alpha = 0.08f)
-        else -> Color.Black.copy(alpha = 0.07f)
+        return this
+            .clip(effectiveShape)
+            .background(bg, effectiveShape)
+            .border(width = 1.dp, color = border, shape = effectiveShape)
     }
+
+    val pillBorderBrush = Brush.verticalGradient(
+        colorStops = if (isDark) {
+            arrayOf(
+                0.00f to if (isSelected) accent.copy(alpha = 0.68f) else VortexObsidianGlass.SilverSpecular.copy(alpha = 0.32f),
+                0.35f to accent.copy(alpha = if (isSelected) 0.38f else 0.20f),
+                1.00f to Color.White.copy(alpha = 0.05f)
+            )
+        } else {
+            arrayOf(
+                0.00f to if (isSelected) accent.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.12f),
+                1.00f to Color.Black.copy(alpha = 0.05f)
+            )
+        }
+    )
     return this
         .clip(effectiveShape)
         .background(bg, effectiveShape)
-        .border(width = 1.dp, color = border, shape = effectiveShape)
+        .border(width = 0.8.dp, brush = pillBorderBrush, shape = effectiveShape)
 }
 
 /**

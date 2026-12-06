@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -49,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -59,6 +61,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ikyvortex.vortexmusic.R
 import com.ikyvortex.vortexmusic.ui.screens.OptionStats
+import com.ikyvortex.vortexmusic.ui.theme.LocalAppVisualStyle
+import com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme
+import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
 
 @Composable
 fun <E> ChipsRow(
@@ -69,7 +74,8 @@ fun <E> ChipsRow(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val chipShape = RoundedCornerShape(10.dp)
+    val isEditorial = LocalAppVisualStyle.current == "EDITORIAL" && !LocalSoftTheme.current
+    val chipShape = if (isEditorial) RoundedCornerShape(10.dp) else CircleShape
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -83,22 +89,40 @@ fun <E> ChipsRow(
         chips.forEach { (value, label) ->
             val isSelected = currentValue == value
             val bg = when {
-                isSelected && isDark -> Color.White
-                isSelected && !isDark -> Color(0xFF101216)
-                isDark -> Color(0xFF15161A)
-                else -> Color(0xFFECEEF3)
+                isEditorial && isSelected && isDark -> Color(0xFFF5F2EB)
+                isEditorial && isSelected && !isDark -> Color(0xFF111111)
+                isEditorial && isDark -> Color(0xFF15161A)
+                isEditorial -> Color(0xFFECEEF3)
+                isSelected && isDark -> VortexObsidianGlass.CyanNeon.copy(alpha = 0.18f)
+                isSelected && !isDark -> VortexObsidianGlass.CyanNeon.copy(alpha = 0.16f)
+                isDark -> VortexObsidianGlass.ObsidianSurface.copy(alpha = VortexObsidianGlass.ObsidianSurfaceAlpha)
+                else -> Color.White.copy(alpha = 0.72f)
             }
             val textColor = when {
-                isSelected && isDark -> Color.Black
-                isSelected && !isDark -> Color.White
-                isDark -> Color.White
-                else -> Color(0xFF181A20)
+                isEditorial && isSelected && isDark -> Color(0xFF08080A)
+                isEditorial && isSelected && !isDark -> Color(0xFFFBF9F5)
+                isSelected && isDark -> Color(0xFFE0F2FE)
+                isSelected && !isDark -> VortexObsidianGlass.CyanNeonDeep
+                isDark -> Color(0xFFCBD5E1)
+                else -> Color(0xFF1E293B)
             }
-            val borderColor = when {
-                isSelected -> Color.Transparent
-                isDark -> Color.White.copy(alpha = 0.06f)
-                else -> Color.Black.copy(alpha = 0.06f)
-            }
+            val borderBrush = Brush.verticalGradient(
+                colors = when {
+                    isSelected -> listOf(
+                        VortexObsidianGlass.CyanNeonBright.copy(alpha = if (isDark) 0.72f else 0.65f),
+                        VortexObsidianGlass.CyanNeon.copy(alpha = if (isDark) 0.34f else 0.30f)
+                    )
+                    isDark -> listOf(
+                        VortexObsidianGlass.SilverSpecular.copy(alpha = 0.30f),
+                        VortexObsidianGlass.CyanNeon.copy(alpha = 0.18f),
+                        Color.White.copy(alpha = 0.05f)
+                    )
+                    else -> listOf(
+                        Color.Black.copy(alpha = 0.12f),
+                        Color.Black.copy(alpha = 0.05f)
+                    )
+                }
+            )
 
             Box(
                 contentAlignment = Alignment.Center,
@@ -106,15 +130,16 @@ fun <E> ChipsRow(
                     .padding(vertical = 4.dp)
                     .clip(chipShape)
                     .background(bg, chipShape)
-                    .border(1.dp, borderColor, chipShape)
+                    .border(0.8.dp, borderBrush, chipShape)
                     .clickable { onValueUpdate(value) }
-                    .padding(horizontal = 16.dp, vertical = 9.dp)
+                    .padding(horizontal = 15.dp, vertical = 7.dp)
             ) {
                 Text(
                     text = label,
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
+                    letterSpacing = (-0.1).sp,
                     color = textColor,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                 )
             }
 
@@ -138,7 +163,7 @@ fun <Int> ChoiceChipsRow(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val chipShape = RoundedCornerShape(10.dp)
+    val chipShape = CircleShape
     var expandIconDegree by remember { mutableFloatStateOf(0f) }
     val rotationAnimation by animateFloatAsState(
         targetValue = expandIconDegree,
@@ -156,19 +181,21 @@ fun <Int> ChoiceChipsRow(
         var expanded by remember { mutableStateOf(false) }
 
         Column {
-            val activeBg = if (isDark) Color.White else Color(0xFF101216)
-            val activeFg = if (isDark) Color.Black else Color.White
+            val activeBg = VortexObsidianGlass.CyanNeon.copy(alpha = if (isDark) 0.20f else 0.16f)
+            val activeFg = if (isDark) Color(0xFFE0F2FE) else VortexObsidianGlass.CyanNeonDeep
+            val activeBorder = VortexObsidianGlass.CyanNeon.copy(alpha = 0.60f)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .padding(vertical = 4.dp)
                     .clip(chipShape)
                     .background(activeBg, chipShape)
+                    .border(0.8.dp, activeBorder, chipShape)
                     .clickable {
                         expanded = !expanded
                         expandIconDegree -= 180
                     }
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
             ) {
                 Text(
                     text = when (selectedOption) {
@@ -234,16 +261,23 @@ fun <Int> ChoiceChipsRow(
                 chips.forEach { (value, label) ->
                     val isSelected = currentValue == value
                     val bg = when {
-                        isSelected && isDark -> Color.White
-                        isSelected && !isDark -> Color(0xFF101216)
-                        isDark -> Color(0xFF15161A)
-                        else -> Color(0xFFECEEF3)
+                        isSelected && isDark -> VortexObsidianGlass.CyanNeon.copy(alpha = 0.18f)
+                        isSelected && !isDark -> VortexObsidianGlass.CyanNeon.copy(alpha = 0.15f)
+                        isDark -> VortexObsidianGlass.ObsidianSurface.copy(alpha = VortexObsidianGlass.ObsidianSurfaceAlpha)
+                        else -> Color.White.copy(alpha = 0.72f)
                     }
                     val textColor = when {
-                        isSelected && isDark -> Color.Black
-                        isSelected && !isDark -> Color.White
-                        isDark -> Color.White
-                        else -> Color(0xFF181A20)
+                        isSelected && isDark -> Color(0xFFE0F2FE)
+                        isSelected && !isDark -> VortexObsidianGlass.CyanNeonDeep
+                        isDark -> Color(0xFFCBD5E1)
+                        else -> Color(0xFF1E293B)
+                    }
+                    val chipBorder = if (isSelected) {
+                        VortexObsidianGlass.CyanNeon.copy(alpha = 0.65f)
+                    } else if (isDark) {
+                        VortexObsidianGlass.SilverSpecular.copy(alpha = 0.22f)
+                    } else {
+                        Color.Black.copy(alpha = 0.10f)
                     }
                     Spacer(Modifier.width(8.dp))
 
@@ -253,8 +287,9 @@ fun <Int> ChoiceChipsRow(
                             .padding(vertical = 4.dp)
                             .clip(chipShape)
                             .background(bg, chipShape)
+                            .border(0.8.dp, chipBorder, chipShape)
                             .clickable { onValueUpdate(value) }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
                     ) {
                         Text(
                             text = label,

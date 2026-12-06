@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.sp
 import com.ikyvortex.vortexmusic.constants.LiquidGlassApplyNavBarKey
 import com.ikyvortex.vortexmusic.constants.LiquidGlassEffectKey
 import com.ikyvortex.vortexmusic.ui.screens.Screens
+import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
 import com.ikyvortex.vortexmusic.ui.utils.crystalLiquidGlassSurface
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import kotlinx.coroutines.delay
@@ -203,19 +204,19 @@ fun AppNavigationRail(
                 selected = isSelected,
                 onClick = { onItemClick(screen, currentRoute == screen.route) },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = if (isDark) Color.White else Color.Black,
-                    selectedTextColor = if (isDark) Color.White else Color.Black,
-                    unselectedIconColor = if (isDark) Color(0xFF9296A2) else Color(0xFF5A5E6B),
-                    unselectedTextColor = if (isDark) Color(0xFF9296A2) else Color(0xFF5A5E6B),
-                    indicatorColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
+                    selectedIconColor = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep,
+                    selectedTextColor = if (isDark) Color(0xFFF0F9FF) else VortexObsidianGlass.CyanNeonDeep,
+                    unselectedIconColor = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF5A5E6B),
+                    unselectedTextColor = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF5A5E6B),
+                    indicatorColor = VortexObsidianGlass.CyanNeon.copy(alpha = if (isDark) 0.16f else 0.12f)
                 ),
                 icon = {
                     if (screen == Screens.Library) {
                         LibraryBookshelfIcon(
                             tint = if (isSelected) {
-                                if (isDark) Color.White else Color.Black
+                                if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
                             } else {
-                                if (isDark) Color(0xFF9296A2) else Color(0xFF5A5E6B)
+                                if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF5A5E6B)
                             }
                         )
                     } else {
@@ -358,22 +359,19 @@ fun AppNavigationBar(
         label = "lensExpansionProgress"
     )
 
-    val barHeight = if (slimNav) 54.dp else 60.dp
+    val barHeight = if (slimNav) 48.dp else 56.dp
 
-    // Chromatic dispersion colors matching the reference video 100%
-    val cyanPrism = Color(0xFF00E5FF)
-    val deepBluePrism = Color(0xFF0088FF)
-    val orangePrism = Color(0xFFFF4800)
-    val amberPrism = Color(0xFFFF8800)
-
-    val lensClipPath = remember { Path() }
+    val cyanNeon = VortexObsidianGlass.CyanNeon
+    val cyanBright = VortexObsidianGlass.CyanNeonBright
+    val cyanDeep = VortexObsidianGlass.CyanNeonDeep
+    val silverSpecular = VortexObsidianGlass.SilverSpecular
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
             .graphicsLayer { clip = false }
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 18.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         BoxWithConstraints(
@@ -587,371 +585,188 @@ fun AppNavigationBar(
 
                         drawContent()
                     } else {
-                        val barCorner = CornerRadius(barH / 2f, barH / 2f)
+                        // =========================================================================
+                        // VORTEX OBSIDIAN GLASS FLOATING DOCK (Slim + Thin Cyan Pill + Neon Glow Bar)
+                        // =========================================================================
+                        val dockRadius = 22.dp.toPx()
+                        val barCorner = CornerRadius(dockRadius, dockRadius)
                         val exp = lensExpansionProgress.coerceIn(0f, 1f)
                         val speedMag = abs(animatedVelocityNorm).coerceIn(0f, 1f)
 
-                        // Bubble dimensions with surface-tension velocity stretch:
-                        val restW = (slotW - 8.dp.toPx()).coerceAtLeast(62.dp.toPx())
-                        val expandedW = (slotW + 16.dp.toPx()).coerceAtMost(usableW * 0.52f)
-                        val velocityStretchW = 24.dp.toPx() * speedMag * exp
-                        val bubbleW = restW + (expandedW - restW) * exp + velocityStretchW
-
-                        val restH = (barH - 12.dp.toPx()).coerceAtLeast(42.dp.toPx())
-                        val expandedH = barH + 24.dp.toPx()
-                        val velocityCompressH = 4.dp.toPx() * speedMag * exp
-                        val bubbleH = (restH + (expandedH - restH) * exp - velocityCompressH).coerceAtLeast(restH)
-
-                        val slotCenterX = horizontalPadPx + slotW * (animatedIndex + 0.5f)
-                        val bubbleLeft = (slotCenterX - bubbleW / 2f)
-                            .coerceIn(-4.dp.toPx() * exp, barW - bubbleW + 4.dp.toPx() * exp)
-                        val bubbleTop = (barH - bubbleH) / 2f
-                        val bubbleRadius = bubbleH / 2f
-                        val bubbleCr = CornerRadius(bubbleRadius, bubbleRadius)
-
-                        val iceCyan = Color(0xFF7DD3FC)
-                        val skyCaustic = Color(0xFF38BDF8)
-                        val violetCaustic = Color(0xFFC4B5FD)
-                        val warmAmberCaustic = Color(0xFFFDBA74)
-
-                        // =========================================================================
-                        // 1. ULTRA-CLEAR ("BENING") FLUID GLASS CAPSULE BAR (React Bits Style)
-                        // =========================================================================
-                        // Center is nearly 100% see-through ("bening") so background content shines right through
-                        val barBgColor = if (isDark) {
-                            Color(0xFF0E1320).copy(alpha = if (isGlass) 0.34f else 0.90f)
+                        // 1. Floating Obsidian Glass Dock Body (#0D1117 alpha 0.72..0.82)
+                        val dockBg = if (isDark) {
+                            VortexObsidianGlass.ObsidianSurface.copy(alpha = if (isGlass) 0.76f else 0.92f)
                         } else {
-                            Color.White.copy(alpha = if (isGlass) 0.42f else 0.92f)
+                            Color.White.copy(alpha = if (isGlass) 0.80f else 0.94f)
                         }
                         drawRoundRect(
-                            color = barBgColor,
+                            color = dockBg,
                             topLeft = Offset.Zero,
                             size = Size(barW, barH),
                             cornerRadius = barCorner
                         )
 
-                        // Layer A: Thick Curved 3D Glass Torus / Meniscus Wall Depth Band (inset 2.8.dp)
-                        val bevelInset = 2.8.dp.toPx()
-                        val bevelStroke = 5.2.dp.toPx()
+                        // Subtle top-down obsidian glass reflection inside dock
                         drawRoundRect(
                             brush = Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0.00f to if (isDark) Color(0xFF020612).copy(alpha = 0.28f) else Color(0xFF334155).copy(alpha = 0.12f),
-                                    0.25f to if (isDark) Color(0xFF0F172A).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.25f),
-                                    0.50f to if (isDark) Color(0xFF020612).copy(alpha = 0.22f) else Color(0xFF475569).copy(alpha = 0.10f),
-                                    0.75f to if (isDark) Color(0xFF0F172A).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.25f),
-                                    1.00f to if (isDark) Color(0xFF020612).copy(alpha = 0.30f) else Color(0xFF334155).copy(alpha = 0.14f)
-                                )
+                                colorStops = if (isDark) {
+                                    arrayOf(
+                                        0.00f to silverSpecular.copy(alpha = 0.08f),
+                                        0.35f to cyanNeon.copy(alpha = 0.03f),
+                                        1.00f to Color.Transparent
+                                    )
+                                } else {
+                                    arrayOf(
+                                        0.00f to Color.White.copy(alpha = 0.65f),
+                                        0.50f to Color.Transparent,
+                                        1.00f to Color.Black.copy(alpha = 0.02f)
+                                    )
+                                }
                             ),
-                            topLeft = Offset(bevelInset, bevelInset),
-                            size = Size((barW - bevelInset * 2f).coerceAtLeast(1f), (barH - bevelInset * 2f).coerceAtLeast(1f)),
-                            cornerRadius = CornerRadius((barH / 2f - bevelInset).coerceAtLeast(1f), (barH / 2f - bevelInset).coerceAtLeast(1f)),
-                            style = Stroke(width = bevelStroke)
+                            topLeft = Offset.Zero,
+                            size = Size(barW, barH),
+                            cornerRadius = barCorner
                         )
 
-                        // Layer B: Prismatic Caustic Meniscus Wave inside the curved glass wall (inset 4.2.dp)
-                        val causticInset = 4.2.dp.toPx()
-                        val causticStroke = 3.4.dp.toPx()
-                        val causticShift = (animatedIndex / (itemCount - 1).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-                        drawRoundRect(
-                            brush = Brush.linearGradient(
-                                colorStops = arrayOf(
-                                    0.00f to iceCyan.copy(alpha = if (isDark) 0.28f else 0.22f),
-                                    0.18f to Color.White.copy(alpha = if (isDark) 0.18f else 0.45f),
-                                    (0.32f + causticShift * 0.18f) to skyCaustic.copy(alpha = if (isDark) 0.32f else 0.24f),
-                                    (0.52f + causticShift * 0.14f) to warmAmberCaustic.copy(alpha = if (isDark) 0.22f else 0.18f),
-                                    0.78f to violetCaustic.copy(alpha = if (isDark) 0.24f else 0.18f),
-                                    1.00f to iceCyan.copy(alpha = if (isDark) 0.30f else 0.24f)
-                                ),
-                                start = Offset(0f, 0f),
-                                end = Offset(barW, barH)
-                            ),
-                            topLeft = Offset(causticInset, causticInset),
-                            size = Size((barW - causticInset * 2f).coerceAtLeast(1f), (barH - causticInset * 2f).coerceAtLeast(1f)),
-                            cornerRadius = CornerRadius((barH / 2f - causticInset).coerceAtLeast(1f), (barH / 2f - causticInset).coerceAtLeast(1f)),
-                            style = Stroke(width = causticStroke)
-                        )
-
-                        // Layer C: Signature Inner Concentric Meniscus Ridge (inset 7.2.dp — the double-ring lens look)
-                        val innerRidgeInset = 7.2.dp.toPx()
-                        val innerRidgeStroke = 1.7.dp.toPx()
+                        // 0.8dp top-weighted silver-cyan specular border
                         drawRoundRect(
                             brush = Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0.00f to Color.White.copy(alpha = if (isDark) 0.28f else 0.55f),
-                                    0.20f to iceCyan.copy(alpha = if (isDark) 0.18f else 0.20f),
-                                    0.50f to Color.White.copy(alpha = if (isDark) 0.10f else 0.25f),
-                                    0.80f to skyCaustic.copy(alpha = if (isDark) 0.18f else 0.20f),
-                                    1.00f to Color.White.copy(alpha = if (isDark) 0.25f else 0.50f)
-                                )
-                            ),
-                            topLeft = Offset(innerRidgeInset, innerRidgeInset),
-                            size = Size((barW - innerRidgeInset * 2f).coerceAtLeast(1f), (barH - innerRidgeInset * 2f).coerceAtLeast(1f)),
-                            cornerRadius = CornerRadius((barH / 2f - innerRidgeInset).coerceAtLeast(1f), (barH / 2f - innerRidgeInset).coerceAtLeast(1f)),
-                            style = Stroke(width = innerRidgeStroke)
-                        )
-
-                        // Layer D: Second Inner Whisper Caustic Ring (inset 10.4.dp) fading into the clear center
-                        val whisperInset = 10.4.dp.toPx()
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = if (isDark) 0.12f else 0.28f),
-                                    Color.Transparent,
-                                    Color.White.copy(alpha = if (isDark) 0.10f else 0.24f)
-                                )
-                            ),
-                            topLeft = Offset(whisperInset, whisperInset),
-                            size = Size((barW - whisperInset * 2f).coerceAtLeast(1f), (barH - whisperInset * 2f).coerceAtLeast(1f)),
-                            cornerRadius = CornerRadius((barH / 2f - whisperInset).coerceAtLeast(1f), (barH / 2f - whisperInset).coerceAtLeast(1f)),
-                            style = Stroke(width = 1.dp.toPx())
-                        )
-
-                        // Layer E: Outer Crisp Specular Glass Border around the capsule perimeter
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0.00f to if (isDark) Color.White.copy(alpha = 0.52f) else Color.White.copy(alpha = 0.88f),
-                                    0.35f to if (isDark) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.12f),
-                                    0.65f to if (isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.10f),
-                                    1.00f to if (isDark) Color.White.copy(alpha = 0.44f) else Color.White.copy(alpha = 0.78f)
-                                )
+                                colorStops = if (isDark) {
+                                    arrayOf(
+                                        0.00f to silverSpecular.copy(alpha = 0.42f),
+                                        0.28f to cyanNeon.copy(alpha = 0.34f),
+                                        0.68f to Color.White.copy(alpha = 0.08f),
+                                        1.00f to Color.White.copy(alpha = 0.04f)
+                                    )
+                                } else {
+                                    arrayOf(
+                                        0.00f to Color.Black.copy(alpha = 0.14f),
+                                        0.35f to cyanDeep.copy(alpha = 0.18f),
+                                        1.00f to Color.Black.copy(alpha = 0.06f)
+                                    )
+                                }
                             ),
                             topLeft = Offset.Zero,
                             size = Size(barW, barH),
                             cornerRadius = barCorner,
-                            style = Stroke(width = 1.25.dp.toPx())
+                            style = Stroke(width = 0.8.dp.toPx())
                         )
 
-                        // Top & Bottom Curved Meniscus Specular Glints on the Base Capsule
-                        val baseGlintInset = (barH * 0.42f).coerceAtLeast(18.dp.toPx())
-                        if (barW > baseGlintInset * 2f) {
+                        // Razor-thin top specular catchlight
+                        val glintInset = 24.dp.toPx().coerceAtMost(barW * 0.22f)
+                        if (barW > glintInset * 2f) {
                             drawLine(
                                 brush = Brush.horizontalGradient(
                                     colorStops = arrayOf(
                                         0.00f to Color.Transparent,
-                                        0.20f to Color.White.copy(alpha = if (isDark) 0.42f else 0.75f),
-                                        0.55f to iceCyan.copy(alpha = if (isDark) 0.38f else 0.45f),
-                                        0.80f to Color.White.copy(alpha = if (isDark) 0.46f else 0.75f),
+                                        0.25f to silverSpecular.copy(alpha = if (isDark) 0.36f else 0.75f),
+                                        0.52f to cyanNeon.copy(alpha = if (isDark) 0.46f else 0.32f),
+                                        0.80f to silverSpecular.copy(alpha = if (isDark) 0.32f else 0.70f),
                                         1.00f to Color.Transparent
                                     ),
-                                    startX = baseGlintInset,
-                                    endX = barW - baseGlintInset
+                                    startX = glintInset,
+                                    endX = barW - glintInset
                                 ),
-                                start = Offset(baseGlintInset, 1.4.dp.toPx()),
-                                end = Offset(barW - baseGlintInset, 1.4.dp.toPx()),
-                                strokeWidth = 1.2.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                            drawLine(
-                                brush = Brush.horizontalGradient(
-                                    colorStops = arrayOf(
-                                        0.00f to Color.Transparent,
-                                        0.25f to iceCyan.copy(alpha = if (isDark) 0.30f else 0.35f),
-                                        0.50f to Color.White.copy(alpha = if (isDark) 0.38f else 0.68f),
-                                        0.75f to warmAmberCaustic.copy(alpha = if (isDark) 0.26f else 0.30f),
-                                        1.00f to Color.Transparent
-                                    ),
-                                    startX = baseGlintInset,
-                                    endX = barW - baseGlintInset
-                                ),
-                                start = Offset(baseGlintInset, barH - 1.4.dp.toPx()),
-                                end = Offset(barW - baseGlintInset, barH - 1.4.dp.toPx()),
-                                strokeWidth = 1.1.dp.toPx(),
+                                start = Offset(glintInset, 0.7.dp.toPx()),
+                                end = Offset(barW - glintInset, 0.7.dp.toPx()),
+                                strokeWidth = 0.8.dp.toPx(),
                                 cap = StrokeCap.Round
                             )
                         }
 
-                        // =========================================================================
-                        // 2. CRYSTAL-CLEAR ("BENING") 3D ACTIVE FLUID LENS DROPLET
-                        // =========================================================================
-                        // Clear out any base meniscus lines inside the active lens when expanded
-                        if (exp > 0.01f && isGlass) {
-                            drawRoundRect(
-                                color = Color.Black.copy(alpha = 0.75f * exp),
-                                topLeft = Offset(bubbleLeft, bubbleTop),
-                                size = Size(bubbleW, bubbleH),
-                                cornerRadius = bubbleCr,
-                                blendMode = BlendMode.DstOut
-                            )
-                        }
+                        // 2. Active Indicator: Thin Cyan Glass Pill (not a giant circle)
+                        val slotCenterX = horizontalPadPx + slotW * (animatedIndex + 0.5f)
+                        val basePillW = (slotW - 10.dp.toPx()).coerceAtLeast(24.dp.toPx())
+                        val pillW = (basePillW + 10.dp.toPx() * speedMag * exp)
+                            .coerceAtMost((barW - horizontalPadPx * 2f).coerceAtLeast(1f))
+                            .coerceAtLeast(1f)
+                        val pillH = (barH - 12.dp.toPx()).coerceAtLeast(20.dp.toPx()).coerceAtMost(barH.coerceAtLeast(1f))
+                        val maxPillLeft = (barW - pillW - horizontalPadPx).coerceAtLeast(horizontalPadPx)
+                        val pillLeft = (slotCenterX - pillW / 2f).coerceIn(horizontalPadPx, maxPillLeft)
+                        val pillTop = (barH - pillH) / 2f
+                        val pillCorner = CornerRadius(14.dp.toPx(), 14.dp.toPx())
 
-                        // Ultra-transparent ("bening") droplet fill both at rest and when expanded!
-                        val bubbleFillColor = if (isDark) {
-                            Color.White.copy(alpha = 0.14f + 0.08f * exp)
-                        } else {
-                            Color.White.copy(alpha = 0.30f + 0.10f * exp)
-                        }
                         drawRoundRect(
-                            color = bubbleFillColor,
-                            topLeft = Offset(bubbleLeft, bubbleTop),
-                            size = Size(bubbleW, bubbleH),
-                            cornerRadius = bubbleCr
+                            brush = Brush.verticalGradient(
+                                colors = if (isDark) {
+                                    listOf(
+                                        cyanNeon.copy(alpha = 0.17f + 0.06f * exp),
+                                        cyanNeon.copy(alpha = 0.09f + 0.04f * exp)
+                                    )
+                                } else {
+                                    listOf(
+                                        cyanNeon.copy(alpha = 0.16f + 0.05f * exp),
+                                        cyanNeon.copy(alpha = 0.08f + 0.03f * exp)
+                                    )
+                                },
+                                startY = pillTop,
+                                endY = pillTop + pillH
+                            ),
+                            topLeft = Offset(pillLeft, pillTop),
+                            size = Size(pillW, pillH),
+                            cornerRadius = pillCorner
                         )
 
-                        // Inner curved meniscus ring inside the active fluid droplet
-                        val dropletInnerInset = 3.2.dp.toPx()
-                        val dropletInnerStroke = (2.2f + 1.4f * exp).dp.toPx()
-                        drawRoundRect(
-                            brush = Brush.linearGradient(
-                                colorStops = arrayOf(
-                                    0.00f to cyanPrism.copy(alpha = 0.28f + 0.26f * exp),
-                                    0.25f to Color.White.copy(alpha = 0.16f + 0.18f * exp),
-                                    0.50f to Color.Transparent,
-                                    0.75f to Color.White.copy(alpha = 0.16f + 0.18f * exp),
-                                    1.00f to orangePrism.copy(alpha = 0.26f + 0.26f * exp)
-                                ),
-                                start = Offset(bubbleLeft, bubbleTop),
-                                end = Offset(bubbleLeft + bubbleW, bubbleTop + bubbleH)
-                            ),
-                            topLeft = Offset(bubbleLeft + dropletInnerInset, bubbleTop + dropletInnerInset),
-                            size = Size(
-                                (bubbleW - dropletInnerInset * 2f).coerceAtLeast(1f),
-                                (bubbleH - dropletInnerInset * 2f).coerceAtLeast(1f)
-                            ),
-                            cornerRadius = CornerRadius(
-                                (bubbleRadius - dropletInnerInset).coerceAtLeast(1f),
-                                (bubbleRadius - dropletInnerInset).coerceAtLeast(1f)
-                            ),
-                            style = Stroke(width = dropletInnerStroke)
-                        )
-
-                        if (exp > 0.06f) {
-                            lensClipPath.reset()
-                            lensClipPath.addRoundRect(
-                                RoundRect(
-                                    left = bubbleLeft,
-                                    top = bubbleTop,
-                                    right = bubbleLeft + bubbleW,
-                                    bottom = bubbleTop + bubbleH,
-                                    cornerRadius = bubbleCr
-                                )
-                            )
-                            clipPath(lensClipPath) {
-                                val refractInset = 2.5.dp.toPx() * exp
-                                val refractedTopY = refractInset
-                                val refractedBottomY = barH - refractInset
-
-                                drawLine(
-                                    brush = Brush.horizontalGradient(
-                                        colorStops = arrayOf(
-                                            0.0f to cyanPrism.copy(alpha = 0.42f * exp),
-                                            0.25f to Color.White.copy(alpha = 0.28f * exp),
-                                            0.50f to Color.White.copy(alpha = 0.16f * exp),
-                                            0.75f to Color.White.copy(alpha = 0.28f * exp),
-                                            1.0f to orangePrism.copy(alpha = 0.42f * exp)
-                                        ),
-                                        startX = bubbleLeft,
-                                        endX = bubbleLeft + bubbleW
-                                    ),
-                                    start = Offset(bubbleLeft + 2.dp.toPx(), refractedTopY),
-                                    end = Offset(bubbleLeft + bubbleW - 2.dp.toPx(), refractedTopY),
-                                    strokeWidth = 1.1.dp.toPx()
-                                )
-
-                                drawLine(
-                                    brush = Brush.horizontalGradient(
-                                        colorStops = arrayOf(
-                                            0.0f to cyanPrism.copy(alpha = 0.36f * exp),
-                                            0.25f to Color.White.copy(alpha = 0.22f * exp),
-                                            0.50f to Color.White.copy(alpha = 0.12f * exp),
-                                            0.75f to Color.White.copy(alpha = 0.22f * exp),
-                                            1.0f to orangePrism.copy(alpha = 0.36f * exp)
-                                        ),
-                                        startX = bubbleLeft,
-                                        endX = bubbleLeft + bubbleW
-                                    ),
-                                    start = Offset(bubbleLeft + 2.dp.toPx(), refractedBottomY),
-                                    end = Offset(bubbleLeft + bubbleW - 2.dp.toPx(), refractedBottomY),
-                                    strokeWidth = 1.1.dp.toPx()
-                                )
-                            }
-                        }
-
-                        // =========================================================================
-                        // 3. FOREGROUND TAB ICONS & LABELS
-                        // =========================================================================
-                        drawContent()
-
-                        // =========================================================================
-                        // 4. FRONT 3D LIQUID LENS SPECULAR DOME & CAUSTIC CRESCENT RIMS
-                        // =========================================================================
                         drawRoundRect(
                             brush = Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.00f to Color.White.copy(alpha = 0.14f + 0.16f * exp),
-                                    0.22f to Color.White.copy(alpha = 0.02f + 0.03f * exp),
-                                    0.50f to Color.Transparent,
-                                    0.82f to Color.White.copy(alpha = 0.02f + 0.03f * exp),
-                                    1.00f to Color.White.copy(alpha = 0.08f + 0.12f * exp)
+                                    0.00f to cyanBright.copy(alpha = if (isDark) (0.48f + 0.14f * exp) else 0.45f),
+                                    0.45f to cyanNeon.copy(alpha = if (isDark) 0.22f else 0.24f),
+                                    1.00f to cyanNeon.copy(alpha = 0.08f)
                                 ),
-                                startY = bubbleTop,
-                                endY = bubbleTop + bubbleH
+                                startY = pillTop,
+                                endY = pillTop + pillH
                             ),
-                            topLeft = Offset(bubbleLeft, bubbleTop),
-                            size = Size(bubbleW, bubbleH),
-                            cornerRadius = bubbleCr
+                            topLeft = Offset(pillLeft, pillTop),
+                            size = Size(pillW, pillH),
+                            cornerRadius = pillCorner,
+                            style = Stroke(width = 0.8.dp.toPx())
                         )
 
-                        val midRimColor = if (isDark) Color.White else Color(0xFF475569)
-                        val outerStrokeW = (1.15f + 0.95f * exp).dp.toPx()
-                        drawRoundRect(
+                        // 3. Foreground Tab Icons & Labels
+                        drawContent()
+
+                        // 4. Small Cyan Neon Glow Bar beneath the active icon
+                        val glowBarW = (18.dp.toPx() + 6.dp.toPx() * exp)
+                            .coerceAtMost((pillW * 0.46f).coerceAtLeast(4.dp.toPx()))
+                            .coerceAtLeast(4.dp.toPx())
+                        val glowBarY = barH - 3.6.dp.toPx()
+                        val minGlowX = pillLeft + 4.dp.toPx()
+                        val maxGlowX = (pillLeft + pillW - glowBarW - 4.dp.toPx()).coerceAtLeast(minGlowX)
+                        val glowStartX = (slotCenterX - glowBarW / 2f).coerceIn(minGlowX, maxGlowX)
+                        val glowEndX = glowStartX + glowBarW
+                        val glowCenterX = (glowStartX + glowEndX) / 2f
+                        val haloRadius = (glowBarW * 0.95f).coerceAtLeast(1f)
+
+                        // Soft cyan halo behind neon bar
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    cyanNeon.copy(alpha = if (isDark) (0.44f + 0.16f * exp) else 0.28f),
+                                    cyanNeon.copy(alpha = if (isDark) 0.14f else 0.08f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(glowCenterX, glowBarY),
+                                radius = haloRadius
+                            ),
+                            radius = haloRadius,
+                            center = Offset(glowCenterX, glowBarY)
+                        )
+
+                        // Crisp neon glow line
+                        drawLine(
                             brush = Brush.horizontalGradient(
                                 colorStops = arrayOf(
-                                    0.00f to cyanPrism.copy(alpha = 0.55f + 0.38f * exp),
-                                    0.16f to iceCyan.copy(alpha = 0.45f + 0.35f * exp),
-                                    0.32f to midRimColor.copy(alpha = 0.42f + 0.38f * exp),
-                                    0.50f to midRimColor.copy(alpha = 0.52f + 0.38f * exp),
-                                    0.68f to midRimColor.copy(alpha = 0.42f + 0.38f * exp),
-                                    0.84f to warmAmberCaustic.copy(alpha = 0.45f + 0.35f * exp),
-                                    1.00f to orangePrism.copy(alpha = 0.55f + 0.38f * exp)
+                                    0.00f to cyanNeon.copy(alpha = 0.72f),
+                                    0.50f to if (isDark) Color(0xFFE0F2FE) else cyanDeep,
+                                    1.00f to cyanNeon.copy(alpha = 0.72f)
                                 ),
-                                startX = bubbleLeft,
-                                endX = bubbleLeft + bubbleW
+                                startX = glowStartX,
+                                endX = glowEndX
                             ),
-                            topLeft = Offset(bubbleLeft, bubbleTop),
-                            size = Size(bubbleW, bubbleH),
-                            cornerRadius = bubbleCr,
-                            style = Stroke(width = outerStrokeW)
-                        )
-
-                        val topGlintW = bubbleW * 0.56f
-                        val topGlintStartX = bubbleLeft + (bubbleW - topGlintW) / 2f
-                        val topGlintY = bubbleTop + 1.8.dp.toPx()
-                        drawLine(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color.White.copy(alpha = 0.52f + 0.38f * exp),
-                                    Color.Transparent
-                                ),
-                                startX = topGlintStartX,
-                                endX = topGlintStartX + topGlintW
-                            ),
-                            start = Offset(topGlintStartX, topGlintY),
-                            end = Offset(topGlintStartX + topGlintW, topGlintY),
-                            strokeWidth = (1.1f + 0.6f * exp).dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-
-                        val botGlintW = bubbleW * 0.48f
-                        val botGlintStartX = bubbleLeft + (bubbleW - botGlintW) / 2f
-                        val botGlintY = bubbleTop + bubbleH - 1.8.dp.toPx()
-                        drawLine(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    iceCyan.copy(alpha = 0.28f + 0.32f * exp),
-                                    Color.White.copy(alpha = 0.42f + 0.38f * exp),
-                                    warmAmberCaustic.copy(alpha = 0.28f + 0.32f * exp),
-                                    Color.Transparent
-                                ),
-                                startX = botGlintStartX,
-                                endX = botGlintStartX + botGlintW
-                            ),
-                            start = Offset(botGlintStartX, botGlintY),
-                            end = Offset(botGlintStartX + botGlintW, botGlintY),
-                            strokeWidth = (1.0f + 0.5f * exp).dp.toPx(),
+                            start = Offset(glowStartX, glowBarY),
+                            end = Offset(glowEndX, glowBarY),
+                            strokeWidth = 2.4.dp.toPx(),
                             cap = StrokeCap.Round
                         )
                     }
@@ -975,7 +790,7 @@ fun AppNavigationBar(
                         if (isHoveredOrSelected) screen.iconIdActive else screen.iconIdInactive
                     }
 
-                    val contentColor by animateColorAsState(
+                    val iconTintColor by animateColorAsState(
                         targetValue = if (isSoftNav) {
                             if (isHoveredOrSelected) com.ikyvortex.vortexmusic.ui.theme.SoftPalette.ink(isDark)
                             else com.ikyvortex.vortexmusic.ui.theme.SoftPalette.ink(isDark).copy(alpha = 0.72f)
@@ -987,13 +802,27 @@ fun AppNavigationBar(
                             }
                         } else {
                             if (isHoveredOrSelected) {
-                                if (isDark) Color.White else Color(0xFF0A0D14)
+                                if (isDark) cyanNeon else cyanDeep
                             } else {
-                                if (isDark) Color.White.copy(alpha = 0.78f) else Color(0xFF334155)
+                                if (isDark) VortexObsidianGlass.MutedSlate.copy(alpha = 0.80f) else Color(0xFF475569)
                             }
                         },
-                        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
-                        label = "navItemColor_$index"
+                        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                        label = "navItemIconColor_$index"
+                    )
+
+                    val labelColor by animateColorAsState(
+                        targetValue = if (isSoftNav || isEditorial) {
+                            iconTintColor
+                        } else {
+                            if (isHoveredOrSelected) {
+                                if (isDark) Color(0xFFF0F9FF) else cyanDeep
+                            } else {
+                                if (isDark) VortexObsidianGlass.MutedSlate.copy(alpha = 0.72f) else Color(0xFF475569)
+                            }
+                        },
+                        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                        label = "navItemLabelColor_$index"
                     )
 
                     Box(
@@ -1003,39 +832,41 @@ fun AppNavigationBar(
                             .graphicsLayer {
                                 val dist = abs(animatedIndex - index.toFloat()).coerceIn(0f, 1f)
                                 val proximity = 1f - dist
-                                val scale = 1f + proximity * (0.04f + 0.11f * lensExpansionProgress)
+                                val scale = 1f + proximity * (0.03f + 0.04f * lensExpansionProgress)
                                 scaleX = scale
                                 scaleY = scale
-                                translationY = -proximity * 2.5.dp.toPx() * lensExpansionProgress
+                                translationY = -proximity * 1.2.dp.toPx()
                             }
                             .testTag("nav_item_${screen.route}"),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(bottom = if (isSoftNav || isEditorial) 0.dp else 2.dp)
                         ) {
                             if (screen == Screens.Library) {
                                 LibraryBookshelfIcon(
-                                    tint = contentColor,
-                                    modifier = Modifier.size(if (slimNav) 20.dp else 22.dp)
+                                    tint = iconTintColor,
+                                    modifier = Modifier.size(if (slimNav) 19.dp else 20.dp)
                                 )
                             } else {
                                 Icon(
                                     painter = painterResource(id = iconRes),
                                     contentDescription = stringResource(screen.titleId),
-                                    tint = contentColor,
-                                    modifier = Modifier.size(if (slimNav) 20.dp else 22.dp)
+                                    tint = iconTintColor,
+                                    modifier = Modifier.size(if (slimNav) 19.dp else 20.dp)
                                 )
                             }
 
                             if (!slimNav) {
-                                Spacer(modifier = Modifier.height(3.dp))
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = stringResource(screen.titleId),
-                                    color = contentColor,
-                                    fontSize = 11.sp,
+                                    color = labelColor,
+                                    fontSize = 10.sp,
                                     fontWeight = if (isHoveredOrSelected) FontWeight.Bold else FontWeight.Medium,
+                                    letterSpacing = (-0.1).sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

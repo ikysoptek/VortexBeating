@@ -32,8 +32,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,10 +54,23 @@ fun NavigationTitle(
     onPlayAllClick: (() -> Unit)? = null,
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val titleColor = if (isDark) Color.White else Color(0xFF0A0C10)
-    val labelColor = if (isDark) Color(0xFF9EA2AE) else Color(0xFF5A6070)
-    val pillBg = if (isDark) Color(0xFF17181D) else Color(0xFFECEEF3)
-    val pillBorder = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+    val titleColor = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0A0C10)
+    val labelColor = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF5A6070)
+    val pillBg = if (isDark) VortexObsidianGlass.ObsidianSurface.copy(alpha = VortexObsidianGlass.ObsidianSurfaceAlpha) else Color(0xFFECEEF3)
+    val pillBorderBrush = Brush.verticalGradient(
+        colors = if (isDark) {
+            listOf(
+                VortexObsidianGlass.SilverSpecular.copy(alpha = 0.32f),
+                VortexObsidianGlass.CyanNeon.copy(alpha = 0.22f),
+                Color.White.copy(alpha = 0.05f)
+            )
+        } else {
+            listOf(
+                Color.Black.copy(alpha = 0.12f),
+                Color.Black.copy(alpha = 0.06f)
+            )
+        }
+    )
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -86,8 +101,9 @@ fun NavigationTitle(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.4).sp
                 ),
                 color = titleColor,
                 overflow = TextOverflow.Ellipsis,
@@ -96,7 +112,7 @@ fun NavigationTitle(
         }
 
         onPlayAllClick?.let { playAllClick ->
-            val pillShape = RoundedCornerShape(12.dp)
+            val pillShape = CircleShape
             OutlinedButton(
                 onClick = playAllClick,
                 shape = pillShape,
@@ -108,13 +124,13 @@ fun NavigationTitle(
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
                 modifier = Modifier
                     .height(30.dp)
-                    .border(1.dp, pillBorder, pillShape)
+                    .border(0.8.dp, pillBorderBrush, pillShape)
             ) {
                 Text(
                     text = stringResource(R.string.play_all),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = titleColor
+                    color = if (isDark) VortexObsidianGlass.CyanNeon else titleColor
                 )
             }
         }
@@ -125,13 +141,13 @@ fun NavigationTitle(
                     .size(30.dp)
                     .clip(CircleShape)
                     .background(pillBg, CircleShape)
-                    .border(1.dp, pillBorder, CircleShape),
+                    .border(0.8.dp, pillBorderBrush, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(R.drawable.arrow_forward),
                     contentDescription = null,
-                    tint = titleColor,
+                    tint = if (isDark) VortexObsidianGlass.CyanNeon else titleColor,
                     modifier = Modifier.size(16.dp)
                 )
             }

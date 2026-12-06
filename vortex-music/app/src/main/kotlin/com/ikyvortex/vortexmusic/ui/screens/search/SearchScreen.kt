@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -51,6 +52,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -63,6 +65,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -78,6 +81,8 @@ import com.ikyvortex.vortexmusic.constants.SearchSource
 import com.ikyvortex.vortexmusic.constants.SearchSourceKey
 import com.ikyvortex.vortexmusic.db.entities.SearchHistory
 import com.ikyvortex.vortexmusic.ui.component.SpotifyImportDialog
+import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
+import com.ikyvortex.vortexmusic.ui.utils.obsidianGlassSurface
 import com.ikyvortex.vortexmusic.utils.rememberEnumPreference
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
@@ -147,26 +152,33 @@ fun SearchScreen(
     val accentColor = MaterialTheme.colorScheme.primary
     val isSoftSearch = com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current
     val softInk = com.ikyvortex.vortexmusic.ui.theme.SoftPalette.ink(isDark)
-    val searchTextColor = if (isSoftSearch) softInk else MaterialTheme.colorScheme.onSurface
-    val searchPillBg = if (isSoftSearch) {
-        if (isDark) Color(0xFF1F3A55) else com.ikyvortex.vortexmusic.ui.theme.SoftPalette.SkyBlue
-    } else if (isDark) Color(0xFF0E121B).copy(alpha = 0.48f) else Color.White.copy(alpha = 0.72f)
-    val searchPillFrost = if (isSoftSearch) Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.linearGradient(
-        listOf(
-            if (isDark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.92f),
-            accentColor.copy(alpha = if (isDark) 0.14f else 0.10f),
-            if (isDark) Color.White.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.55f),
-            if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.78f)
-        )
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+    val searchTextColor = if (isSoftSearch) softInk else if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val searchMutedColor = if (isSoftSearch) softInk.copy(alpha = 0.65f) else if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF64748B)
+    var isSearchFocused by remember { mutableStateOf(false) }
+
+    val focusBorderColor by animateColorAsState(
+        targetValue = when {
+            isSoftSearch -> softInk
+            isSearchFocused -> cyanAccent.copy(alpha = if (isDark) 0.85f else 0.70f)
+            query.text.isNotEmpty() -> cyanAccent.copy(alpha = if (isDark) 0.45f else 0.35f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(220),
+        label = "searchFocusBorder"
     )
-    val searchPillBorder = if (isSoftSearch) Brush.linearGradient(listOf(softInk, softInk)) else Brush.linearGradient(
-        listOf(
-            if (isDark) Color.White.copy(alpha = 0.48f) else Color.White.copy(alpha = 0.96f),
-            accentColor.copy(alpha = if (isDark) 0.34f else 0.24f),
-            if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f),
-            if (isDark) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.12f)
-        )
+    val searchIconTint by animateColorAsState(
+        targetValue = when {
+            isSoftSearch -> softInk
+            isSearchFocused || query.text.isNotEmpty() -> cyanAccent
+            else -> searchMutedColor
+        },
+        animationSpec = tween(200),
+        label = "searchIconTint"
     )
+    val searchBarShape = RoundedCornerShape(18.dp)
+    val tabTrackShape = RoundedCornerShape(16.dp)
+    val tabItemShape = RoundedCornerShape(12.dp)
 
     Scaffold(
         topBar = {
@@ -183,130 +195,167 @@ fun SearchScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.search),
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontWeight = FontWeight.ExtraBold
-                            ),
-                            color = searchTextColor
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.search),
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.45).sp
+                        ),
+                        color = searchTextColor
+                    )
 
-                    // Segmented Online / Library 3D Liquid Glass Pill
+                    // Subtle active mode glass indicator pill
                     Row(
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .background(searchPillBg, CircleShape)
-                            .background(searchPillFrost, CircleShape)
-                            .border(BorderStroke(if (isSoftSearch) 2.5.dp else 1.1.dp, searchPillBorder), CircleShape)
-                            .padding(3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        listOf(
-                            SearchSource.ONLINE to stringResource(R.string.search_source_online),
-                            SearchSource.LOCAL to stringResource(R.string.search_source_library)
-                        ).forEach { (source, label) ->
-                            val selected = searchSource == source
-                            val tabBg by animateColorAsState(
-                                targetValue = if (selected) {
-                                    accentColor.copy(alpha = if (isDark) 0.34f else 0.22f)
-                                } else Color.Transparent,
-                                animationSpec = tween(180),
-                                label = "searchSourceBg"
-                            )
-                            val tabColor by animateColorAsState(
-                                targetValue = if (selected) {
-                                    if (isDark) Color.White else Color(0xFF0A0D14)
+                            .then(
+                                if (isSoftSearch) {
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isDark) Color(0xFF1F3A55) else com.ikyvortex.vortexmusic.ui.theme.SoftPalette.SkyBlue,
+                                            CircleShape
+                                        )
+                                        .border(1.5.dp, softInk, CircleShape)
                                 } else {
-                                    if (isDark) Color(0xFFB4B8C5) else Color(0xFF5A5A60)
-                                },
-                                animationSpec = tween(180),
-                                label = "searchSourceColor"
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(tabBg, CircleShape)
-                                    .then(
-                                        if (selected) {
-                                            Modifier.border(
-                                                1.dp,
-                                                Color.White.copy(alpha = if (isDark) 0.45f else 0.85f),
-                                                CircleShape
-                                            )
-                                        } else Modifier
+                                    Modifier.obsidianGlassSurface(
+                                        shape = CircleShape,
+                                        accentCyan = true,
+                                        baseTint = cyanAccent.copy(alpha = if (isDark) 0.12f else 0.10f)
                                     )
-                                    .clickable { searchSource = source }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = tabColor,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
-                                )
-                            }
-                        }
+                                }
+                            )
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(if (isSoftSearch) softInk else cyanAccent)
+                        )
+                        Text(
+                            text = stringResource(
+                                if (searchSource == SearchSource.ONLINE) R.string.search_source_online
+                                else R.string.search_source_library
+                            ),
+                            color = if (isSoftSearch) softInk else if (isDark) VortexObsidianGlass.CyanNeonBright else VortexObsidianGlass.CyanNeonDeep,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // 3D Liquid Glass Search Bar Pill
+                // Floating Liquid Glass Search Bar with Cyan Focus Accent
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
-                        .clip(CircleShape)
-                        .border(BorderStroke(1.2.dp, searchPillBorder), CircleShape),
+                        .height(54.dp)
+                        .then(
+                            if (isSoftSearch) {
+                                Modifier
+                                    .clip(searchBarShape)
+                                    .background(
+                                        if (isDark) Color(0xFF1F3A55) else com.ikyvortex.vortexmusic.ui.theme.SoftPalette.SkyBlue,
+                                        searchBarShape
+                                    )
+                                    .border(2.5.dp, softInk, searchBarShape)
+                            } else {
+                                Modifier
+                                    .obsidianGlassSurface(
+                                        shape = searchBarShape,
+                                        isHighlighted = isSearchFocused,
+                                        accentCyan = isSearchFocused,
+                                        baseTint = if (isSearchFocused) {
+                                            if (isDark) Color(0xFF0E1722).copy(alpha = 0.88f)
+                                            else Color.White.copy(alpha = 0.92f)
+                                        } else {
+                                            null
+                                        }
+                                    )
+                                    .then(
+                                        if (focusBorderColor.alpha > 0f) {
+                                            Modifier.border(
+                                                width = 1.3.dp,
+                                                brush = Brush.horizontalGradient(
+                                                    listOf(
+                                                        focusBorderColor,
+                                                        VortexObsidianGlass.CyanNeonBright.copy(alpha = focusBorderColor.alpha * 0.9f),
+                                                        focusBorderColor
+                                                    )
+                                                ),
+                                                shape = searchBarShape
+                                            )
+                                        } else Modifier
+                                    )
+                            }
+                        ),
                     contentAlignment = Alignment.CenterStart
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .then(
-                                if (liquidGlassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                    Modifier.blur(28.dp)
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .background(searchPillBg, CircleShape)
-                            .background(searchPillFrost, CircleShape)
-                    )
+                    if (!isSoftSearch && liquidGlassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .blur(22.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            cyanAccent.copy(alpha = if (isSearchFocused) 0.14f else 0.04f),
+                                            Color.Transparent,
+                                            cyanAccent.copy(alpha = if (isSearchFocused) 0.10f else 0.03f)
+                                        )
+                                    ),
+                                    searchBarShape
+                                )
+                        )
+                    }
 
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 16.dp),
+                            .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.search),
-                            contentDescription = null,
-                            tint = if (isDark) Color(0xFF9E9E9E) else Color(0xFF5A5A60),
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (!isSoftSearch && (isSearchFocused || query.text.isNotEmpty())) {
+                                        cyanAccent.copy(alpha = if (isDark) 0.18f else 0.12f)
+                                    } else {
+                                        Color.Transparent
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.search),
+                                contentDescription = null,
+                                tint = searchIconTint,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
 
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
 
                         BasicTextField(
                             value = query,
                             onValueChange = { query = it },
                             modifier = Modifier
                                 .weight(1f)
-                                .focusRequester(focusRequester),
+                                .focusRequester(focusRequester)
+                                .onFocusChanged { isSearchFocused = it.isFocused },
                             textStyle = TextStyle(
                                 color = searchTextColor,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium
                             ),
-                            cursorBrush = SolidColor(searchTextColor),
+                            cursorBrush = SolidColor(if (isSoftSearch) searchTextColor else cyanAccent),
                             singleLine = true,
                             decorationBox = { innerTextField ->
                                 if (query.text.isEmpty()) {
@@ -318,10 +367,12 @@ fun SearchScreen(
                                             }
                                         ),
                                         style = TextStyle(
-                                            color = if (isDark) Color(0xFF7E7E85) else Color(0xFF6E6E75),
-                                            fontSize = 15.sp,
+                                            color = searchMutedColor,
+                                            fontSize = 14.5.sp,
                                             fontWeight = FontWeight.Normal
-                                        )
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 innerTextField()
@@ -337,24 +388,131 @@ fun SearchScreen(
                         if (query.text.isNotEmpty()) {
                             IconButton(
                                 onClick = { query = TextFieldValue("") },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isDark) Color.White.copy(alpha = 0.08f)
+                                        else Color.Black.copy(alpha = 0.06f)
+                                    )
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.close),
                                     contentDescription = null,
                                     tint = searchTextColor,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Full-width Online / Pustaka Segmented Tab Bar right below Search Bar
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (isSoftSearch) {
+                                Modifier
+                                    .clip(tabTrackShape)
+                                    .background(
+                                        if (isDark) Color(0xFF1F3A55) else com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Cream,
+                                        tabTrackShape
+                                    )
+                                    .border(2.dp, softInk, tabTrackShape)
+                            } else {
+                                Modifier.obsidianGlassSurface(shape = tabTrackShape)
+                            }
+                        )
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(
+                        Triple(SearchSource.ONLINE, stringResource(R.string.search_source_online), R.drawable.language),
+                        Triple(SearchSource.LOCAL, stringResource(R.string.search_source_library), R.drawable.library_music_outlined)
+                    ).forEach { (source, label, iconRes) ->
+                        val selected = searchSource == source
+                        val tabBg by animateColorAsState(
+                            targetValue = when {
+                                isSoftSearch && selected -> if (isDark) Color(0xFF313C6C) else Color.White
+                                selected -> cyanAccent.copy(alpha = if (isDark) 0.22f else 0.16f)
+                                else -> Color.Transparent
+                            },
+                            animationSpec = tween(200),
+                            label = "searchSourceBg"
+                        )
+                        val tabColor by animateColorAsState(
+                            targetValue = when {
+                                isSoftSearch -> softInk
+                                selected && isDark -> Color(0xFFE0F2FE)
+                                selected && !isDark -> VortexObsidianGlass.CyanNeonDeep
+                                isDark -> VortexObsidianGlass.MutedSlate
+                                else -> Color(0xFF475569)
+                            },
+                            animationSpec = tween(200),
+                            label = "searchSourceColor"
+                        )
+                        val tabBorderColor by animateColorAsState(
+                            targetValue = when {
+                                !selected -> Color.Transparent
+                                isSoftSearch -> softInk
+                                isDark -> VortexObsidianGlass.CyanNeon.copy(alpha = 0.65f)
+                                else -> VortexObsidianGlass.CyanNeonDeep.copy(alpha = 0.50f)
+                            },
+                            animationSpec = tween(200),
+                            label = "searchSourceBorder"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp)
+                                .clip(tabItemShape)
+                                .background(tabBg, tabItemShape)
+                                .then(
+                                    if (tabBorderColor.alpha > 0f) {
+                                        Modifier.border(
+                                            width = if (isSoftSearch) 2.dp else 0.9.dp,
+                                            color = tabBorderColor,
+                                            shape = tabItemShape
+                                        )
+                                    } else Modifier
+                                )
+                                .clickable { searchSource = source },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(iconRes),
+                                    contentDescription = null,
+                                    tint = tabColor,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = label,
+                                    color = tabColor,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
 
                 HorizontalDivider(
-                    thickness = 1.dp,
-                    color = if (isSoftSearch) softInk.copy(alpha = 0.35f) else if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.07f)
+                    thickness = 0.8.dp,
+                    color = if (isSoftSearch) softInk.copy(alpha = 0.25f)
+                    else if (isDark) VortexObsidianGlass.CyanNeon.copy(alpha = 0.12f)
+                    else Color.Black.copy(alpha = 0.06f)
                 )
             }
         },

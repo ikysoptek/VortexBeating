@@ -10,8 +10,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -20,11 +23,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +44,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -47,6 +56,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.ikyvortex.vortexmusic.LocalPlayerConnection
@@ -67,6 +77,8 @@ import com.ikyvortex.vortexmusic.ui.component.LocalMenuState
 import com.ikyvortex.vortexmusic.ui.component.PlaylistListItem
 import com.ikyvortex.vortexmusic.ui.component.SongListItem
 import com.ikyvortex.vortexmusic.ui.menu.SongMenu
+import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
+import com.ikyvortex.vortexmusic.ui.utils.obsidianGlassSurface
 import com.ikyvortex.vortexmusic.viewmodels.LocalFilter
 import com.ikyvortex.vortexmusic.viewmodels.LocalSearchViewModel
 import kotlinx.coroutines.flow.drop
@@ -110,11 +122,16 @@ fun LocalSearchScreen(
 
     val configuration = LocalWindowInfo.current
     val isLandscape = configuration.containerSize.width > configuration.containerSize.height
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isSoft = com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+    val bottomInset = WindowInsets.systemBars.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (pureBlack && !com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current) Color.Black else MaterialTheme.colorScheme.background).softPaperLines()
+            .background(if (isSoft) MaterialTheme.colorScheme.background else Color.Transparent)
+            .softPaperLines()
             .let { base ->
                 if (isLandscape) {
                     base.windowInsetsPadding(
@@ -133,30 +150,42 @@ fun LocalSearchScreen(
             ),
             currentValue = searchFilter,
             onValueUpdate = { viewModel.filter.value = it },
+            modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
         )
 
         LazyColumn(
             state = lazyListState,
             modifier = Modifier.weight(1f),
-            contentPadding = WindowInsets.systemBars
-                .only(WindowInsetsSides.Bottom)
-                .asPaddingValues(),
+            contentPadding = PaddingValues(top = 4.dp, bottom = bottomInset + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             if (query.isEmpty() && history.isNotEmpty()) {
                 item(key = "local_search_history_header") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+                            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = stringResource(R.string.search_history),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(14.dp)
+                                    .clip(CircleShape)
+                                    .background(cyanAccent)
+                            )
+                            Text(
+                                text = stringResource(R.string.search_history),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDark) Color(0xFFE2E8F0) else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                         TextButton(
                             onClick = { viewModel.clearAllHistory() }
                         ) {
@@ -164,7 +193,7 @@ fun LocalSearchScreen(
                                 text = stringResource(R.string.clear_all),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = cyanAccent
                             )
                         }
                     }
@@ -194,14 +223,22 @@ fun LocalSearchScreen(
                 if (result.filter == LocalFilter.ALL) {
                     item(key = filter) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(ListItemHeight)
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable { viewModel.filter.value = filter }
-                                .padding(start = 12.dp, end = 18.dp),
+                                .padding(vertical = 6.dp),
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(16.dp)
+                                    .clip(CircleShape)
+                                    .background(cyanAccent)
+                            )
                             Text(
                                 text = stringResource(
                                     when (filter) {
@@ -212,14 +249,27 @@ fun LocalSearchScreen(
                                         LocalFilter.ALL -> error("")
                                     }
                                 ),
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.2).sp
+                                ),
+                                color = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A),
                                 modifier = Modifier.weight(1f),
                             )
 
-                            Icon(
-                                painter = painterResource(R.drawable.navigate_next),
-                                contentDescription = null,
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .obsidianGlassSurface(shape = CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.navigate_next),
+                                    contentDescription = null,
+                                    tint = cyanAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -229,111 +279,136 @@ fun LocalSearchScreen(
                     key = { it.id },
                     contentType = { CONTENT_TYPE_LIST },
                 ) { item ->
-                    when (item) {
-                        is Song -> SongListItem(
-                            song = item,
-                            showInLibraryIcon = true,
-                            isActive = item.id == mediaMetadata?.id,
-                            isPlaying = isPlaying,
-                            trailingContent = {
-                                IconButton(
-                                    onClick = {
-                                        menuState.show {
-                                            SongMenu(
-                                                originalSong = item,
-                                                navController = navController,
-                                                onDismiss = {
-                                                    onDismiss()
-                                                    menuState.dismiss()
-                                                },
-                                                isFromCache = isFromCache
-                                            )
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.more_vert),
-                                        contentDescription = null,
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .combinedClickable(
-                                    onClick = {
-                                        if (item.id == mediaMetadata?.id) {
-                                            playerConnection.togglePlayPause()
-                                        } else {
-                                            val songs = result.map
-                                                .getOrDefault(LocalFilter.SONG, emptyList())
-                                                .filterIsInstance<Song>()
-                                                .map { it.toMediaItem() }
-                                            playerConnection.playQueue(
-                                                ListQueue(
-                                                    title = context.getString(R.string.queue_searched_songs),
-                                                    items = songs,
-                                                    startIndex = songs.indexOfFirst { it.mediaId == item.id },
+                    val isItemActive = when (item) {
+                        is Song -> item.id == mediaMetadata?.id
+                        is Album -> item.id == mediaMetadata?.album?.id
+                        else -> false
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .obsidianGlassSurface(
+                                shape = RoundedCornerShape(16.dp),
+                                isHighlighted = isItemActive,
+                                accentCyan = isItemActive
+                            )
+                            .animateItem()
+                    ) {
+                        when (item) {
+                            is Song -> SongListItem(
+                                song = item,
+                                showInLibraryIcon = true,
+                                isActive = item.id == mediaMetadata?.id,
+                                isPlaying = isPlaying,
+                                trailingContent = {
+                                    IconButton(
+                                        onClick = {
+                                            menuState.show {
+                                                SongMenu(
+                                                    originalSong = item,
+                                                    navController = navController,
+                                                    onDismiss = {
+                                                        onDismiss()
+                                                        menuState.dismiss()
+                                                    },
+                                                    isFromCache = isFromCache
                                                 )
-                                            )
+                                            }
                                         }
-                                    },
-                                    onLongClick = {
-                                        menuState.show {
-                                            SongMenu(
-                                                originalSong = item,
-                                                navController = navController,
-                                                onDismiss = {
-                                                    onDismiss()
-                                                    menuState.dismiss()
-                                                },
-                                                isFromCache = isFromCache
-                                            )
-                                        }
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.more_vert),
+                                            contentDescription = null,
+                                        )
                                     }
-                                )
-                                .animateItem(),
-                        )
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .combinedClickable(
+                                        onClick = {
+                                            if (item.id == mediaMetadata?.id) {
+                                                playerConnection.togglePlayPause()
+                                            } else {
+                                                val songs = result.map
+                                                    .getOrDefault(LocalFilter.SONG, emptyList())
+                                                    .filterIsInstance<Song>()
+                                                    .map { it.toMediaItem() }
+                                                playerConnection.playQueue(
+                                                    ListQueue(
+                                                        title = context.getString(R.string.queue_searched_songs),
+                                                        items = songs,
+                                                        startIndex = songs.indexOfFirst { it.mediaId == item.id },
+                                                    )
+                                                )
+                                            }
+                                        },
+                                        onLongClick = {
+                                            menuState.show {
+                                                SongMenu(
+                                                    originalSong = item,
+                                                    navController = navController,
+                                                    onDismiss = {
+                                                        onDismiss()
+                                                        menuState.dismiss()
+                                                    },
+                                                    isFromCache = isFromCache
+                                                )
+                                            }
+                                        }
+                                    ),
+                            )
 
-                        is Album -> AlbumListItem(
-                            album = item,
-                            isActive = item.id == mediaMetadata?.album?.id,
-                            isPlaying = isPlaying,
-                            modifier = Modifier
-                                .clickable {
-                                    onDismiss()
-                                    navController.navigate("album/${item.id}")
-                                }
-                                .animateItem(),
-                        )
+                            is Album -> AlbumListItem(
+                                album = item,
+                                isActive = item.id == mediaMetadata?.album?.id,
+                                isPlaying = isPlaying,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onDismiss()
+                                        navController.navigate("album/${item.id}")
+                                    },
+                            )
 
-                        is Artist -> ArtistListItem(
-                            artist = item,
-                            modifier = Modifier
-                                .clickable {
-                                    onDismiss()
-                                    navController.navigate("artist/${item.id}")
-                                }
-                                .animateItem(),
-                        )
+                            is Artist -> ArtistListItem(
+                                artist = item,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onDismiss()
+                                        navController.navigate("artist/${item.id}")
+                                    },
+                            )
 
-                        is Playlist -> PlaylistListItem(
-                            playlist = item,
-                            modifier = Modifier
-                                .clickable {
-                                    onDismiss()
-                                    navController.navigate("local_playlist/${item.id}")
-                                }
-                                .animateItem(),
-                        )
+                            is Playlist -> PlaylistListItem(
+                                playlist = item,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onDismiss()
+                                        navController.navigate("local_playlist/${item.id}")
+                                    },
+                            )
+                        }
                     }
                 }
             }
 
             if (result.query.isNotEmpty() && result.map.isEmpty()) {
                 item(key = "no_result") {
-                    EmptyPlaceholder(
-                        icon = R.drawable.search,
-                        text = stringResource(R.string.no_results_found),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .obsidianGlassSurface(shape = RoundedCornerShape(22.dp))
+                            .padding(vertical = 24.dp)
+                    ) {
+                        EmptyPlaceholder(
+                            icon = R.drawable.search,
+                            text = stringResource(R.string.no_results_found),
+                        )
+                    }
                 }
             }
         }

@@ -17,7 +17,10 @@ import android.content.Context
 import android.content.ContentValues
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +43,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -62,6 +66,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
@@ -69,6 +77,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import com.ikyvortex.vortexmusic.R
@@ -86,8 +95,11 @@ import com.ikyvortex.vortexmusic.ui.theme.SoftMonoFont
 import com.ikyvortex.vortexmusic.ui.theme.SoftNotebookBackground
 import com.ikyvortex.vortexmusic.ui.theme.SoftPalette
 import com.ikyvortex.vortexmusic.ui.theme.SoftSansFont
+import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
 import com.ikyvortex.vortexmusic.ui.utils.crystalLiquidGlassPill
 import com.ikyvortex.vortexmusic.ui.utils.crystalLiquidGlassSurface
+import com.ikyvortex.vortexmusic.ui.utils.liquidGlassPill
+import com.ikyvortex.vortexmusic.ui.utils.obsidianGlassSurface
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -106,20 +118,58 @@ internal fun vxFg(): Color = if (LocalSoftTheme.current) SoftPalette.ink(vxDark(
 internal fun vxSub(): Color = vxFg().copy(alpha = 0.68f)
 
 @Composable
-internal fun VxCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    val base = modifier.crystalLiquidGlassSurface(RoundedCornerShape(22.dp))
+internal fun VxCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    accentCyan: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val base = modifier.obsidianGlassSurface(
+        shape = RoundedCornerShape(20.dp),
+        accentCyan = accentCyan
+    )
     Box(if (onClick != null) base.clickable(onClick = onClick) else base) { content() }
 }
 
 @Composable
 internal fun VxChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .crystalLiquidGlassPill(isSelected = selected, shape = RoundedCornerShape(50))
+    val isDark = vxDark()
+    val isSoft = LocalSoftTheme.current
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+    val textColor by animateColorAsState(
+        targetValue = when {
+            isSoft -> vxFg()
+            selected && isDark -> Color(0xFFE0F2FE)
+            selected && !isDark -> VortexObsidianGlass.CyanNeonDeep
+            isDark -> Color(0xFFCBD5E1)
+            else -> Color(0xFF334155)
+        },
+        animationSpec = tween(180),
+        label = "vxChipTextColor"
+    )
+    Row(
+        modifier = Modifier
+            .liquidGlassPill(isSelected = selected, shape = CircleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(text, color = vxFg(), fontFamily = SoftSansFont, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold, fontSize = 13.sp)
+        if (selected && !isSoft) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(cyanAccent)
+            )
+        }
+        Text(
+            text = text,
+            color = textColor,
+            fontFamily = SoftSansFont,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            fontSize = 12.5.sp
+        )
     }
 }
 
@@ -134,16 +184,42 @@ internal fun VxScreen(solid: Boolean = false, asTab: Boolean = false, content: @
 
 @Composable
 internal fun VxHeader(title: String, subtitle: String?, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(42.dp).crystalLiquidGlassSurface(RoundedCornerShape(14.dp)).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-            Text("←", color = vxFg(), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+    val isDark = vxDark()
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .obsidianGlassSurface(shape = CircleShape, accentCyan = true)
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("←", color = if (LocalSoftTheme.current) vxFg() else cyanAccent, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
         }
         Spacer(Modifier.width(12.dp))
-        Column {
-            Text(title, color = vxFg(), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-            if (subtitle != null) Text(subtitle, color = vxSub(), fontFamily = SoftSansFont, fontSize = 12.sp)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = vxFg(), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 21.sp, maxLines = 1)
+            if (subtitle != null) Text(subtitle, color = vxSub(), fontFamily = SoftSansFont, fontSize = 12.sp, maxLines = 1)
         }
     }
+}
+
+private fun toolGroupAccentColor(group: ToolGroup, isDark: Boolean): Color = when (group.name) {
+    "AI" -> if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+    "DOWNLOADER" -> if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+    "GAME" -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+    "INFO", "STALKER" -> if (isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
+    "UTILITAS" -> if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    "MAKER" -> if (isDark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
+    "MEME" -> if (isDark) Color(0xFFF59E0B) else Color(0xFFD97706)
+    "BERITA" -> if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
+    "PREMIUM" -> if (isDark) Color(0xFFC084FC) else Color(0xFF9333EA)
+    else -> if (isDark) VortexObsidianGlass.CyanNeonBright else VortexObsidianGlass.CyanNeonDeep
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -168,17 +244,127 @@ private fun localizedToolGroupLabel(group: ToolGroup): String = when (group.name
 
 @Composable
 fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
+    val isDark = vxDark()
+    val isSoft = LocalSoftTheme.current
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
     var selectedGroup by remember { mutableStateOf<ToolGroup?>(null) }
-    val displayedTools = remember(selectedGroup) {
-        val base = if (selectedGroup == null) ToolsRegistry.all else ToolsRegistry.inGroup(selectedGroup!!)
-        base.sortedBy { it.title.lowercase() }
+    var filterQuery by remember { mutableStateOf("") }
+    var isSearchFocused by remember { mutableStateOf(false) }
+
+    val displayedTools = remember(selectedGroup, filterQuery) {
+        val base = (if (selectedGroup == null) ToolsRegistry.all else ToolsRegistry.inGroup(selectedGroup!!))
+            .distinctBy { it.id }
+            .distinctBy { it.title.trim().lowercase() }
+        val q = filterQuery.trim()
+        val filtered = if (q.isEmpty()) base else base.filter {
+            it.title.contains(q, ignoreCase = true) ||
+                it.desc.contains(q, ignoreCase = true) ||
+                it.group.label.contains(q, ignoreCase = true)
+        }
+        filtered.sortedBy { it.title.lowercase() }
     }
     val rows = remember(displayedTools) { displayedTools.chunked(2) }
 
+    val searchBorderColor by animateColorAsState(
+        targetValue = if (!isSoft && isSearchFocused) cyanAccent.copy(alpha = 0.80f) else Color.Transparent,
+        animationSpec = tween(200),
+        label = "toolsSearchBorder"
+    )
+
     VxScreen(asTab = asTab) {
         if (!asTab) VxHeader(stringResource(R.string.tools_header_title), "${ToolsConfig.BRAND} • scraper & API", onBack = { navController.popBackStack() })
+
+        // Floating Obsidian Glass Quick Filter Bar
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .height(48.dp)
+                .obsidianGlassSurface(
+                    shape = RoundedCornerShape(16.dp),
+                    isHighlighted = isSearchFocused,
+                    accentCyan = isSearchFocused
+                )
+                .then(
+                    if (searchBorderColor.alpha > 0f) {
+                        Modifier.border(1.2.dp, searchBorderColor, RoundedCornerShape(16.dp))
+                    } else Modifier
+                )
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.search),
+                contentDescription = null,
+                tint = if (isSearchFocused || filterQuery.isNotEmpty()) cyanAccent else vxSub(),
+                modifier = Modifier.size(18.dp)
+            )
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (filterQuery.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.search),
+                        color = vxSub(),
+                        fontFamily = SoftSansFont,
+                        fontSize = 13.5.sp,
+                        maxLines = 1
+                    )
+                }
+                BasicTextField(
+                    value = filterQuery,
+                    onValueChange = { filterQuery = it },
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        color = vxFg(),
+                        fontFamily = SoftSansFont,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    cursorBrush = SolidColor(if (isSoft) vxFg() else cyanAccent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isSearchFocused = it.isFocused }
+                )
+            }
+            if (filterQuery.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
+                        .clickable { filterQuery = "" },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.close),
+                        contentDescription = null,
+                        tint = vxFg(),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(cyanAccent.copy(alpha = if (isDark) 0.14f else 0.10f))
+                        .border(0.7.dp, cyanAccent.copy(alpha = 0.40f), CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "${displayedTools.size}",
+                        color = if (isDark) VortexObsidianGlass.CyanNeonBright else VortexObsidianGlass.CyanNeonDeep,
+                        fontFamily = SoftMonoFont,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             VxChip(stringResource(R.string.filter_all), selectedGroup == null) { selectedGroup = null }
@@ -186,66 +372,136 @@ fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
                 VxChip(localizedToolGroupLabel(g), g == selectedGroup) { selectedGroup = g }
             }
         }
+
         Spacer(Modifier.height(12.dp))
+
         LazyColumn(
-            Modifier.fillMaxSize().padding(horizontal = 14.dp),
+            Modifier.fillMaxSize().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(rows.size, key = { idx -> rows[idx].joinToString("_") { it.id } }) { rowIdx ->
-                val pair = rows[rowIdx]
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    pair.forEach { t ->
-                        VxCard(
-                            modifier = Modifier.weight(1f).height(122.dp),
-                            onClick = { navController.navigate("tools/${t.id}") }
+            if (rows.isEmpty()) {
+                item(key = "tools_empty_filter") {
+                    VxCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 36.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize().padding(14.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(vxFg().copy(alpha = 0.10f))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = localizedToolGroupLabel(t.group),
-                                        color = vxSub(),
-                                        fontFamily = SoftMonoFont,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1
-                                    )
-                                }
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(
-                                        text = t.title,
-                                        color = vxFg(),
-                                        fontFamily = SoftSansFont,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 14.5.sp,
-                                        maxLines = 1,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = t.desc,
-                                        color = vxSub(),
-                                        fontFamily = SoftSansFont,
-                                        fontSize = 11.5.sp,
-                                        lineHeight = 15.sp,
-                                        maxLines = 2,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                    )
-                                }
+                            Text(
+                                text = stringResource(R.string.no_results_found),
+                                color = vxFg(),
+                                fontFamily = SoftSansFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                            VxChip(stringResource(R.string.filter_all), true) {
+                                filterQuery = ""
+                                selectedGroup = null
                             }
                         }
                     }
-                    if (pair.size == 1) {
-                        Spacer(Modifier.weight(1f))
+                }
+            } else {
+                items(rows.size, key = { idx -> rows[idx].joinToString("_") { it.id } }) { rowIdx ->
+                    val pair = rows[rowIdx]
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { t ->
+                            val groupAccent = toolGroupAccentColor(t.group, isDark)
+                            VxCard(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(128.dp),
+                                onClick = { navController.navigate("tools/${t.id}") }
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .drawBehind {
+                                            if (!isSoft) {
+                                                // Thin glowing top accent light bar matching category color
+                                                val barH = 2.dp.toPx()
+                                                drawRect(
+                                                    brush = Brush.horizontalGradient(
+                                                        colorStops = arrayOf(
+                                                            0.00f to Color.Transparent,
+                                                            0.18f to groupAccent.copy(alpha = if (isDark) 0.90f else 0.78f),
+                                                            0.50f to groupAccent,
+                                                            0.82f to groupAccent.copy(alpha = if (isDark) 0.90f else 0.78f),
+                                                            1.00f to Color.Transparent
+                                                        )
+                                                    ),
+                                                    topLeft = Offset.Zero,
+                                                    size = androidx.compose.ui.geometry.Size(size.width, barH)
+                                                )
+                                                if (isDark) {
+                                                    // Subtle soft light bleed underneath the top accent line
+                                                    drawRect(
+                                                        brush = Brush.verticalGradient(
+                                                            colors = listOf(
+                                                                groupAccent.copy(alpha = 0.16f),
+                                                                Color.Transparent
+                                                            ),
+                                                            startY = 0f,
+                                                            endY = size.height * 0.42f
+                                                        ),
+                                                        topLeft = Offset.Zero,
+                                                        size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.42f)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                ) {
+                                    // Colored compact category text label at top-right corner (no rigid gray box)
+                                    Text(
+                                        text = localizedToolGroupLabel(t.group).uppercase(),
+                                        color = if (isSoft) vxSub() else groupAccent,
+                                        fontFamily = SoftMonoFont,
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.7.sp,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(top = 12.dp, end = 13.dp)
+                                    )
+
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(start = 14.dp, end = 14.dp, top = 34.dp, bottom = 14.dp),
+                                        verticalArrangement = Arrangement.Bottom
+                                    ) {
+                                        Text(
+                                            text = t.title,
+                                            color = vxFg(),
+                                            fontFamily = SoftSansFont,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 14.5.sp,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = t.desc,
+                                            color = vxSub(),
+                                            fontFamily = SoftSansFont,
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 15.sp,
+                                            maxLines = 2,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (pair.size == 1) {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -358,16 +614,28 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
             item {
                 val wait = (cooldown + 999) / 1000
                 val enabled = !loading && cooldown <= 0L
+                val isDark = vxDark()
+                val isSoft = LocalSoftTheme.current
+                val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
                 Box(
-                    Modifier.fillMaxWidth()
-                        .crystalLiquidGlassPill(isSelected = enabled, shape = RoundedCornerShape(50))
+                    Modifier
+                        .fillMaxWidth()
+                        .obsidianGlassSurface(
+                            shape = CircleShape,
+                            isHighlighted = enabled,
+                            accentCyan = enabled,
+                            baseTint = if (!isSoft && enabled) cyanAccent.copy(alpha = if (isDark) 0.24f else 0.16f) else null
+                        )
                         .clickable(enabled = enabled) { run() }
                         .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         when { loading -> stringResource(R.string.processing); cooldown > 0 -> stringResource(R.string.tools_wait_seconds, wait); else -> stringResource(R.string.tools_run) },
-                        color = vxFg(), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                        color = if (isSoft) vxFg() else if (enabled && isDark) Color(0xFFE0F2FE) else if (enabled) VortexObsidianGlass.CyanNeonDeep else vxSub(),
+                        fontFamily = SoftDisplayFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
                     )
                 }
                 if (isDev) Text(stringResource(R.string.tools_dev_no_cooldown), color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
@@ -386,15 +654,40 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
 @Composable
 private fun VxField(value: String, hint: String, multiline: Boolean, number: Boolean, onChange: (String) -> Unit) {
     val fg = vxFg()
-    Box(Modifier.fillMaxWidth().crystalLiquidGlassSurface(RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
-        if (value.isEmpty()) Text(hint, color = fg.copy(alpha = 0.4f), fontFamily = SoftSansFont, fontSize = 14.sp)
+    val isDark = vxDark()
+    val isSoft = LocalSoftTheme.current
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+    var isFocused by remember { mutableStateOf(false) }
+    val focusBorder by animateColorAsState(
+        targetValue = if (!isSoft && isFocused) cyanAccent.copy(alpha = 0.80f) else Color.Transparent,
+        animationSpec = tween(180),
+        label = "vxFieldFocusBorder"
+    )
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .obsidianGlassSurface(
+                shape = RoundedCornerShape(16.dp),
+                isHighlighted = isFocused,
+                accentCyan = isFocused
+            )
+            .then(
+                if (focusBorder.alpha > 0f) Modifier.border(1.2.dp, focusBorder, RoundedCornerShape(16.dp))
+                else Modifier
+            )
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        if (value.isEmpty()) Text(hint, color = fg.copy(alpha = 0.45f), fontFamily = SoftSansFont, fontSize = 14.sp)
         BasicTextField(
             value = value, onValueChange = onChange,
             textStyle = TextStyle(color = fg, fontFamily = SoftSansFont, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-            cursorBrush = SolidColor(fg),
+            cursorBrush = SolidColor(if (isSoft) fg else cyanAccent),
             singleLine = !multiline,
             keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Text),
-            modifier = Modifier.fillMaxWidth().then(if (multiline) Modifier.heightIn(min = 72.dp) else Modifier),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { isFocused = it.isFocused }
+                .then(if (multiline) Modifier.heightIn(min = 72.dp) else Modifier),
         )
     }
 }
@@ -596,14 +889,30 @@ internal fun enqueueDownload(ctx: Context, url: String, fileName: String) {
 @Composable
 private fun DownloadButton(label: String, url: String, fileName: String) {
     val ctx = LocalContext.current
+    val isDark = vxDark()
+    val isSoft = LocalSoftTheme.current
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
     Box(
-        Modifier.fillMaxWidth()
-            .crystalLiquidGlassPill(isSelected = true, shape = RoundedCornerShape(50))
+        Modifier
+            .fillMaxWidth()
+            .obsidianGlassSurface(
+                shape = CircleShape,
+                isHighlighted = true,
+                accentCyan = true,
+                baseTint = if (!isSoft) cyanAccent.copy(alpha = if (isDark) 0.22f else 0.14f) else null
+            )
             .clickable { enqueueDownload(ctx, url, fileName) }
             .padding(vertical = 13.dp, horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text("⬇  $label", color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 2)
+        Text(
+            text = "⬇  $label",
+            color = if (isSoft) vxFg() else if (isDark) Color(0xFFE0F2FE) else VortexObsidianGlass.CyanNeonDeep,
+            fontFamily = SoftSansFont,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 14.sp,
+            maxLines = 2
+        )
     }
 }
 

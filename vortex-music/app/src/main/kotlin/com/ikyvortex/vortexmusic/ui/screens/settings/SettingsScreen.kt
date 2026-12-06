@@ -10,6 +10,8 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -58,7 +61,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -68,12 +75,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.ikyvortex.innertube.YouTube
 import com.ikyvortex.innertube.utils.parseCookieString
+import com.ikyvortex.vortexmusic.BuildConfig
 import com.ikyvortex.vortexmusic.LocalPlayerAwareWindowInsets
 import com.ikyvortex.vortexmusic.R
 import com.ikyvortex.vortexmusic.constants.AccountChannelHandleKey
@@ -95,7 +104,10 @@ import com.ikyvortex.vortexmusic.ui.component.InfoLabel
 import com.ikyvortex.vortexmusic.ui.component.Material3SettingsGroup
 import com.ikyvortex.vortexmusic.ui.component.Material3SettingsItem
 import com.ikyvortex.vortexmusic.ui.component.TextFieldDialog
+import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
 import com.ikyvortex.vortexmusic.ui.utils.backToMain
+import com.ikyvortex.vortexmusic.ui.utils.liquidGlassPill
+import com.ikyvortex.vortexmusic.ui.utils.obsidianGlassSurface
 import com.ikyvortex.vortexmusic.utils.AppLanguage
 import com.ikyvortex.vortexmusic.utils.AppLanguageManager
 import com.ikyvortex.vortexmusic.utils.rememberPreference
@@ -222,6 +234,12 @@ fun SettingsScreen(
         )
     }
 
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+    val fgPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val fgMuted = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF475569)
+    val hasUpdate = latestVersionName.isNotBlank() && latestVersionName != BuildConfig.VERSION_NAME
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -231,56 +249,121 @@ fun SettingsScreen(
                 )
             )
     ) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.settings)) },
-            navigationIcon = {
-                IconButton(
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain
+        // Floating Vortex Obsidian Glass Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .obsidianGlassSurface(shape = CircleShape, accentCyan = true),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.arrow_back),
-                        contentDescription = null
-                    )
+                    IconButton(
+                        onClick = navController::navigateUp,
+                        onLongClick = navController::backToMain
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.arrow_back),
+                            contentDescription = null,
+                            tint = if (isDark) VortexObsidianGlass.CyanNeonBright else VortexObsidianGlass.CyanNeonDeep,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
-            }
-        )
 
+                Text(
+                    text = stringResource(R.string.settings),
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.45).sp
+                    ),
+                    color = fgPrimary,
+                    maxLines = 1
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .obsidianGlassSurface(
+                        shape = CircleShape,
+                        isHighlighted = hasUpdate,
+                        accentCyan = true,
+                        baseTint = if (hasUpdate) cyanAccent.copy(alpha = if (isDark) 0.20f else 0.14f) else null
+                    )
+                    .clickable { navController.navigate("settings/updater") }
+                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(if (hasUpdate) Color(0xFF4ADE80) else cyanAccent)
+                )
+                Text(
+                    text = "v${BuildConfig.VERSION_NAME}",
+                    color = if (isDark) Color(0xFFE0F2FE) else VortexObsidianGlass.CyanNeonDeep,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        // Obsidian Glass Category Tab Pills
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             SettingsTab.entries.forEach { tab ->
-                FilterChip(
-                    selected = selectedTab == tab,
-                    onClick = { selectedTab = tab },
-                    label = {
-                        Text(
-                            text = stringResource(tab.titleRes),
-                            fontWeight = if (selectedTab == tab) FontWeight.SemiBold else FontWeight.Normal,
-                        )
+                val isSelected = selectedTab == tab
+                val contentColor by animateColorAsState(
+                    targetValue = when {
+                        isSelected && isDark -> Color(0xFFE0F2FE)
+                        isSelected && !isDark -> VortexObsidianGlass.CyanNeonDeep
+                        isDark -> VortexObsidianGlass.MutedSlate
+                        else -> Color(0xFF475569)
                     },
-                    leadingIcon = {
-                        Icon(
-                            painter = painterResource(tab.iconRes),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                        labelColor = MaterialTheme.colorScheme.onSurface,
-                        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    border = null
+                    animationSpec = tween(180),
+                    label = "settingsTabContent"
                 )
+                Row(
+                    modifier = Modifier
+                        .liquidGlassPill(isSelected = isSelected, shape = CircleShape)
+                        .clickable { selectedTab = tab }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(tab.iconRes),
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(tab.titleRes),
+                        color = contentColor,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
             }
         }
 
@@ -421,22 +504,43 @@ private fun GeneralSettingsContent(
     onShowTokenEditor: () -> Unit,
     onShowLogoutDialog: () -> Unit,
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+    val fgPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val fgMuted = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF475569)
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Card(
+        Box(
             modifier = Modifier
                 .weight(1.35f)
-                .clip(RoundedCornerShape(20.dp))
+                .obsidianGlassSurface(
+                    shape = RoundedCornerShape(20.dp),
+                    isHighlighted = isLoggedIn,
+                    accentCyan = isLoggedIn
+                )
+                .drawBehind {
+                    if (isDark) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    VortexObsidianGlass.CyanNeon.copy(alpha = if (isLoggedIn) 0.16f else 0.08f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width * 0.20f, size.height * 0.30f),
+                                radius = size.width * 0.65f
+                            ),
+                            radius = size.width * 0.65f,
+                            center = Offset(size.width * 0.20f, size.height * 0.30f)
+                        )
+                    }
+                }
                 .clickable {
                     if (isLoggedIn) navController.navigate("account")
                     else navController.navigate("login")
-                },
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-            )
+                }
         ) {
             Row(
                 modifier = Modifier.padding(14.dp),
@@ -450,20 +554,22 @@ private fun GeneralSettingsContent(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
+                            .border(1.2.dp, cyanAccent.copy(alpha = 0.65f), CircleShape)
                     )
                 } else {
                     Box(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                            .background(cyanAccent.copy(alpha = if (isDark) 0.16f else 0.12f))
+                            .border(0.9.dp, cyanAccent.copy(alpha = 0.50f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             painter = painterResource(if (isLoggedIn) R.drawable.account else R.drawable.login),
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
+                            tint = if (isDark) VortexObsidianGlass.CyanNeonBright else VortexObsidianGlass.CyanNeonDeep,
+                            modifier = Modifier.size(21.dp)
                         )
                     }
                 }
@@ -475,7 +581,7 @@ private fun GeneralSettingsContent(
                         text = if (isLoggedIn) accountName.ifEmpty { stringResource(R.string.account) } else stringResource(R.string.login),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = fgPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -488,7 +594,7 @@ private fun GeneralSettingsContent(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = fgMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -496,15 +602,30 @@ private fun GeneralSettingsContent(
             }
         }
 
-        Card(
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(20.dp))
-                .clickable { navController.navigate("settings/about") },
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-            )
+                .obsidianGlassSurface(
+                    shape = RoundedCornerShape(20.dp),
+                    accentCyan = true
+                )
+                .drawBehind {
+                    if (isDark) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    VortexObsidianGlass.CyanNeon.copy(alpha = 0.14f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width * 0.80f, size.height * 0.25f),
+                                radius = size.width * 0.70f
+                            ),
+                            radius = size.width * 0.70f,
+                            center = Offset(size.width * 0.80f, size.height * 0.25f)
+                        )
+                    }
+                }
+                .clickable { navController.navigate("settings/about") }
         ) {
             Row(
                 modifier = Modifier.padding(14.dp),
@@ -519,7 +640,7 @@ private fun GeneralSettingsContent(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .border(1.5.dp, Color.White.copy(alpha = 0.6f), CircleShape)
+                        .border(1.4.dp, cyanAccent.copy(alpha = 0.72f), CircleShape)
                 )
 
                 Spacer(Modifier.width(10.dp))
@@ -529,14 +650,14 @@ private fun GeneralSettingsContent(
                         text = stringResource(R.string.developer),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = fgPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "ɪᴋʏ ᴠᴏʀᴛᴇx",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = if (isDark) VortexObsidianGlass.CyanNeonBright else VortexObsidianGlass.CyanNeonDeep,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -548,12 +669,24 @@ private fun GeneralSettingsContent(
 
     if (isLoggedIn) {
         Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = onShowLogoutDialog,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .obsidianGlassSurface(
+                    shape = RoundedCornerShape(14.dp),
+                    baseTint = Color(0xFFEF4444).copy(alpha = if (isDark) 0.12f else 0.08f)
+                )
+                .border(0.8.dp, Color(0xFFF87171).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                .clickable(onClick = onShowLogoutDialog),
+            contentAlignment = Alignment.Center
         ) {
-            Text(stringResource(R.string.action_logout))
+            Text(
+                text = stringResource(R.string.action_logout),
+                color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 
@@ -609,6 +742,7 @@ private fun GeneralSettingsContent(
         items = listOf(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.language),
+                iconTint = if (isDark) Color(0xFF7DD3FC) else Color(0xFF0284C7),
                 title = { Text(stringResource(R.string.app_language)) },
                 description = {
                     Text("${currentAppLanguage.nativeName} • ${stringResource(R.string.app_language_desc)}")
@@ -620,36 +754,55 @@ private fun GeneralSettingsContent(
 
     Spacer(modifier = Modifier.height(10.dp))
 
-    Card(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .clickable { showDynamicIslandDialog = true },
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (dynamicIslandEnabled) {
-                Color(0xFF1DB954).copy(alpha = 0.16f)
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            .obsidianGlassSurface(
+                shape = RoundedCornerShape(22.dp),
+                isHighlighted = dynamicIslandEnabled,
+                accentCyan = dynamicIslandEnabled
+            )
+            .drawBehind {
+                if (isDark) {
+                    val glowTint = if (dynamicIslandEnabled) VortexObsidianGlass.CyanNeon else Color(0xFF34D399)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                glowTint.copy(alpha = if (dynamicIslandEnabled) 0.20f else 0.12f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.14f, size.height * 0.50f),
+                            radius = size.height * 1.15f
+                        ),
+                        radius = size.height * 1.15f,
+                        center = Offset(size.width * 0.14f, size.height * 0.50f)
+                    )
+                }
             }
-        )
+            .clickable { showDynamicIslandDialog = true }
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val islandAccent = if (dynamicIslandEnabled) {
+                if (isDark) Color(0xFF7DD3FC) else Color(0xFF0284C7)
+            } else {
+                if (isDark) Color(0xFF6EE7B7) else Color(0xFF059669)
+            }
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF1DB954).copy(alpha = 0.2f)),
+                    .background(islandAccent.copy(alpha = if (isDark) 0.16f else 0.13f), CircleShape)
+                    .border(0.8.dp, islandAccent.copy(alpha = if (isDark) 0.42f else 0.30f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(R.drawable.equalizer),
                     contentDescription = null,
-                    tint = Color(0xFF1DB954),
-                    modifier = Modifier.size(22.dp)
+                    tint = islandAccent,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
@@ -660,7 +813,7 @@ private fun GeneralSettingsContent(
                     text = "Dynamic Island",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = fgPrimary
                 )
                 val modeName = when (dynamicIslandMode) {
                     com.ikyvortex.vortexmusic.constants.DynamicIslandMode.BOLA -> stringResource(R.string.dynamic_island_mode_ball)
@@ -674,18 +827,29 @@ private fun GeneralSettingsContent(
                         stringResource(R.string.dynamic_island_inactive_desc)
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = fgMuted
                 )
             }
 
             Spacer(Modifier.width(12.dp))
 
-            Button(
-                onClick = { showDynamicIslandDialog = true },
-                shape = RoundedCornerShape(12.dp)
+            Box(
+                modifier = Modifier
+                    .obsidianGlassSurface(
+                        shape = CircleShape,
+                        isHighlighted = true,
+                        accentCyan = true,
+                        baseTint = cyanAccent.copy(alpha = if (isDark) 0.22f else 0.14f)
+                    )
+                    .clickable { showDynamicIslandDialog = true }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = if (dynamicIslandEnabled) stringResource(R.string.action_configure) else stringResource(R.string.enable),
+                    color = if (isDark) Color(0xFFE0F2FE) else VortexObsidianGlass.CyanNeonDeep,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false
                 )
@@ -702,6 +866,7 @@ private fun GeneralSettingsContent(
         items = listOf(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.lyrics),
+                iconTint = if (isDark) Color(0xFFC4B5FD) else Color(0xFF7C3AED),
                 title = { Text(stringResource(R.string.lockscreen_lyrics_title)) },
                 description = {
                     Text(
@@ -751,6 +916,7 @@ private fun GeneralSettingsContent(
             add(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.token),
+                    iconTint = if (isDark) Color(0xFFFCD34D) else Color(0xFFD97706),
                     title = { Text(stringResource(R.string.advanced_login)) },
                     description = {
                         Text(
@@ -765,6 +931,7 @@ private fun GeneralSettingsContent(
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.add_circle),
+                        iconTint = if (isDark) Color(0xFF7DD3FC) else Color(0xFF0284C7),
                         title = { Text(stringResource(R.string.more_content)) },
                         trailingContent = {
                             Switch(
@@ -785,6 +952,7 @@ private fun GeneralSettingsContent(
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.cached),
+                        iconTint = if (isDark) Color(0xFF6EE7B7) else Color(0xFF059669),
                         title = { Text(stringResource(R.string.yt_sync)) },
                         trailingContent = {
                             Switch(
@@ -798,6 +966,7 @@ private fun GeneralSettingsContent(
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.notification),
+                        iconTint = if (isDark) Color(0xFFF9A8D4) else Color(0xFFDB2777),
                         title = { Text(stringResource(R.string.new_release_notifications)) },
                         trailingContent = {
                             Switch(
@@ -834,24 +1003,28 @@ private fun GeneralSettingsContent(
         items = listOf(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.discord),
+                iconTint = if (isDark) Color(0xFFA5B4FC) else Color(0xFF4F46E5),
                 title = { Text(stringResource(R.string.discord_integration)) },
                 description = { Text(stringResource(R.string.discord_integration_desc)) },
                 onClick = { navController.navigate("settings/integrations/discord") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.music_note),
+                iconTint = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
                 title = { Text(stringResource(R.string.lastfm_integration)) },
                 description = { Text(stringResource(R.string.lastfm_integration_desc)) },
                 onClick = { navController.navigate("settings/integrations/lastfm") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.group),
+                iconTint = if (isDark) Color(0xFF6EE7B7) else Color(0xFF059669),
                 title = { Text(stringResource(R.string.listen_together)) },
                 description = { Text(stringResource(R.string.listen_together_description)) },
                 onClick = { navController.navigate("settings/integrations/listen_together") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.integration),
+                iconTint = if (isDark) Color(0xFF7DD3FC) else Color(0xFF0284C7),
                 title = { Text(stringResource(R.string.integrations)) },
                 description = { Text(stringResource(R.string.integrations_manage_desc)) },
                 onClick = { navController.navigate("settings/integrations") }
@@ -910,11 +1083,14 @@ private fun AppearanceSettingsContent(
         )
     }
 
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
     Material3SettingsGroup(
         title = stringResource(R.string.app_language),
         items = listOf(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.language),
+                iconTint = if (isDark) Color(0xFF7DD3FC) else Color(0xFF0284C7),
                 title = { Text(stringResource(R.string.app_language)) },
                 description = {
                     Text("${currentAppLanguage.nativeName} • ${stringResource(R.string.app_language_desc)}")
@@ -931,6 +1107,7 @@ private fun AppearanceSettingsContent(
         items = listOf(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.equalizer),
+                iconTint = if (isDark) Color(0xFF6EE7B7) else Color(0xFF059669),
                 title = { Text("Dynamic Island") },
                 description = {
                     val modeLabel = when (dynamicIslandMode) {
@@ -950,6 +1127,7 @@ private fun AppearanceSettingsContent(
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.lyrics),
+                iconTint = if (isDark) Color(0xFFC4B5FD) else Color(0xFF7C3AED),
                 title = { Text(stringResource(R.string.lockscreen_lyrics_title)) },
                 description = {
                     Text(
@@ -979,12 +1157,14 @@ private fun AppearanceSettingsContent(
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.palette),
+                iconTint = if (isDark) Color(0xFFF9A8D4) else Color(0xFFDB2777),
                 title = { Text(stringResource(R.string.appearance)) },
                 description = { Text(stringResource(R.string.appearance_settings_desc)) },
                 onClick = { navController.navigate("settings/appearance") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.palette),
+                iconTint = if (isDark) Color(0xFF5EEAD4) else Color(0xFF0D9488),
                 title = { Text(stringResource(R.string.theme)) },
                 description = { Text(stringResource(R.string.theme_desc)) },
                 onClick = { navController.navigate("settings/appearance/theme") }
@@ -997,6 +1177,7 @@ private fun AppearanceSettingsContent(
 private fun PlayerContentSettingsContent(
     navController: NavController
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     var showCrossfadeDialog by rememberSaveable { mutableStateOf(false) }
     val (crossfadeEnabled, _) = rememberPreference(
         com.ikyvortex.vortexmusic.constants.CrossfadeEnabledKey,
@@ -1018,12 +1199,14 @@ private fun PlayerContentSettingsContent(
         items = listOf(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.play),
+                iconTint = if (isDark) Color(0xFF67E8F9) else Color(0xFF0891B2),
                 title = { Text(stringResource(R.string.player_and_audio)) },
                 description = { Text(stringResource(R.string.player_audio_settings_desc)) },
                 onClick = { navController.navigate("settings/player") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.linear_scale),
+                iconTint = if (isDark) Color(0xFFA5B4FC) else Color(0xFF4F46E5),
                 title = { Text(stringResource(R.string.crossfade)) },
                 description = {
                     Text(
@@ -1042,12 +1225,14 @@ private fun PlayerContentSettingsContent(
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.language),
+                iconTint = if (isDark) Color(0xFF5EEAD4) else Color(0xFF0D9488),
                 title = { Text(stringResource(R.string.content)) },
                 description = { Text(stringResource(R.string.content_settings_desc)) },
                 onClick = { navController.navigate("settings/content") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.translate),
+                iconTint = if (isDark) Color(0xFFD8B4FE) else Color(0xFF9333EA),
                 title = { Text(stringResource(R.string.ai_lyrics_translation)) },
                 description = { Text(stringResource(R.string.ai_lyrics_settings_desc)) },
                 onClick = { navController.navigate("settings/ai") }
@@ -1060,23 +1245,28 @@ private fun PlayerContentSettingsContent(
 private fun PrivacyStorageSettingsContent(
     navController: NavController
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
     Material3SettingsGroup(
         title = stringResource(R.string.settings_section_privacy_data),
         items = listOf(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.security),
+                iconTint = if (isDark) Color(0xFFFCD34D) else Color(0xFFD97706),
                 title = { Text(stringResource(R.string.privacy)) },
                 description = { Text(stringResource(R.string.privacy_settings_desc)) },
                 onClick = { navController.navigate("settings/privacy") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.storage),
+                iconTint = if (isDark) Color(0xFF93C5FD) else Color(0xFF2563EB),
                 title = { Text(stringResource(R.string.storage)) },
                 description = { Text(stringResource(R.string.storage_settings_desc)) },
                 onClick = { navController.navigate("settings/storage") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.restore),
+                iconTint = if (isDark) Color(0xFF86EFAC) else Color(0xFF16A34A),
                 title = { Text(stringResource(R.string.backup_restore)) },
                 description = { Text(stringResource(R.string.backup_restore_settings_desc)) },
                 onClick = { navController.navigate("settings/backup_restore") }
@@ -1092,6 +1282,8 @@ private fun SystemSettingsContent(
     uriHandler: androidx.compose.ui.platform.UriHandler,
     isAndroid12OrLater: Boolean,
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
     Material3SettingsGroup(
         title = stringResource(R.string.settings_section_system),
         items = buildList {
@@ -1099,6 +1291,7 @@ private fun SystemSettingsContent(
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.link),
+                        iconTint = if (isDark) Color(0xFFA5B4FC) else Color(0xFF4F46E5),
                         title = { Text(stringResource(R.string.default_links)) },
                         description = { Text(stringResource(R.string.default_links_desc)) },
                         onClick = {
@@ -1123,6 +1316,7 @@ private fun SystemSettingsContent(
             add(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.update),
+                    iconTint = if (isDark) Color(0xFF6EE7B7) else Color(0xFF059669),
                     title = { Text(stringResource(R.string.updater)) },
                     description = { Text(stringResource(R.string.updater_settings_desc)) },
                     onClick = { navController.navigate("settings/updater") }
@@ -1131,6 +1325,7 @@ private fun SystemSettingsContent(
             add(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.info),
+                    iconTint = if (isDark) Color(0xFF7DD3FC) else Color(0xFF0284C7),
                     title = { Text(stringResource(R.string.developer_and_about)) },
                     description = { Text(stringResource(R.string.developer_and_about_desc)) },
                     onClick = { navController.navigate("settings/about") }

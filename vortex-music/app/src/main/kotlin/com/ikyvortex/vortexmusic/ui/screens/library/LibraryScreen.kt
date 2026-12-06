@@ -69,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -108,6 +109,8 @@ import com.ikyvortex.vortexmusic.ui.component.SongListItem
 import com.ikyvortex.vortexmusic.ui.component.SpotifyImportDialog
 import com.ikyvortex.vortexmusic.ui.component.SpotifyLogoIcon
 import com.ikyvortex.vortexmusic.ui.menu.SongMenu
+import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
+import com.ikyvortex.vortexmusic.ui.utils.obsidianGlassSurface
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import com.ikyvortex.vortexmusic.viewmodels.LibraryArtistsViewModel
 import com.ikyvortex.vortexmusic.viewmodels.LibraryPlaylistsViewModel
@@ -284,9 +287,9 @@ fun LibraryScreen(
             )
 
             HorizontalDivider(
-                thickness = 1.dp,
-                color = if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.07f),
-                modifier = Modifier.padding(top = 6.dp)
+                thickness = 0.8.dp,
+                color = if (isDark) VortexObsidianGlass.CyanNeon.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f),
+                modifier = Modifier.padding(top = 4.dp)
             )
 
             AnimatedContent(
@@ -357,20 +360,24 @@ fun LibraryScreen(
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                item(key = "create_playlist_btn") {
-                                    CreateNewPlaylistGlassButton(
-                                        onClick = { showCreatePlaylistDialog = true },
-                                        isDark = isDark,
-                                        isGlass = liquidGlassEnabled
-                                    )
-                                }
-
-                                item(key = "import_spotify_playlist_btn") {
-                                    ImportSpotifyPlaylistGlassButton(
-                                        onClick = { showSpotifyImportDialog = true },
-                                        isDark = isDark,
-                                        isGlass = liquidGlassEnabled
-                                    )
+                                item(key = "playlist_quick_actions_grid") {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        CreateNewPlaylistGlassButton(
+                                            onClick = { showCreatePlaylistDialog = true },
+                                            isDark = isDark,
+                                            isGlass = liquidGlassEnabled,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        ImportSpotifyPlaylistGlassButton(
+                                            onClick = { showSpotifyImportDialog = true },
+                                            isDark = isDark,
+                                            isGlass = liquidGlassEnabled,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
 
                                 if (playlists.isEmpty()) {
@@ -466,7 +473,11 @@ fun LibraryScreen(
                                     items = likedSongs,
                                     key = { _, song -> song.song.id }
                                 ) { index, song ->
-                                    FrostedItemSurface(isDark = isDark, isGlass = liquidGlassEnabled) {
+                                    FrostedItemSurface(
+                                        isDark = isDark,
+                                        isGlass = liquidGlassEnabled,
+                                        isHighlighted = song.id == mediaMetadata?.id
+                                    ) {
                                         SongListItem(
                                             song = song,
                                             showInLibraryIcon = false,
@@ -526,11 +537,10 @@ fun LibraryScreen(
                             modifier = Modifier.fillMaxSize()
                         ) {
                             item(key = "cached_songs_shortcut") {
-                                CreateNewPlaylistGlassButton(
+                                CachedSongsShortcutGlassCard(
                                     text = stringResource(R.string.open_cached_songs_btn),
                                     onClick = { navController.navigate("cache_playlist/cached") },
-                                    isDark = isDark,
-                                    isGlass = liquidGlassEnabled
+                                    isDark = isDark
                                 )
                             }
 
@@ -582,7 +592,11 @@ fun LibraryScreen(
                                     items = downloadedSongs,
                                     key = { _, song -> song.song.id }
                                 ) { index, song ->
-                                    FrostedItemSurface(isDark = isDark, isGlass = liquidGlassEnabled) {
+                                    FrostedItemSurface(
+                                        isDark = isDark,
+                                        isGlass = liquidGlassEnabled,
+                                        isHighlighted = song.id == mediaMetadata?.id
+                                    ) {
                                         SongListItem(
                                             song = song,
                                             showInLibraryIcon = false,
@@ -726,42 +740,47 @@ private fun FrostedSegmentedTabBar(
     isGlass: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val containerShape = CircleShape
-    val containerBg = if (isDark) Color(0xFF141518) else Color(0xFFF0F1F5)
-    val borderColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+    val containerShape = RoundedCornerShape(18.dp)
+    val itemShape = RoundedCornerShape(13.dp)
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
 
     Box(
         modifier = modifier
-            .clip(containerShape)
-            .background(containerBg, containerShape)
-            .border(1.dp, borderColor, containerShape)
-            .padding(5.dp)
+            .obsidianGlassSurface(shape = containerShape)
+            .padding(4.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val activePillColor = if (isDark) Color.White else Color(0xFF0A0C10)
-            val activeTextColor = if (isDark) Color.Black else Color.White
             PustakaTab.entries.forEach { tab ->
                 val isSelected = selectedTab == tab
                 val pillBg by animateColorAsState(
                     targetValue = if (isSelected) {
-                        activePillColor
+                        cyanAccent.copy(alpha = if (isDark) 0.22f else 0.16f)
                     } else {
                         Color.Transparent
                     },
                     animationSpec = tween(200),
                     label = "tabPillBg"
                 )
+                val pillBorder by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        cyanAccent.copy(alpha = if (isDark) 0.65f else 0.50f)
+                    } else {
+                        Color.Transparent
+                    },
+                    animationSpec = tween(200),
+                    label = "tabPillBorder"
+                )
                 val contentColor by animateColorAsState(
                     targetValue = if (isSelected) {
-                        activeTextColor
+                        if (isDark) Color(0xFFE0F2FE) else VortexObsidianGlass.CyanNeonDeep
                     } else {
-                        if (isDark) Color(0xFF9E9E9E) else Color(0xFF5A5A5E)
+                        if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF475569)
                     },
                     animationSpec = tween(200),
                     label = "tabContentColor"
@@ -771,14 +790,19 @@ private fun FrostedSegmentedTabBar(
 
                 Box(
                     modifier = Modifier
-                        .clip(CircleShape)
-                        .background(pillBg, CircleShape)
+                        .clip(itemShape)
+                        .background(pillBg, itemShape)
+                        .then(
+                            if (pillBorder.alpha > 0f) {
+                                Modifier.border(0.9.dp, pillBorder, itemShape)
+                            } else Modifier
+                        )
                         .clickable(
                             interactionSource = interactionSource,
                             indication = ripple(bounded = true, color = contentColor),
                             onClick = { onTabSelect(tab) }
                         )
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
                         .testTag("pustaka_tab_${tab.name.lowercase()}"),
                     contentAlignment = Alignment.Center
                 ) {
@@ -791,13 +815,13 @@ private fun FrostedSegmentedTabBar(
                             painter = painterResource(id = tab.iconRes),
                             contentDescription = tabLabel,
                             tint = contentColor,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(17.dp)
                         )
-                        Spacer(modifier = Modifier.width(7.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = tabLabel,
                             color = contentColor,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -817,27 +841,77 @@ private fun CreateNewPlaylistGlassButton(
     text: String = stringResource(R.string.create_new_playlist_btn),
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    val bgColor = if (isDark) Color(0xFF15161A) else Color(0xFFF2F3F7)
-    val borderColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+    val shape = RoundedCornerShape(18.dp)
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+    val fgPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
-            .clip(shape)
-            .background(bgColor, shape)
-            .border(1.dp, borderColor, shape)
+            .height(98.dp)
+            .obsidianGlassSurface(shape = shape, accentCyan = true)
+            .drawBehind {
+                if (isDark) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                VortexObsidianGlass.CyanNeon.copy(alpha = 0.22f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.22f, size.height * 0.26f),
+                            radius = size.width * 0.65f
+                        ),
+                        radius = size.width * 0.65f,
+                        center = Offset(size.width * 0.22f, size.height * 0.26f)
+                    )
+                }
+            }
             .clickable(onClick = onClick)
+            .padding(14.dp)
             .testTag("create_playlist_glass_button"),
-        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            color = if (isDark) Color.White else Color.Black,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(cyanAccent.copy(alpha = if (isDark) 0.18f else 0.14f))
+                        .border(0.9.dp, cyanAccent.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.add_circle),
+                        contentDescription = null,
+                        tint = if (isDark) VortexObsidianGlass.CyanNeonBright else VortexObsidianGlass.CyanNeonDeep,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Icon(
+                    painter = painterResource(R.drawable.navigate_next),
+                    contentDescription = null,
+                    tint = cyanAccent.copy(alpha = 0.8f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Text(
+                text = text.removePrefix("+ ").trim(),
+                color = fgPrimary,
+                fontSize = 13.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -848,41 +922,131 @@ private fun ImportSpotifyPlaylistGlassButton(
     isGlass: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val spotifyGreen = Color(0xFF1DB954)
-    val shape = RoundedCornerShape(16.dp)
-    val bgColor = if (isDark) Color(0xFF15161A) else Color(0xFFF2F3F7)
-    val borderColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+    val spotifyNeon = Color(0xFF1DB954)
+    val spotifyBright = Color(0xFF4ADE80)
+    val shape = RoundedCornerShape(18.dp)
+    val fgPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp)
-            .clip(shape)
-            .background(bgColor, shape)
-            .border(1.dp, borderColor, shape)
+            .height(98.dp)
+            .obsidianGlassSurface(shape = shape)
+            .drawBehind {
+                if (isDark) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                spotifyNeon.copy(alpha = 0.22f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.22f, size.height * 0.26f),
+                            radius = size.width * 0.65f
+                        ),
+                        radius = size.width * 0.65f,
+                        center = Offset(size.width * 0.22f, size.height * 0.26f)
+                    )
+                }
+            }
             .clickable(onClick = onClick)
+            .padding(14.dp)
             .testTag("import_spotify_playlist_glass_button"),
-        contentAlignment = Alignment.Center
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 16.dp)
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            SpotifyLogoIcon(
-                tint = spotifyGreen,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(spotifyNeon.copy(alpha = if (isDark) 0.18f else 0.14f))
+                        .border(0.9.dp, spotifyNeon.copy(alpha = 0.58f), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    SpotifyLogoIcon(
+                        tint = if (isDark) spotifyBright else spotifyNeon,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Icon(
+                    painter = painterResource(R.drawable.navigate_next),
+                    contentDescription = null,
+                    tint = (if (isDark) spotifyBright else spotifyNeon).copy(alpha = 0.85f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
             Text(
                 text = stringResource(R.string.import_spotify_playlist_btn),
-                color = if (isDark) Color.White else Color(0xFF0A0C10),
-                fontSize = 15.sp,
+                color = fgPrimary,
+                fontSize = 13.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.Bold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+@Composable
+private fun CachedSongsShortcutGlassCard(
+    text: String,
+    onClick: () -> Unit,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+    val fgPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .obsidianGlassSurface(shape = shape, accentCyan = true)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(cyanAccent.copy(alpha = if (isDark) 0.18f else 0.13f))
+                .border(0.8.dp, cyanAccent.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.cached),
+                contentDescription = null,
+                tint = if (isDark) VortexObsidianGlass.CyanNeonBright else VortexObsidianGlass.CyanNeonDeep,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        Text(
+            text = text,
+            color = fgPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+
+        Icon(
+            painter = painterResource(R.drawable.navigate_next),
+            contentDescription = null,
+            tint = cyanAccent,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
@@ -896,33 +1060,47 @@ private fun FrostedEmptyStateCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(22.dp)
-    val bgColor = if (isDark) Color(0xFF141518) else Color(0xFFF2F3F7)
-    val borderColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+    val fgPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val fgSecondary = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF475569)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(bgColor, shape)
-            .border(1.dp, borderColor, shape),
+            .obsidianGlassSurface(shape = shape)
+            .drawBehind {
+                if (isDark) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                VortexObsidianGlass.CyanNeon.copy(alpha = 0.10f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.5f, size.height * 0.34f),
+                            radius = size.width * 0.42f
+                        ),
+                        radius = size.width * 0.42f,
+                        center = Offset(size.width * 0.5f, size.height * 0.34f)
+                    )
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 420.dp)
-                .padding(horizontal = 28.dp, vertical = 64.dp),
+                .padding(horizontal = 28.dp, vertical = 56.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             iconContent()
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
             Text(
                 text = title,
-                color = if (isDark) Color.White else Color.Black,
-                fontSize = 20.sp,
+                color = fgPrimary,
+                fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
@@ -931,8 +1109,8 @@ private fun FrostedEmptyStateCard(
 
             Text(
                 text = subtitle,
-                color = if (isDark) Color(0xFF8E8E93) else Color(0xFF5A5A60),
-                fontSize = 14.sp,
+                color = fgSecondary,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.Normal,
                 lineHeight = 20.sp,
                 textAlign = TextAlign.Center
@@ -949,6 +1127,9 @@ private fun FrostedQueueActionBar(
     isDark: Boolean,
     isGlass: Boolean,
 ) {
+    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+    val fgPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -956,29 +1137,32 @@ private fun FrostedQueueActionBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = countText,
-            color = if (isDark) Color(0xFF9E9E9E) else Color(0xFF5A5A60),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(14.dp)
+                    .clip(CircleShape)
+                    .background(cyanAccent)
+            )
+            Text(
+                text = countText,
+                color = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF475569),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .background(
-                        if (isDark) Color(0xFF1A1B1F) else Color(0xFFEAEAEF),
-                        CircleShape
-                    )
-                    .border(
-                        1.dp,
-                        if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f),
-                        CircleShape
-                    )
+                    .obsidianGlassSurface(shape = CircleShape)
                     .clickable(onClick = onShuffle)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
@@ -987,14 +1171,14 @@ private fun FrostedQueueActionBar(
                     Icon(
                         painter = painterResource(R.drawable.shuffle),
                         contentDescription = null,
-                        tint = if (isDark) Color.White else Color.Black,
+                        tint = fgPrimary,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.shuffle),
-                        color = if (isDark) Color.White else Color.Black,
-                        fontSize = 13.sp,
+                        color = fgPrimary,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -1002,10 +1186,11 @@ private fun FrostedQueueActionBar(
 
             Box(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .background(
-                        if (isDark) Color.White else Color.Black,
-                        CircleShape
+                    .obsidianGlassSurface(
+                        shape = CircleShape,
+                        isHighlighted = true,
+                        accentCyan = true,
+                        baseTint = cyanAccent.copy(alpha = if (isDark) 0.24f else 0.16f)
                     )
                     .clickable(onClick = onPlayAll)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1015,14 +1200,14 @@ private fun FrostedQueueActionBar(
                     Icon(
                         painter = painterResource(R.drawable.play),
                         contentDescription = null,
-                        tint = if (isDark) Color.Black else Color.White,
+                        tint = if (isDark) VortexObsidianGlass.CyanNeonBright else VortexObsidianGlass.CyanNeonDeep,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.play),
-                        color = if (isDark) Color.Black else Color.White,
-                        fontSize = 13.sp,
+                        color = if (isDark) Color(0xFFE0F2FE) else VortexObsidianGlass.CyanNeonDeep,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1035,17 +1220,18 @@ private fun FrostedQueueActionBar(
 private fun FrostedItemSurface(
     isDark: Boolean,
     isGlass: Boolean,
+    isHighlighted: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(14.dp)
-    val bgColor = if (isDark) Color(0xFF141518) else Color(0xFFF2F3F7)
-    val borderColor = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
+    val shape = RoundedCornerShape(16.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(bgColor, shape)
-            .border(0.8.dp, borderColor, shape)
+            .obsidianGlassSurface(
+                shape = shape,
+                isHighlighted = isHighlighted,
+                accentCyan = isHighlighted
+            )
     ) {
         content()
     }

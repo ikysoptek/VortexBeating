@@ -227,7 +227,7 @@ fun ActionPromptDialog(
                         .padding(end = 6.dp)
                         .liquidGlassPill(isSelected = false, shape = RoundedCornerShape(16.dp))
                 ) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(R.string.cancel))
                 }
             }
 
@@ -235,7 +235,7 @@ fun ActionPromptDialog(
                 onClick = { onConfirm() },
                 modifier = Modifier.liquidGlassPill(isSelected = true, shape = RoundedCornerShape(16.dp))
             ) {
-                Text(stringResource(android.R.string.ok))
+                Text(stringResource(R.string.ok))
             }
         }
     ) {
@@ -336,7 +336,7 @@ fun TextFieldDialog(
                     .padding(end = 8.dp)
                     .liquidGlassPill(isSelected = false, shape = RoundedCornerShape(16.dp))
             ) {
-                Text(text = stringResource(android.R.string.cancel))
+                Text(text = stringResource(R.string.cancel))
             }
 
             val isValid = textFields?.all { isInputValid(it.second.text) }
@@ -354,7 +354,7 @@ fun TextFieldDialog(
                 },
                 modifier = Modifier.liquidGlassPill(isSelected = isValid, shape = RoundedCornerShape(16.dp))
             ) {
-                Text(text = stringResource(android.R.string.ok))
+                Text(text = stringResource(R.string.ok))
             }
         }
     ) {
@@ -436,13 +436,13 @@ fun VideoLyricsOffsetDialog(
                     .padding(end = 8.dp)
                     .liquidGlassPill(isSelected = false, shape = RoundedCornerShape(16.dp))
             ) {
-                Text(stringResource(android.R.string.cancel))
+                Text(stringResource(R.string.cancel))
             }
             TextButton(
                 onClick = { onOffsetChange(sliderPosition.toInt()) },
                 modifier = Modifier.liquidGlassPill(isSelected = true, shape = RoundedCornerShape(16.dp))
             ) {
-                Text(stringResource(android.R.string.ok))
+                Text(stringResource(R.string.ok))
             }
         }
     ) {

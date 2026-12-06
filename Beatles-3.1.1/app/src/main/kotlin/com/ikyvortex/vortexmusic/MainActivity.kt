@@ -200,6 +200,7 @@ import com.ikyvortex.vortexmusic.ui.utils.appBarScrollBehavior
 import com.ikyvortex.vortexmusic.ui.utils.frostedGlassSurface
 import com.ikyvortex.vortexmusic.ui.utils.liquidGlassPill
 import com.ikyvortex.vortexmusic.ui.utils.resetHeightOffset
+import com.ikyvortex.vortexmusic.utils.AppLanguageManager
 import com.ikyvortex.vortexmusic.utils.SyncUtils
 import com.ikyvortex.vortexmusic.utils.Updater
 import com.ikyvortex.vortexmusic.utils.dataStore
@@ -346,6 +347,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLanguageManager.wrapContext(newBase))
+    }
+
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -369,9 +374,8 @@ class MainActivity : ComponentActivity() {
         listenTogetherManager.initialize()
         hardwareIntegrationManager.start()
 
-        val indonesianLocale = Locale("id", "ID")
-        Locale.setDefault(indonesianLocale)
-        setAppLocale(this, indonesianLocale)
+        val savedLanguage = AppLanguageManager.getSavedLanguage(this)
+        AppLanguageManager.applyResourcesOnly(this, savedLanguage)
 
         lifecycleScope.launch {
             com.ikyvortex.vortexmusic.ui.component.DynamicIslandOverlayState.initializeOnAppProcessStart(this@MainActivity)
@@ -450,7 +454,7 @@ class MainActivity : ComponentActivity() {
                                     val notif = NotificationCompat.Builder(this@MainActivity, "updates")
                                         .setSmallIcon(R.drawable.ic_notification_icon)
                                         .setContentTitle(getString(R.string.update_available_title))
-                                        .setContentText("Versi baru ${releaseInfo.versionName} tersedia")
+                                        .setContentText(getString(R.string.new_version_available_desc, releaseInfo.versionName))
                                         .setContentIntent(pending)
                                         .setAutoCancel(true)
                                         .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -1079,7 +1083,7 @@ class MainActivity : ComponentActivity() {
                                             ) {
                                                 Icon(
                                                     painter = painterResource(R.drawable.contrast),
-                                                    contentDescription = "Tema Monochrome Hitam/Putih",
+                                                    contentDescription = stringResource(R.string.monochrome_theme_desc),
                                                     tint = iconTint,
                                                     modifier = Modifier.size(17.dp)
                                                 )

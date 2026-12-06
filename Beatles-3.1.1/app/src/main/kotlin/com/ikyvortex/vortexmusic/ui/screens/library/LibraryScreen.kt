@@ -115,13 +115,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private enum class PustakaTab(
-    val label: String,
+    val labelRes: Int,
     val iconRes: Int,
 ) {
-    PLAYLISTS("Playlists", R.drawable.queue_music),
-    LIKED("Disukai", R.drawable.favorite_border),
-    OFFLINE("Offline", R.drawable.offline),
-    ARTISTS("Artis", R.drawable.artist),
+    PLAYLISTS(R.string.pustaka_tab_playlists, R.drawable.queue_music),
+    LIKED(R.string.liked, R.drawable.favorite_border),
+    OFFLINE(R.string.pustaka_tab_offline, R.drawable.offline),
+    ARTISTS(R.string.artists, R.drawable.artist),
 }
 
 /**
@@ -376,8 +376,8 @@ fun LibraryScreen(
                                 if (playlists.isEmpty()) {
                                     item(key = "empty_playlists_card") {
                                         FrostedEmptyStateCard(
-                                            title = "Belum Ada Playlist",
-                                            subtitle = "Buat playlist pertamamu dan kumpulkan lagu-lagu favoritmu di satu tempat.",
+                                            title = stringResource(R.string.empty_playlists_title),
+                                            subtitle = stringResource(R.string.empty_playlists_subtitle),
                                             isDark = isDark,
                                             isGlass = liquidGlassEnabled,
                                             iconContent = {
@@ -421,8 +421,8 @@ fun LibraryScreen(
                             if (likedSongs.isEmpty()) {
                                 item(key = "empty_liked_card") {
                                     FrostedEmptyStateCard(
-                                        title = "Belum Ada Lagu Disukai",
-                                        subtitle = "Ketuk ikon hati pada lagu favoritmu untuk menyimpannya di dalam pustaka ini.",
+                                        title = stringResource(R.string.empty_liked_title),
+                                        subtitle = stringResource(R.string.empty_liked_subtitle),
                                         isDark = isDark,
                                         isGlass = liquidGlassEnabled,
                                         iconContent = {
@@ -438,7 +438,7 @@ fun LibraryScreen(
                             } else {
                                 item(key = "liked_actions") {
                                     FrostedQueueActionBar(
-                                        countText = "${likedSongs.size} lagu disukai",
+                                        countText = stringResource(R.string.liked_songs_count, likedSongs.size),
                                         onPlayAll = {
                                             playerConnection?.playQueue(
                                                 ListQueue(
@@ -527,7 +527,7 @@ fun LibraryScreen(
                         ) {
                             item(key = "cached_songs_shortcut") {
                                 CreateNewPlaylistGlassButton(
-                                    text = "Buka Lagu Tersimpan di Cache",
+                                    text = stringResource(R.string.open_cached_songs_btn),
                                     onClick = { navController.navigate("cache_playlist/cached") },
                                     isDark = isDark,
                                     isGlass = liquidGlassEnabled
@@ -537,8 +537,8 @@ fun LibraryScreen(
                             if (downloadedSongs.isEmpty()) {
                                 item(key = "empty_offline_card") {
                                     FrostedEmptyStateCard(
-                                        title = "Belum Ada Lagu Offline",
-                                        subtitle = "Unduh lagu favoritmu agar tetap bisa didengarkan kapan saja tanpa koneksi internet.",
+                                        title = stringResource(R.string.empty_offline_title),
+                                        subtitle = stringResource(R.string.empty_offline_subtitle),
                                         isDark = isDark,
                                         isGlass = liquidGlassEnabled,
                                         iconContent = {
@@ -554,7 +554,7 @@ fun LibraryScreen(
                             } else {
                                 item(key = "offline_actions") {
                                     FrostedQueueActionBar(
-                                        countText = "${downloadedSongs.size} lagu offline",
+                                        countText = stringResource(R.string.offline_songs_count, downloadedSongs.size),
                                         onPlayAll = {
                                             playerConnection?.playQueue(
                                                 ListQueue(
@@ -643,8 +643,8 @@ fun LibraryScreen(
                             ) {
                                 item(key = "empty_artists_card") {
                                     FrostedEmptyStateCard(
-                                        title = "Belum Ada Artis",
-                                        subtitle = "Ikuti artis favoritmu untuk melihat koleksi lagu dan album mereka di satu tempat.",
+                                        title = stringResource(R.string.empty_artists_title),
+                                        subtitle = stringResource(R.string.empty_artists_subtitle),
                                         isDark = isDark,
                                         isGlass = liquidGlassEnabled,
                                         iconContent = {
@@ -786,15 +786,16 @@ private fun FrostedSegmentedTabBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
+                        val tabLabel = stringResource(tab.labelRes)
                         Icon(
                             painter = painterResource(id = tab.iconRes),
-                            contentDescription = tab.label,
+                            contentDescription = tabLabel,
                             tint = contentColor,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(7.dp))
                         Text(
-                            text = tab.label,
+                            text = tabLabel,
                             color = contentColor,
                             fontSize = 14.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
@@ -813,7 +814,7 @@ private fun CreateNewPlaylistGlassButton(
     onClick: () -> Unit,
     isDark: Boolean,
     isGlass: Boolean,
-    text: String = "+ Buat Playlist Baru",
+    text: String = stringResource(R.string.create_new_playlist_btn),
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(16.dp)
@@ -874,7 +875,7 @@ private fun ImportSpotifyPlaylistGlassButton(
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = "Import Playlist dari Spotify",
+                text = stringResource(R.string.import_spotify_playlist_btn),
                 color = if (isDark) Color.White else Color(0xFF0A0C10),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
@@ -991,7 +992,7 @@ private fun FrostedQueueActionBar(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Acak",
+                        text = stringResource(R.string.shuffle),
                         color = if (isDark) Color.White else Color.Black,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
@@ -1019,7 +1020,7 @@ private fun FrostedQueueActionBar(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Putar",
+                        text = stringResource(R.string.play),
                         color = if (isDark) Color.Black else Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold

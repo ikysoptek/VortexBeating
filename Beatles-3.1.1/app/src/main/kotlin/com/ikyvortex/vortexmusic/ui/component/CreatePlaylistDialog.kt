@@ -177,7 +177,7 @@ fun CreatePlaylistDialog(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Atau Import Playlist dari URL Spotify",
+                            text = stringResource(R.string.or_import_spotify_url),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = spotifyGreen

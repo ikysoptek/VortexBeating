@@ -69,7 +69,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import com.ikyvortex.vortexmusic.R
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -149,6 +151,22 @@ internal fun VxHeader(title: String, subtitle: String?, onBack: () -> Unit) {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
+private fun localizedToolGroupLabel(group: ToolGroup): String = when (group.name) {
+    "DOWNLOADER" -> stringResource(R.string.tools_group_downloader)
+    "AI" -> stringResource(R.string.tools_group_ai)
+    "UTILITAS" -> stringResource(R.string.tools_group_utilitas)
+    "BERITA" -> stringResource(R.string.tools_group_berita)
+    "MAKER" -> stringResource(R.string.tools_group_maker)
+    "MEME" -> stringResource(R.string.tools_group_meme)
+    "GAME" -> stringResource(R.string.tools_group_game)
+    "INFO" -> stringResource(R.string.tools_group_info)
+    "RANDOM" -> stringResource(R.string.tools_group_random)
+    "STALKER" -> stringResource(R.string.tools_group_stalker)
+    "PREMIUM" -> stringResource(R.string.tools_group_premium)
+    else -> group.label
+}
+
+@Composable
 fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
     var selectedGroup by remember { mutableStateOf<ToolGroup?>(null) }
     val displayedTools = remember(selectedGroup) {
@@ -158,14 +176,14 @@ fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
     val rows = remember(displayedTools) { displayedTools.chunked(2) }
 
     VxScreen(asTab = asTab) {
-        if (!asTab) VxHeader("Vortex Tools", "${ToolsConfig.BRAND} • scraper & API", onBack = { navController.popBackStack() })
+        if (!asTab) VxHeader(stringResource(R.string.tools_header_title), "${ToolsConfig.BRAND} • scraper & API", onBack = { navController.popBackStack() })
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            VxChip("Semua", selectedGroup == null) { selectedGroup = null }
+            VxChip(stringResource(R.string.filter_all), selectedGroup == null) { selectedGroup = null }
             ToolsRegistry.groups.forEach { g ->
-                VxChip(g.label, g == selectedGroup) { selectedGroup = g }
+                VxChip(localizedToolGroupLabel(g), g == selectedGroup) { selectedGroup = g }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -195,7 +213,7 @@ fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
                                         .padding(horizontal = 8.dp, vertical = 3.dp)
                                 ) {
                                     Text(
-                                        text = t.group.label,
+                                        text = localizedToolGroupLabel(t.group),
                                         color = vxSub(),
                                         fontFamily = SoftMonoFont,
                                         fontSize = 10.sp,
@@ -271,7 +289,7 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
         if (uri != null && key != null) scope.launch {
             runCatching { Uploader.read(ctx, uri) }
                 .onSuccess { files[key] = it }
-                .onFailure { Toast.makeText(ctx, it.message ?: "Gagal membaca file", Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(ctx, it.message ?: ctx.getString(R.string.error_file_read), Toast.LENGTH_SHORT).show() }
         }
     }
 
@@ -280,7 +298,7 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
         for (f in tool.fields) {
             if (!f.required) continue
             val ok = if (f.type == FieldType.IMAGE) files.containsKey(f.key) else !values[f.key].isNullOrBlank() || f.type == FieldType.BOOL || f.type == FieldType.CHOICE
-            if (!ok) { error = "Lengkapi dulu: ${f.label}"; return }
+            if (!ok) { error = ctx.getString(R.string.tools_complete_field_error, f.label); return }
         }
         if (RateLimiter.remainingMs(ctx, tool.source, email) > 0) return
         RateLimiter.mark(ctx, tool.source, email)
@@ -301,7 +319,7 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(tool.fields, key = { it.key }) { f ->
                 Column {
-                    Text(f.label + if (!f.required) " (opsional)" else "", color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(f.label + if (!f.required) stringResource(R.string.tools_optional_suffix) else "", color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Spacer(Modifier.height(6.dp))
                     when (f.type) {
                         FieldType.IMAGE -> {
@@ -310,8 +328,8 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
                                 val picked = files[f.key]
                                 VxCard(Modifier.fillMaxWidth(), onClick = { picking = f.key; picker.launch("image/*") }) {
                                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(if (picked == null) "Pilih dari galeri" else "✓ ${picked.name}", color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                        Text(if (picked == null) "＋" else "ganti", color = vxSub(), fontFamily = SoftMonoFont, fontSize = 12.sp)
+                                        Text(if (picked == null) stringResource(R.string.choose_from_library) else "✓ ${picked.name}", color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                        Text(if (picked == null) "＋" else stringResource(R.string.tools_change), color = vxSub(), fontFamily = SoftMonoFont, fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -319,7 +337,7 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
                         FieldType.CHOICE -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             f.options.forEach { o -> VxChip(o, values[f.key] == o) { values[f.key] = o } }
                         }
-                        FieldType.BOOL -> Row { VxChip(if (values[f.key] == "true") "Aktif" else "Nonaktif", values[f.key] == "true") { values[f.key] = (values[f.key] != "true").toString() } }
+                        FieldType.BOOL -> Row { VxChip(if (values[f.key] == "true") stringResource(R.string.dark_theme_on) else stringResource(R.string.dark_theme_off), values[f.key] == "true") { values[f.key] = (values[f.key] != "true").toString() } }
                         else -> {
                             val pMode = values["mode"] ?: "Download"
                             val hidePinField = tool.id == "pinterest" && ((f.key == "limit" && pMode == "Download") || (f.key == "q" && pMode == "Lens"))
@@ -348,12 +366,12 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        when { loading -> "Memproses…"; cooldown > 0 -> "Tunggu $wait dtk"; else -> "Jalankan" },
+                        when { loading -> stringResource(R.string.processing); cooldown > 0 -> stringResource(R.string.tools_wait_seconds, wait); else -> stringResource(R.string.tools_run) },
                         color = vxFg(), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 16.sp,
                     )
                 }
-                if (isDev) Text("Akun developer: bebas cooldown", color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
-                else Text("Jeda ${tool.source.cooldownMs / 1000} dtk per ${tool.source.label.lowercase()}", color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+                if (isDev) Text(stringResource(R.string.tools_dev_no_cooldown), color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+                else Text(stringResource(R.string.tools_cooldown_notice, tool.source.cooldownMs / 1000, tool.source.label.lowercase()), color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
             }
             error?.let { e ->
                 item { VxCard(Modifier.fillMaxWidth()) { Text(e, color = vxFg(), fontFamily = SoftSansFont, fontSize = 13.sp, modifier = Modifier.padding(14.dp)) } }
@@ -400,7 +418,7 @@ internal fun BlockView(b: Block, allowSave: Boolean = false) {
             b.caption?.let { Text(it, color = sub, fontFamily = SoftMonoFont, fontSize = 11.sp) }
             if (allowSave) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VxChip("Simpan ke Galeri", true) {
+                    VxChip(stringResource(R.string.tools_save_to_gallery), true) {
                         scope.launch { saveImageToGallery(ctx, b.url) }
                     }
                 }
@@ -411,8 +429,8 @@ internal fun BlockView(b: Block, allowSave: Boolean = false) {
         } else VxCard(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(b.label, color = fg, fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, modifier = Modifier.weight(1f).clickable { runCatching { uri.openUri(b.url) } })
-                Text("Salin", color = sub, fontFamily = SoftMonoFont, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp).clickable {
-                    clip.setText(AnnotatedString(b.url)); Toast.makeText(ctx, "Link disalin", Toast.LENGTH_SHORT).show()
+                Text(stringResource(R.string.copy), color = sub, fontFamily = SoftMonoFont, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp).clickable {
+                    clip.setText(AnnotatedString(b.url)); Toast.makeText(ctx, ctx.getString(R.string.link_copied), Toast.LENGTH_SHORT).show()
                 })
             }
         }
@@ -425,7 +443,7 @@ internal fun BlockView(b: Block, allowSave: Boolean = false) {
                     b.lines.forEach { Text(it, color = sub, fontFamily = SoftSansFont, fontSize = 11.5.sp, maxLines = 3) }
                     if (allowSave && b.image != null) {
                         Spacer(Modifier.height(4.dp))
-                        VxChip("Simpan ke Galeri", false) {
+                        VxChip(stringResource(R.string.tools_save_to_gallery), false) {
                             scope.launch { saveImageToGallery(ctx, b.image) }
                         }
                     }
@@ -517,8 +535,8 @@ internal fun InlineVideoPlayer(url: String, modifier: Modifier = Modifier) {
                     contentAlignment = Alignment.Center,
                 ) {
                     when {
-                        failed -> Text("Video tidak bisa diputar di sini.\nGunakan tombol simpan di bawah.", color = Color.White, fontFamily = SoftSansFont, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
-                        !ready -> Text("Memuat video…", color = Color.White.copy(alpha = 0.8f), fontFamily = SoftMonoFont, fontSize = 12.sp)
+                        failed -> Text(stringResource(R.string.tools_video_cannot_play), color = Color.White, fontFamily = SoftSansFont, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
+                        !ready -> Text(stringResource(R.string.tools_loading_video), color = Color.White.copy(alpha = 0.8f), fontFamily = SoftMonoFont, fontSize = 12.sp)
                         !playing -> Box(Modifier.size(62.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.92f)), contentAlignment = Alignment.Center) {
                             Text("▶", color = Color.Black, fontSize = 24.sp)
                         }
@@ -569,9 +587,9 @@ internal fun enqueueDownload(ctx: Context, url: String, fileName: String) {
             .addRequestHeader("User-Agent", ToolsConfig.UA)
             .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "VortexMusic/$fileName")
         dm.enqueue(req)
-        Toast.makeText(ctx, "Mengunduh ke Download/VortexMusic…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, ctx.getString(R.string.tools_downloading_to_folder), Toast.LENGTH_SHORT).show()
     }.onFailure {
-        Toast.makeText(ctx, "Gagal mengunduh: ${it.message}", Toast.LENGTH_LONG).show()
+        Toast.makeText(ctx, ctx.getString(R.string.tools_download_failed, it.message ?: ""), Toast.LENGTH_LONG).show()
     }
 }
 
@@ -611,7 +629,7 @@ private fun MediaPostCard(b: Block.MediaPost, fg: Color, sub: Color) {
             }.joinToString(" · ")
             if (meta.isNotBlank()) Text(meta, color = sub, fontFamily = SoftSansFont, fontSize = 13.sp)
             if (u != null) {
-                VxChip(if (b.isVideo) "Simpan video" else "Simpan ke Galeri", false) {
+                VxChip(if (b.isVideo) stringResource(R.string.tools_save_video) else stringResource(R.string.tools_save_to_gallery), false) {
                     if (b.isVideo) enqueueDownload(ctx, u, guessFileName("video", u)) else scope.launch { saveImageToGallery(ctx, u) }
                 }
             }
@@ -689,11 +707,12 @@ private fun QuizRevealCard(b: Block.QuizReveal, fg: androidx.compose.ui.graphics
             Text(b.category, color = sub, fontFamily = SoftMonoFont, fontSize = 11.5.sp)
             Text(b.question, color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 22.sp)
             if (!revealed) {
-                VxChip("Lihat Jawaban", true) { revealed = true }
+                VxChip(stringResource(R.string.tools_reveal_answer), true) { revealed = true }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val answerPrefix = stringResource(R.string.tools_answer_prefix)
                     b.answers.forEachIndexed { idx, ans ->
-                        val prefix = if (b.answers.size > 1) "${idx + 1}. " else "Jawaban: "
+                        val prefix = if (b.answers.size > 1) "${idx + 1}. " else answerPrefix
                         Text(prefix + ans, color = androidx.compose.ui.graphics.Color(0xFF1B8A4B), fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
                     }
                     b.note?.let { Text(it, color = sub, fontFamily = SoftSansFont, fontSize = 12.5.sp) }
@@ -713,8 +732,8 @@ private fun QuizMcqCard(b: Block.QuizMultipleChoice, fg: androidx.compose.ui.gra
     VxCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Mapel: ${b.subject} • Soal ${index + 1}/${b.items.size}", color = sub, fontFamily = SoftMonoFont, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
-                Text("Skor: $score", color = fg, fontFamily = SoftMonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("${b.subject} • ${index + 1}/${b.items.size}", color = sub, fontFamily = SoftMonoFont, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.tools_score_label, score), color = fg, fontFamily = SoftMonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
             Text(item.question, color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, lineHeight = 22.sp)
             item.options.forEach { (key, label) ->
@@ -751,9 +770,9 @@ private fun QuizMcqCard(b: Block.QuizMultipleChoice, fg: androidx.compose.ui.gra
             }
             if (picked != null) {
                 if (index < b.items.lastIndex) {
-                    VxChip("Soal Selanjutnya ➔", true) { index++ }
+                    VxChip(stringResource(R.string.tools_next_question), true) { index++ }
                 } else {
-                    Text("Selesai! Skor akhir kamu: $score dari ${b.items.size}", color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(stringResource(R.string.tools_quiz_finished, score, b.items.size), color = fg, fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }
@@ -799,7 +818,7 @@ private fun QuranAudioCard(b: Block.QuranAudio, fg: androidx.compose.ui.graphics
                         }
                     }
                     val curFull = b.fullAudios.getOrNull(selectedQari)?.second.orEmpty()
-                    VxChip(if (playingUrl == curFull) "⏹ Hentikan Murottal Full" else "▶ Putar Murottal Full Surah", true) {
+                    VxChip(if (playingUrl == curFull) stringResource(R.string.tools_stop_full_audio) else stringResource(R.string.tools_play_full_audio), true) {
                         toggleAudio(curFull)
                     }
                 }
@@ -809,9 +828,9 @@ private fun QuranAudioCard(b: Block.QuranAudio, fg: androidx.compose.ui.graphics
             VxCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Ayat ${ay.num}", color = sub, fontFamily = SoftMonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.tools_verse_number, ay.num), color = sub, fontFamily = SoftMonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(1f))
                         if (ay.audioUrl.isNotBlank()) {
-                            VxChip(if (playingUrl == ay.audioUrl) "⏹ Stop" else "▶ Putar", playingUrl == ay.audioUrl) {
+                            VxChip(if (playingUrl == ay.audioUrl) stringResource(R.string.tools_stop) else stringResource(R.string.tools_play_short), playingUrl == ay.audioUrl) {
                                 toggleAudio(ay.audioUrl)
                             }
                         }
@@ -827,7 +846,7 @@ private fun QuranAudioCard(b: Block.QuranAudio, fg: androidx.compose.ui.graphics
 
 private suspend fun saveImageToGallery(ctx: Context, url: String) {
     withContext(Dispatchers.Main) {
-        Toast.makeText(ctx, "Menyimpan gambar...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, ctx.getString(R.string.tools_saving_image), Toast.LENGTH_SHORT).show()
     }
     val ok = withContext(Dispatchers.IO) {
         runCatching {
@@ -863,7 +882,7 @@ private suspend fun saveImageToGallery(ctx: Context, url: String) {
     withContext(Dispatchers.Main) {
         Toast.makeText(
             ctx,
-            if (ok) "Tersimpan di Galeri (Pictures/VortexMusic)" else "Gagal menyimpan gambar",
+            if (ok) ctx.getString(R.string.tools_saved_to_gallery) else ctx.getString(R.string.tools_save_image_failed),
             Toast.LENGTH_SHORT
         ).show()
     }

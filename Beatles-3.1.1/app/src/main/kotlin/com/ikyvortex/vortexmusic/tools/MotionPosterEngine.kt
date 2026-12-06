@@ -60,11 +60,15 @@ class MotionParams(
     var bpm: Float = 120f,
     var watermark: String = "Vortex Music",
     var keySound: Boolean = false,
-    var codeTheme: Int = 0, // 0 = Neon Code (Cyber), 1 = Neon Code (Warm), 2 = Pastel Light, 3 = Dark Neon Glow
+    var codeTheme: Int = 0, // 0 = Neon Code (Cyber), 1 = Neon Code (Warm), 2 = Pastel Light, 3 = Dark Neon Glow, 4 = Amber Code 3D
     var lyrics: List<Pair<Long, String>> = emptyList(),
     /** Envelope bass per frame (30 fps, 0..1) hasil analisis audio; null = pakai denyut BPM. */
     var bass: FloatArray? = null,
-)
+) {
+    companion object {
+        const val AMBER_CODE_3D = 4
+    }
+}
 
 class MotionAssets(val cover: Bitmap?, val background: Bitmap?)
 
@@ -1252,7 +1256,694 @@ class MotionPainter(private val ctx: Context) {
         c.drawText(wmText, wx + (if (logo != null) iconSize + gap else 0f), wmY + (tp.textSize * 0.34f), tp)
     }
 
+    /**
+     * Tema Amber Code 3D: layar IDE Warm Amber melayang miring dalam ruang 3D
+     * (rotateZ -14.5°, rotateX ~14°, rotateY ~10°), smooth vertical tracking ke tengah layar,
+     * strip stabilo amber menyala (#D9822B -> #F59E0B) dengan teks #120B05 + wipe/reveal halus,
+     * pembungkus sintaks TypeScript/JS dinamis, dan status bar VS Code yang ikut miring 3D.
+     * Aman untuk Android minSdk 23 (hanya memakai Canvas/Camera/Matrix/Gradient standar).
+     */
+    private fun drawAmberCode3DCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams) {
+        val isWide = w > h
+        val u = min(w, h) / 720f
+        val curSongMs = startMs + min(tMs, durMs.toFloat() + LyricTiming.TAIL_MS - 1f).toLong() + LyricTiming.LEAD_MS
+        val sec = tMs / 1000f
+
+        fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+        fun smooth(x: Float): Float { val t = x.coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
+        fun easeOutCubic(x: Float): Float { val t = x.coerceIn(0f, 1f); val inv = 1f - t; return 1f - inv * inv * inv }
+        fun resetP() { p.reset(); p.isAntiAlias = true }
+
+        // Palet Warm Amber IDE
+        val cBgEdge = Color.rgb(7, 5, 4)          // #070504
+        val cBgCenter = Color.rgb(13, 9, 6)       // #0D0906
+        val cGutterLine = Color.rgb(38, 29, 23)   // #261D17
+        val cGutterDim = Color.rgb(74, 60, 49)    // #4A3C31
+        val cGutterAct = Color.rgb(251, 191, 36)  // #FBBF24
+        val cKeyword = Color.rgb(200, 122, 75)    // #C87A4B
+        val cIdent = Color.rgb(168, 144, 120)     // #A89078
+        val cComment = Color.rgb(82, 67, 55)      // #524337
+        val cStripStart = Color.rgb(217, 130, 43) // #D9822B
+        val cStripEnd = Color.rgb(245, 158, 11)   // #F59E0B
+        val cStripText = Color.rgb(18, 11, 5)     // #120B05
+        val cStatusBg = Color.rgb(18, 12, 8)      // #120C08
+
+        // 1. Latar hitam pekat hangat (#070504 -> #0D0906)
+        resetP()
+        p.shader = RadialGradient(
+            w * 0.50f, h * 0.47f, (max(w, h) * 0.78f).coerceAtLeast(1f),
+            intArrayOf(cBgCenter, cBgEdge),
+            floatArrayOf(0f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        p.shader = null
+
+        val rawLyrics = m.lyrics.filter { LyricTiming.isTypeable(it.second) }
+        val effectiveLyrics: List<Pair<Long, String>> = if (rawLyrics.isNotEmpty()) {
+            rawLyrics
+        } else {
+            val step = (durMs.coerceAtLeast(4000L) / 5L).coerceAtLeast(1200L)
+            listOf(
+                startMs to m.title.ifBlank { "Midnight Amber" },
+                (startMs + step) to "still echoing softly in the quiet room",
+                (startMs + step * 2L) to "every word lingers between the lines",
+                (startMs + step * 3L) to "holding onto ${m.artist.ifBlank { "this melody" }}",
+                (startMs + step * 4L) to "until the night fades into warm gold"
+            )
+        }
+
+        val activeIdx = run {
+            var idx = -1
+            for (i in effectiveLyrics.indices) {
+                if (effectiveLyrics[i].first <= curSongMs) idx = i else break
+            }
+            idx
+        }
+
+        val outroStart = durMs.toFloat() + LyricTiming.TAIL_MS
+        val outroElapsed = (tMs - outroStart).coerceAtLeast(0f)
+        val isOutroEof = outroElapsed > 0f
+
+        val boldMono = Typeface.create(mono, Typeface.BOLD)
+        val snakeTitle = m.title.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { "amber_session" }.take(22)
+        val camelTitle = m.title.trim().split(Regex("\\s+")).mapIndexed { idx, w0 ->
+            val cl = w0.lowercase().replace(Regex("[^a-z0-9]"), "")
+            if (idx == 0) cl else cl.replaceFirstChar { it.uppercase() }
+        }.joinToString("").ifBlank { "playSession" }.take(22)
+        val titleSeed = m.title.hashCode() and 0x7FFFFFFF
+
+        // Geometri ruang desain editor (sebelum proyeksi 3D)
+        val editorLeft = if (isWide) w * 0.12f else w * 0.055f
+        val editorRight = if (isWide) w * 0.90f else w * 0.945f
+        val gutterW = (if (isWide) 62f else 54f) * u
+        val gutterLineX = editorLeft + gutterW
+        val codeX0 = gutterLineX + (if (isWide) 22f else 16f) * u
+        val indentW = (if (isWide) 22f else 17f) * u
+        val codeFs = (if (isWide) 23.5f else 21f) * u
+        val lineGap = codeFs * 1.66f
+        val statusBarH = (if (isWide) 32f else 30f) * u
+        val statusBarTop = if (isWide) h * 0.79f else h * 0.855f
+        val focusY = h * 0.475f // Stabil di 45-50% tinggi layar
+
+        tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = codeFs
+
+        class AmberTok(val txt: String, val col: Int)
+        class AmberDocLine(
+            val lineNum: Int,
+            val indent: Int,
+            val prefix: List<AmberTok>,
+            val lyricText: String? = null,
+            val suffix: List<AmberTok> = emptyList(),
+            val lyricIdx: Int = -1,
+            val lyricPart: Int = 0,
+            val lyricPartsTotal: Int = 1,
+            val isCommentLyric: Boolean = false,
+            val isEofLine: Boolean = false,
+        )
+
+        fun wrapLyric(raw: String, maxW: Float): List<String> {
+            val clean = raw.trim().replace("\"", "'")
+            if (clean.isEmpty()) return listOf("")
+            if (tp.measureText(clean) <= maxW) return listOf(clean)
+            val words = clean.split(Regex("\\s+")).filter { it.isNotBlank() }
+            if (words.size <= 1) {
+                val cut = tp.breakText(clean, true, maxW, null).coerceAtLeast(1)
+                val p1 = clean.substring(0, cut)
+                val rem = clean.substring(cut)
+                if (rem.isEmpty()) return listOf(p1)
+                val p2 = TextUtils.ellipsize(rem, tp, maxW, TextUtils.TruncateAt.END).toString()
+                return listOf(p1, p2)
+            }
+            val sb1 = StringBuilder()
+            var splitAt = 0
+            for (wi in words.indices) {
+                val cand = if (sb1.isEmpty()) words[wi] else "$sb1 ${words[wi]}"
+                if (tp.measureText(cand) <= maxW || sb1.isEmpty()) {
+                    if (sb1.isNotEmpty()) sb1.append(' ')
+                    sb1.append(words[wi])
+                    splitAt = wi + 1
+                } else {
+                    break
+                }
+            }
+            if (splitAt >= words.size) return listOf(sb1.toString())
+            val rest = words.subList(splitAt, words.size).joinToString(" ")
+            val p2 = if (tp.measureText(rest) <= maxW) rest
+            else TextUtils.ellipsize(rest, tp, maxW, TextUtils.TruncateAt.END).toString()
+            return listOf(sb1.toString(), p2)
+        }
+
+        // 2. Bangun dokumen TypeScript/JS dinamis yang membungkus seluruh bait lirik
+        val docLines = ArrayList<AmberDocLine>()
+        var nextLn = 1
+        fun addCode(indent: Int, tokens: List<AmberTok>, isEof: Boolean = false) {
+            docLines.add(AmberDocLine(lineNum = nextLn++, indent = indent, prefix = tokens, isEofLine = isEof))
+        }
+        fun maxLyricWidth(indent: Int, prefixTokens: List<AmberTok>, extraReserve: Float): Float {
+            var pw = 0f
+            for (tk in prefixTokens) pw += tp.measureText(tk.txt)
+            val avail = (editorRight - (codeX0 + indent * indentW) - pw - extraReserve)
+            return avail.coerceAtLeast(codeFs * 8f)
+        }
+
+        // Header TypeScript pembuka
+        addCode(0, listOf(AmberTok("// $snakeTitle.ts — ${m.artist.take(22)}", cComment)))
+        addCode(0, listOf(
+            AmberTok("import ", cKeyword), AmberTok("{ memory, heart } ", cIdent),
+            AmberTok("from ", cKeyword), AmberTok("\"vortex/feel\"", cIdent), AmberTok(";", cIdent)
+        ))
+        addCode(0, listOf(
+            AmberTok("type ", cKeyword), AmberTok("LyricVerse = ", cIdent), AmberTok("string", cKeyword), AmberTok(";", cIdent)
+        ))
+        addCode(0, listOf(
+            AmberTok("export ", cKeyword), AmberTok("async ", cKeyword), AmberTok("function ", cKeyword),
+            AmberTok("$camelTitle(): ", cIdent), AmberTok("Promise", cIdent), AmberTok("<void> {", cIdent)
+        ))
+
+        val constNames = arrayOf("whisper", "moment", "echo", "stillness", "memory", "afterglow")
+        val fnNames = arrayOf("remember", "stayClose", "linger", "midnight", "softEcho", "breathe")
+        val arrNames = arrayOf("unsaid", "fragments", "unspoken", "traces")
+        val letNames = arrayOf("pulse", "signal", "silence", "distance", "breath")
+
+        val lyricFirstDocIdx = IntArray(effectiveLyrics.size) { 3 }
+        val lyricLastDocIdx = IntArray(effectiveLyrics.size) { 3 }
+
+        fun emitWrappedLyric(
+            lIdx: Int,
+            rawText: String,
+            indent: Int,
+            quoted: Boolean,
+            linePrefix: List<AmberTok>,
+            midSuffix: List<AmberTok>,
+            endSuffix: List<AmberTok>,
+            isComment: Boolean = false
+        ) {
+            val extraRes = (if (quoted) tp.measureText("\"\" + ") else tp.measureText("  ")) + 24f * u
+            val parts = wrapLyric(rawText, maxLyricWidth(indent, linePrefix, extraRes))
+            lyricFirstDocIdx[lIdx] = docLines.size
+            for (pi in parts.indices) {
+                val isLast = pi == parts.lastIndex
+                val seg = if (quoted) "\"${parts[pi]}\"" else parts[pi]
+                docLines.add(
+                    AmberDocLine(
+                        lineNum = nextLn++,
+                        indent = indent,
+                        prefix = linePrefix,
+                        lyricText = seg,
+                        suffix = if (isLast) endSuffix else midSuffix,
+                        lyricIdx = lIdx,
+                        lyricPart = pi,
+                        lyricPartsTotal = parts.size,
+                        isCommentLyric = isComment
+                    )
+                )
+            }
+            lyricLastDocIdx[lIdx] = docLines.size - 1
+        }
+
+        var li = 0
+        var blockIdx = 0
+        while (li < effectiveLyrics.size) {
+            val pattern = blockIdx % 6
+            val nameIdx = blockIdx + titleSeed
+            when (pattern) {
+                0 -> {
+                    // const <name> = "<lyric>";
+                    val vName = constNames[nameIdx % constNames.size]
+                    val inlinePref = listOf(AmberTok("const ", cKeyword), AmberTok("$vName = ", cIdent))
+                    val raw = effectiveLyrics[li].second
+                    val quotedW = tp.measureText("\"${raw.trim().replace("\"", "'")}\";")
+                    val availInline = maxLyricWidth(1, inlinePref, 24f * u)
+                    if (quotedW <= availInline) {
+                        emitWrappedLyric(li, raw, 1, true, inlinePref, emptyList(), listOf(AmberTok(";", cIdent)))
+                    } else {
+                        addCode(1, listOf(AmberTok("const ", cKeyword), AmberTok("$vName: LyricVerse =", cIdent)))
+                        emitWrappedLyric(li, raw, 2, true, emptyList(), listOf(AmberTok(" +", cIdent)), listOf(AmberTok(";", cIdent)))
+                    }
+                    li += 1
+                }
+                1 -> {
+                    // function <name>(): string { return ( "..." + "..." ); }
+                    val fName = fnNames[nameIdx % fnNames.size]
+                    val hasSecond = (li + 1) < effectiveLyrics.size
+                    addCode(1, listOf(
+                        AmberTok("function ", cKeyword), AmberTok("$fName(): ", cIdent),
+                        AmberTok("string", cKeyword), AmberTok(" {", cIdent)
+                    ))
+                    addCode(2, listOf(AmberTok("return ", cKeyword), AmberTok("(", cIdent)))
+                    emitWrappedLyric(
+                        li, effectiveLyrics[li].second, 3, true, emptyList(),
+                        listOf(AmberTok(" +", cIdent)),
+                        if (hasSecond) listOf(AmberTok(" +", cIdent)) else emptyList()
+                    )
+                    if (hasSecond) {
+                        emitWrappedLyric(
+                            li + 1, effectiveLyrics[li + 1].second, 3, true, emptyList(),
+                            listOf(AmberTok(" +", cIdent)), emptyList()
+                        )
+                    }
+                    addCode(2, listOf(AmberTok(");", cIdent)))
+                    addCode(1, listOf(AmberTok("}", cIdent)))
+                    li += if (hasSecond) 2 else 1
+                }
+                2 -> {
+                    // // komentar lirik
+                    emitWrappedLyric(
+                        li, effectiveLyrics[li].second, 1, false,
+                        listOf(AmberTok("// ", cComment)), emptyList(), emptyList(), isComment = true
+                    )
+                    li += 1
+                }
+                3 -> {
+                    // const unsaid = [ "..." ];
+                    val aName = if (blockIdx < 6) "unsaid" else arrNames[nameIdx % arrNames.size]
+                    val hasSecond = (li + 1) < effectiveLyrics.size
+                    addCode(1, listOf(AmberTok("const ", cKeyword), AmberTok("$aName = [", cIdent)))
+                    emitWrappedLyric(
+                        li, effectiveLyrics[li].second, 2, true, emptyList(),
+                        listOf(AmberTok(" +", cIdent)), listOf(AmberTok(",", cIdent))
+                    )
+                    if (hasSecond) {
+                        emitWrappedLyric(
+                            li + 1, effectiveLyrics[li + 1].second, 2, true, emptyList(),
+                            listOf(AmberTok(" +", cIdent)), listOf(AmberTok(",", cIdent))
+                        )
+                    }
+                    addCode(1, listOf(AmberTok("];", cIdent)))
+                    li += if (hasSecond) 2 else 1
+                }
+                4 -> {
+                    // /** * lirik */
+                    val hasSecond = (li + 1) < effectiveLyrics.size
+                    addCode(1, listOf(AmberTok("/**", cComment)))
+                    emitWrappedLyric(
+                        li, effectiveLyrics[li].second, 1, false,
+                        listOf(AmberTok(" * ", cComment)), emptyList(), emptyList(), isComment = true
+                    )
+                    if (hasSecond) {
+                        emitWrappedLyric(
+                            li + 1, effectiveLyrics[li + 1].second, 1, false,
+                            listOf(AmberTok(" * ", cComment)), emptyList(), emptyList(), isComment = true
+                        )
+                    }
+                    addCode(1, listOf(AmberTok(" */", cComment)))
+                    li += if (hasSecond) 2 else 1
+                }
+                else -> {
+                    // let trace = await hold("...");
+                    val lName = letNames[nameIdx % letNames.size]
+                    val inlinePref = listOf(
+                        AmberTok("let ", cKeyword), AmberTok("$lName = ", cIdent),
+                        AmberTok("await ", cKeyword), AmberTok("hold(", cIdent)
+                    )
+                    val raw = effectiveLyrics[li].second
+                    val quotedW = tp.measureText("\"${raw.trim().replace("\"", "'")}\");")
+                    val availInline = maxLyricWidth(1, inlinePref, 24f * u)
+                    if (quotedW <= availInline) {
+                        emitWrappedLyric(li, raw, 1, true, inlinePref, emptyList(), listOf(AmberTok(");", cIdent)))
+                    } else {
+                        addCode(1, inlinePref)
+                        emitWrappedLyric(li, raw, 2, true, emptyList(), listOf(AmberTok(" +", cIdent)), emptyList())
+                        addCode(1, listOf(AmberTok(");", cIdent)))
+                    }
+                    li += 1
+                }
+            }
+            blockIdx++
+        }
+
+        // Penutup wajib: heart.close(); // EOF
+        addCode(0, listOf(AmberTok("}", cIdent)))
+        addCode(0, listOf(AmberTok("heart.close(); ", cIdent), AmberTok("// EOF", cComment)), isEof = true)
+
+        // 3. Smooth vertical tracking & wipe/reveal timing untuk lirik aktif
+        fun centerDocForLyric(idx: Int): Float = when {
+            idx < 0 -> 3.0f
+            idx < effectiveLyrics.size -> (lyricFirstDocIdx[idx] + lyricLastDocIdx[idx]) * 0.5f
+            else -> docLines.lastIndex.toFloat()
+        }
+
+        var revealProg = 1f
+        var trackedDocCenter = centerDocForLyric(activeIdx)
+        if (activeIdx >= 0) {
+            val (lineMs, text) = effectiveLyrics[activeIdx]
+            val nextMs = effectiveLyrics.getOrNull(activeIdx + 1)?.first ?: (lineMs + 3400L)
+            val gapMs = (nextMs - lineMs).coerceAtLeast(350L)
+            val revealDurMs = LyricTiming.typeDurMs(gapMs, text.length).toFloat().coerceAtLeast(280f)
+            val elapsed = (curSongMs - lineMs).coerceAtLeast(0L).toFloat()
+            revealProg = (elapsed / revealDurMs).coerceIn(0.03f, 1f)
+
+            val scrollDur = min(560f, gapMs * 0.58f).coerceAtLeast(180f)
+            val scrollEase = easeOutCubic(elapsed / scrollDur)
+            val prevCenter = centerDocForLyric(activeIdx - 1)
+            val curCenter = centerDocForLyric(activeIdx)
+            trackedDocCenter = lerp(prevCenter, curCenter, scrollEase)
+        }
+        if (isOutroEof) {
+            val eofEase = smooth(outroElapsed / 750f)
+            trackedDocCenter = lerp(trackedDocCenter, docLines.lastIndex.toFloat(), eofEase)
+        }
+
+        fun lineBaseY(docIndex: Int): Float = focusY + (docIndex - trackedDocCenter) * lineGap
+
+        // Hitung progress wipe per baris (mendukung lirik aktif 1 atau 2 baris)
+        fun activePartProgress(dl: AmberDocLine): Float {
+            if (dl.lyricIdx != activeIdx || isOutroEof) return 0f
+            if (dl.lyricPartsTotal <= 1) {
+                return (0.75f * revealProg + 0.25f * smooth(revealProg)).coerceIn(0f, 1f)
+            }
+            val firstIdx = lyricFirstDocIdx[activeIdx]
+            val lastIdx = lyricLastDocIdx[activeIdx]
+            val len0 = (docLines.getOrNull(firstIdx)?.lyricText?.length ?: 1).coerceAtLeast(1).toFloat()
+            val len1 = (docLines.getOrNull(lastIdx)?.lyricText?.length ?: 1).coerceAtLeast(1).toFloat()
+            val split = (len0 / (len0 + len1)).coerceIn(0.25f, 0.75f)
+            val rawP = if (dl.lyricPart == 0) {
+                (revealProg / split).coerceIn(0f, 1f)
+            } else {
+                ((revealProg - split) / (1f - split)).coerceIn(0f, 1f)
+            }
+            return (0.75f * rawP + 0.25f * smooth(rawP)).coerceIn(0f, 1f)
+        }
+
+        // Info baris & kolom aktif untuk footer status bar VS Code
+        var statusLineNum = docLines.last().lineNum
+        var statusColNum = 1
+        if (!isOutroEof && activeIdx >= 0) {
+            val firstIdx = lyricFirstDocIdx[activeIdx]
+            val lastIdx = lyricLastDocIdx[activeIdx]
+            val dLast = docLines[lastIdx]
+            val dFirst = docLines[firstIdx]
+            val pLast = activePartProgress(dLast)
+            val activeDl = if (lastIdx > firstIdx && pLast > 0.01f) dLast else dFirst
+            val pAct = activePartProgress(activeDl)
+            statusLineNum = activeDl.lineNum
+            val prefLen = activeDl.indent * 2 + activeDl.prefix.sumOf { it.txt.length }
+            val lyrLen = activeDl.lyricText?.length ?: 0
+            statusColNum = (prefLen + (lyrLen * pAct).toInt() + 1).coerceAtLeast(1)
+        } else if (!isOutroEof) {
+            statusLineNum = 4
+            statusColNum = 1
+        } else {
+            statusLineNum = docLines.last().lineNum
+            statusColNum = 21
+        }
+
+        // 4. Kamera & Perspektif 3D: rotateZ -14° s/d -15°, rotateX ~14°, rotateY ~10°
+        val rollZ = -14.5f + 0.35f * sin(sec * 0.42f) // tetap di rentang -14.15° .. -14.85°
+        val pitchX = 14.0f + 0.60f * sin(sec * 0.35f + 0.5f)
+        val yawY = 10.0f + 0.70f * cos(sec * 0.28f)
+        val camScale = (if (isWide) 1.05f else 1.03f) * (1f + 0.006f * sin(sec * 0.55f))
+
+        val pivotX = w * 0.50f
+        val pivotY = focusY
+        val cam = android.graphics.Camera()
+        val mat = android.graphics.Matrix()
+        cam.save()
+        cam.setLocation(0f, 0f, -15f)
+        cam.rotateX(pitchX)
+        cam.rotateY(yawY)
+        cam.getMatrix(mat)
+        cam.restore()
+        mat.preRotate(rollZ)
+        mat.preTranslate(-pivotX, -pivotY)
+        mat.postScale(camScale, camScale)
+        mat.postTranslate(pivotX, pivotY)
+
+        // ---------- Render ruang editor miring 3D ----------
+        c.save()
+        c.concat(mat)
+
+        val clipTopY = -h * 0.55f
+        val clipBotY = statusBarTop - 4f * u
+        val stripCorner = 3.5f * u
+
+        c.save()
+        c.clipRect(-w * 0.45f, clipTopY, w * 1.45f, clipBotY)
+
+        // Cahaya ambient glow hangat (alpha ~0.35) di belakang baris lirik aktif
+        val activeGlowY = when {
+            isOutroEof -> lineBaseY(docLines.lastIndex) - codeFs * 0.28f
+            activeIdx >= 0 -> (lineBaseY(lyricFirstDocIdx[activeIdx]) + lineBaseY(lyricLastDocIdx[activeIdx])) * 0.5f - codeFs * 0.28f
+            else -> focusY - codeFs * 0.28f
+        }
+        val ambPulse = 0.92f + 0.08f * sin(sec * 2.2f)
+        val ambCx = (codeX0 + editorRight) * 0.46f
+        val ambRx = ((editorRight - codeX0) * 0.72f).coerceAtLeast(1f)
+        val ambRy = (lineGap * 2.65f).coerceAtLeast(1f)
+        c.save()
+        c.translate(ambCx, activeGlowY)
+        c.scale(1f, ambRy / ambRx)
+        resetP()
+        p.shader = RadialGradient(
+            0f, 0f, ambRx,
+            intArrayOf(
+                Color.argb((89 * ambPulse).toInt(), 245, 158, 11),  // alpha ~0.35 (#F59E0B)
+                Color.argb((46 * ambPulse).toInt(), 217, 130, 43),  // #D9822B
+                Color.argb((14 * ambPulse).toInt(), 180, 92, 24),
+                Color.TRANSPARENT
+            ),
+            floatArrayOf(0f, 0.42f, 0.72f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawCircle(0f, 0f, ambRx, p)
+        p.shader = null
+        c.restore()
+
+        // Garis vertikal pemisah gutter tipis (#261D17)
+        resetP()
+        p.color = cGutterLine
+        p.strokeWidth = 1.3f * u
+        c.drawLine(gutterLineX, clipTopY, gutterLineX, clipBotY, p)
+
+        // Render setiap baris kode + nomor baris gutter + strip stabilo aktif
+        val gutterFs = (if (isWide) 15.5f else 14f) * u
+        for (di in docLines.indices) {
+            val dl = docLines[di]
+            val y = lineBaseY(di)
+            if (y < clipTopY - lineGap || y > clipBotY + lineGap) continue
+
+            val isActiveLyricLine = !isOutroEof && dl.lyricIdx >= 0 && dl.lyricIdx == activeIdx
+            val isActiveEof = isOutroEof && dl.isEofLine
+            val isRowHighlighted = isActiveLyricLine || isActiveEof
+
+            // Faktor redup lembut berdasarkan jarak vertikal dari pusat fokus
+            val distRows = abs(di - trackedDocCenter)
+            val distFade = (1f - (distRows / (if (isWide) 11.5f else 15.5f))).coerceIn(0.18f, 1f)
+
+            // Nomor baris di gutter kiri
+            tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = gutterFs
+            tp.textAlign = Paint.Align.RIGHT
+            if (isRowHighlighted) {
+                // Bloom lembut di nomor baris aktif (#FBBF24)
+                val gutGlowR = (24f * u).coerceAtLeast(1f)
+                resetP()
+                p.shader = RadialGradient(
+                    gutterLineX - 24f * u, y - gutterFs * 0.32f, gutGlowR,
+                    intArrayOf(Color.argb(72, 251, 191, 36), Color.TRANSPARENT),
+                    floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
+                )
+                c.drawCircle(gutterLineX - 24f * u, y - gutterFs * 0.32f, gutGlowR, p)
+                p.shader = null
+                tp.color = cGutterAct
+            } else {
+                val gAlpha = (255f * (if (dl.lyricIdx >= 0) 0.55f else 0.75f) * distFade).toInt().coerceIn(30, 210)
+                tp.color = Color.argb(gAlpha, Color.red(cGutterDim), Color.green(cGutterDim), Color.blue(cGutterDim))
+            }
+            c.drawText(dl.lineNum.toString(), gutterLineX - 14f * u, y, tp)
+            tp.textAlign = Paint.Align.LEFT
+
+            // Hitung opacity baris: baris lirik non-aktif sangat redup (~0.20)
+            val baseAlphaF = when {
+                isRowHighlighted -> 1.0f
+                dl.lyricIdx >= 0 -> 0.20f * (0.55f + 0.45f * distFade) // ~0.20 untuk lirik non-aktif
+                else -> 0.46f * distFade // struktur kode pembungkus tetap hangat & estetik
+            }
+
+            tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = codeFs
+            var x = codeX0 + dl.indent * indentW
+
+            // 1) Prefix sintaks (misal `const moment = `, `// `, ` * `, `let pulse = await hold(`)
+            val prefAlphaF = if (isActiveLyricLine) 0.85f else baseAlphaF
+            for (tk in dl.prefix) {
+                val aInt = (255f * prefAlphaF).toInt().coerceIn(18, 255)
+                tp.color = Color.argb(aInt, Color.red(tk.col), Color.green(tk.col), Color.blue(tk.col))
+                c.drawText(tk.txt, x, y, tp)
+                x += tp.measureText(tk.txt)
+            }
+
+            // 2) Teks lirik (dengan strip tebal amber menyala jika aktif, atau redup alpha ~0.20 jika non-aktif)
+            val lyr = dl.lyricText
+            if (lyr != null) {
+                val lyrW = tp.measureText(lyr)
+                val baseLyrCol = if (dl.isCommentLyric) cComment else cIdent
+                if (isActiveLyricLine) {
+                    val partProg = activePartProgress(dl)
+                    val padX = 8f * u
+                    val stripL = x - padX
+                    val stripFullR = x + lyrW + padX
+                    val stripT = y - codeFs * 0.88f
+                    val stripB = y + codeFs * 0.28f
+
+                    // Lapisan dasar teks redup (bagian yang belum tersapu animasi wipe)
+                    tp.color = Color.argb(56, Color.red(baseLyrCol), Color.green(baseLyrCol), Color.blue(baseLyrCol))
+                    c.drawText(lyr, x, y, tp)
+
+                    if (partProg > 0.005f) {
+                        val wipeR = lerp(stripL + 4f * u, stripFullR, partProg)
+                        val stripRect = RectF(stripL, stripT, wipeR, stripB)
+
+                        // Outer glow / bloom berlapis lembut (aman minSdk 23 tanpa BlurMaskFilter hardware)
+                        for (gPass in 6 downTo 1) {
+                            val expX = gPass * 3.8f * u
+                            val expY = gPass * 3.0f * u
+                            val gAlpha = ((7 - gPass) * (7 - gPass) * 1.45f).toInt().coerceIn(6, 56)
+                            resetP()
+                            p.color = Color.argb(gAlpha, 245, 158, 11)
+                            c.drawRoundRect(
+                                RectF(stripL - expX, stripT - expY, wipeR + expX, stripB + expY),
+                                stripCorner + expY * 0.65f, stripCorner + expY * 0.65f, p
+                            )
+                        }
+
+                        // Strip blok tebal menyala (#D9822B -> #F59E0B)
+                        resetP()
+                        p.shader = LinearGradient(
+                            stripL, stripT, stripFullR, stripB,
+                            intArrayOf(cStripStart, cStripEnd),
+                            floatArrayOf(0f, 1f),
+                            Shader.TileMode.CLAMP
+                        )
+                        c.drawRoundRect(stripRect, stripCorner, stripCorner, p)
+                        p.shader = null
+
+                        // Kilau tipis bagian atas strip agar tampak seperti stabilo menyala
+                        resetP()
+                        p.color = Color.argb(72, 255, 244, 204)
+                        c.drawRoundRect(
+                            RectF(stripL + 1.5f * u, stripT + 1f * u, (wipeR - 1.5f * u).coerceAtLeast(stripL + 2f * u), stripT + 3.2f * u),
+                            stripCorner * 0.5f, stripCorner * 0.5f, p
+                        )
+
+                        // Kilau halus di ujung sapuan saat animasi wipe berjalan
+                        if (partProg in 0.03f..0.97f) {
+                            resetP()
+                            p.color = Color.argb(180, 255, 248, 220)
+                            c.drawRoundRect(
+                                RectF((wipeR - 3.5f * u).coerceAtLeast(stripL), stripT + 1f * u, wipeR, stripB - 1f * u),
+                                2f * u, 2f * u, p
+                            )
+                        }
+
+                        // Teks lirik bold monospace warna hitam gelap (#120B05) di dalam strip
+                        c.save()
+                        c.clipRect(stripL, stripT - 2f * u, wipeR, stripB + 2f * u)
+                        tp.color = cStripText
+                        c.drawText(lyr, x, y, tp)
+                        c.restore()
+                    }
+                } else {
+                    val aInt = (255f * baseAlphaF).toInt().coerceIn(24, 255)
+                    tp.color = Color.argb(aInt, Color.red(baseLyrCol), Color.green(baseLyrCol), Color.blue(baseLyrCol))
+                    c.drawText(lyr, x, y, tp)
+                }
+                x += lyrW + (if (isActiveLyricLine) 10f * u else 0f)
+            }
+
+            // 3) Suffix sintaks (misal `;`, `,`, ` +`, `);`)
+            val sufAlphaF = if (isActiveLyricLine) 0.72f else baseAlphaF
+            for (tk in dl.suffix) {
+                val aInt = (255f * sufAlphaF).toInt().coerceIn(18, 255)
+                tp.color = Color.argb(aInt, Color.red(tk.col), Color.green(tk.col), Color.blue(tk.col))
+                c.drawText(tk.txt, x, y, tp)
+                x += tp.measureText(tk.txt)
+            }
+
+            // Kursor amber berkedip lembut di akhir `heart.close(); // EOF` saat penutup
+            if (isActiveEof) {
+                val blink = 0.40f + 0.60f * (0.5f + 0.5f * sin(tMs * 0.010f))
+                resetP()
+                p.color = Color.argb((235 * blink).toInt(), 251, 191, 36)
+                c.drawRoundRect(RectF(x + 6f * u, y - codeFs * 0.82f, x + 13f * u, y + 3f * u), 2f * u, 2f * u, p)
+            }
+        }
+        c.restore() // tutup clip area editor
+
+        // 5. Footer Status Bar ala VS Code (ikut miring mengikuti bidang 3D)
+        val sbBot = statusBarTop + statusBarH
+        resetP()
+        p.color = cStatusBg
+        c.drawRect(-w * 0.45f, statusBarTop, w * 1.45f, sbBot + h * 0.35f, p)
+        p.color = cGutterLine
+        p.strokeWidth = 1.2f * u
+        c.drawLine(-w * 0.45f, statusBarTop, w * 1.45f, statusBarTop, p)
+
+        val sbFs = (if (isWide) 12.5f else 11.5f) * u
+        val sbBaseY = statusBarTop + statusBarH * 0.67f
+        val sbLeftX = editorLeft + 8f * u
+        val sbRightX = editorRight - 6f * u
+
+        // Ikon git branch vektor sederhana (aman di semua versi Android)
+        val bIconCy = statusBarTop + statusBarH * 0.50f
+        resetP(); p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f * u; p.color = cKeyword
+        c.drawCircle(sbLeftX + 4f * u, bIconCy - 4f * u, 2.0f * u, p)
+        c.drawCircle(sbLeftX + 4f * u, bIconCy + 4f * u, 2.0f * u, p)
+        c.drawCircle(sbLeftX + 10.5f * u, bIconCy - 1f * u, 2.0f * u, p)
+        c.drawLine(sbLeftX + 4f * u, bIconCy - 2f * u, sbLeftX + 4f * u, bIconCy + 2f * u, p)
+        c.drawLine(sbLeftX + 4f * u, bIconCy + 1.5f * u, sbLeftX + 9f * u, bIconCy + 0.5f * u, p)
+        p.style = Paint.Style.FILL
+
+        tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = sbFs
+        tp.textAlign = Paint.Align.LEFT
+        tp.color = cKeyword
+        c.drawText("main", sbLeftX + 17f * u, sbBaseY, tp)
+        val mainW = tp.measureText("main")
+        tp.color = Color.argb(190, Color.red(cIdent), Color.green(cIdent), Color.blue(cIdent))
+        c.drawText("  0 errors", sbLeftX + 17f * u + mainW + 6f * u, sbBaseY, tp)
+
+        tp.textAlign = Paint.Align.RIGHT
+        tp.color = Color.argb(205, Color.red(cIdent), Color.green(cIdent), Color.blue(cIdent))
+        c.drawText("Ln $statusLineNum, Col $statusColNum  Spaces: 2", sbRightX, sbBaseY, tp)
+        tp.textAlign = Paint.Align.LEFT
+
+        c.restore() // tutup transformasi 3D kamera
+
+        // 6. Radial Vignette pekat di pinggir atas, bawah, dan sudut layar
+        resetP()
+        p.shader = RadialGradient(
+            w * 0.50f, focusY, (max(w, h) * 0.74f).coerceAtLeast(1f),
+            intArrayOf(
+                Color.TRANSPARENT,
+                Color.argb(32, 7, 5, 4),
+                Color.argb(170, 7, 5, 4),
+                Color.argb(246, 7, 5, 4)
+            ),
+            floatArrayOf(0f, 0.42f, 0.74f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+
+        // Gradasi pekat pinggir atas & bawah agar baris jauh memudar mulus ke hitam
+        p.shader = LinearGradient(
+            0f, 0f, 0f, h * 0.24f,
+            intArrayOf(Color.argb(248, 7, 5, 4), Color.argb(135, 7, 5, 4), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.48f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, 0f, w.toFloat(), h * 0.24f, p)
+
+        p.shader = LinearGradient(
+            0f, h * 0.78f, 0f, h.toFloat(),
+            intArrayOf(Color.TRANSPARENT, Color.argb(140, 7, 5, 4), Color.argb(232, 7, 5, 4)),
+            floatArrayOf(0f, 0.62f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        c.drawRect(0f, h * 0.78f, w.toFloat(), h.toFloat(), p)
+        p.shader = null
+    }
+
     private fun drawCodeCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams) {
+        if (m.codeTheme == MotionParams.AMBER_CODE_3D) { drawAmberCode3DCanvas(c, w, h, tMs, durMs, startMs, m); return }
         if (m.codeTheme == 2 || m.codeTheme == 3) { drawPastel3DCanvas(c, w, h, tMs, durMs, startMs, m); return }
         val isWide = w > h
         val u = min(w, h) / 720f

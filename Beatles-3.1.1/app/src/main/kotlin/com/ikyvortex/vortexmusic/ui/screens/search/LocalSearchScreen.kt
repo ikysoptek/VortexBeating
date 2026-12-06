@@ -152,7 +152,7 @@ fun LocalSearchScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Riwayat Pencarian",
+                            text = stringResource(R.string.search_history),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -161,7 +161,7 @@ fun LocalSearchScreen(
                             onClick = { viewModel.clearAllHistory() }
                         ) {
                             Text(
-                                text = "Hapus Semua",
+                                text = stringResource(R.string.clear_all),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary

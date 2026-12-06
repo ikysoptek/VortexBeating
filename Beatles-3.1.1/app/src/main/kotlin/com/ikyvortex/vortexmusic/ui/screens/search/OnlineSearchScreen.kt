@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -160,7 +161,7 @@ fun OnlineSearchScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Riwayat Pencarian",
+                        text = stringResource(R.string.search_history),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -170,7 +171,7 @@ fun OnlineSearchScreen(
                         modifier = Modifier.testTag("clear_search_history_button")
                     ) {
                         Text(
-                            text = "Hapus Semua",
+                            text = stringResource(R.string.clear_all),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
@@ -396,7 +397,7 @@ fun OnlineSearchScreen(
         if (query.isBlank()) {
             item(key = "online_trending_header") {
                 Text(
-                    text = "Sedang Trending & Rekomendasi",
+                    text = stringResource(R.string.trending_and_recommended),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

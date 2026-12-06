@@ -273,11 +273,12 @@ fun HomeScreen(
     val wrappedDismissed by backStackEntry?.savedStateHandle?.getStateFlow("wrapped_seen", false)
         ?.collectAsState() ?: remember { mutableStateOf(false) }
 
+    val wrappedFoundMsg = stringResource(R.string.wrapped_found_in_settings)
     LaunchedEffect(wrappedDismissed) {
         if (wrappedDismissed) {
             viewModel.markWrappedAsSeen()
             scope.launch {
-                snackbarHostState.showSnackbar("Ditemukan di Pengaturan > Konten")
+                snackbarHostState.showSnackbar(wrappedFoundMsg)
             }
             backStackEntry?.savedStateHandle?.set("wrapped_seen", false) // Reset the value
         }
@@ -639,15 +640,16 @@ fun HomeScreen(
 
         val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         val isEditorial = com.ikyvortex.vortexmusic.ui.theme.LocalAppVisualStyle.current == "EDITORIAL"
-        val greetingText = remember {
+        val greetingResId = remember {
             val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
             when (hour) {
-                in 4..10 -> "Selamat pagi"
-                in 11..14 -> "Selamat siang"
-                in 15..17 -> "Selamat sore"
-                else -> "Selamat malam"
+                in 4..10 -> R.string.greeting_morning
+                in 11..14 -> R.string.greeting_afternoon
+                in 15..17 -> R.string.greeting_evening
+                else -> R.string.greeting_night
             }
         }
+        val greetingText = stringResource(greetingResId)
         var fallbackMoodChip by remember { mutableStateOf<String?>(null) }
 
         val compactGridItems = remember(
@@ -984,7 +986,7 @@ fun HomeScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                         Text(
-                                            text = if (item.isActive) "Sedang Diputar" else "Baru Saja Diputar",
+                                            text = if (item.isActive) stringResource(R.string.now_playing) else stringResource(R.string.recently_played),
                                             color = Color.White.copy(alpha = 0.76f),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
@@ -1005,7 +1007,7 @@ fun HomeScreen(
                                     ) {
                                         Icon(
                                             painter = painterResource(if (item.isActive && isPlaying) R.drawable.pause else R.drawable.play),
-                                            contentDescription = "Putar",
+                                            contentDescription = stringResource(R.string.play),
                                             tint = Color.White,
                                             modifier = Modifier.size(19.dp)
                                         )
@@ -1062,7 +1064,7 @@ fun HomeScreen(
                                 verticalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Wrapped & Mix",
+                                    text = stringResource(R.string.wrapped_and_mix),
                                     color = bentoFg,
                                     fontSize = 14.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
@@ -1108,7 +1110,7 @@ fun HomeScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Dengar\nKilas Balikmu",
+                                        text = stringResource(R.string.listen_your_recap),
                                         color = bentoSub,
                                         fontSize = 11.5.sp,
                                         lineHeight = 14.sp,
@@ -1123,7 +1125,7 @@ fun HomeScreen(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.play),
-                                            contentDescription = "Buka Wrapped",
+                                            contentDescription = stringResource(R.string.open_wrapped),
                                             tint = bentoFg,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -1227,14 +1229,14 @@ fun HomeScreen(
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
                                         Text(
-                                            text = "Streak",
+                                            text = stringResource(R.string.streak_label),
                                             color = bentoSub,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Medium,
                                             maxLines = 1
                                         )
                                         Text(
-                                            text = "${streakState.currentStreak} Hari",
+                                            text = stringResource(R.string.streak_days_count, streakState.currentStreak),
                                             color = bentoFg,
                                             fontSize = 14.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
@@ -1268,13 +1270,18 @@ fun HomeScreen(
                                 .animateItem()
                         )
                     } else {
-                        val defaultMoodChips = remember {
+                        val moodRelax = stringResource(R.string.mood_relax)
+                        val moodHappy = stringResource(R.string.mood_happy)
+                        val moodEnergize = stringResource(R.string.mood_energize)
+                        val moodCommute = stringResource(R.string.mood_commute)
+                        val moodFocus = stringResource(R.string.mood_focus)
+                        val defaultMoodChips = remember(moodRelax, moodHappy, moodEnergize, moodCommute, moodFocus) {
                             listOf(
-                                "Bersantai" to "Bersantai",
-                                "Senang" to "Senang",
-                                "Mengisi energi" to "Mengisi energi",
-                                "Perjalanan" to "Perjalanan",
-                                "Fokus" to "Fokus"
+                                "relax" to moodRelax,
+                                "happy" to moodHappy,
+                                "energize" to moodEnergize,
+                                "commute" to moodCommute,
+                                "focus" to moodFocus
                             )
                         }
                         ChipsRow(

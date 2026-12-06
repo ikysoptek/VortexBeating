@@ -79,6 +79,7 @@ import com.ikyvortex.vortexmusic.R
 import com.ikyvortex.vortexmusic.constants.AccountChannelHandleKey
 import com.ikyvortex.vortexmusic.constants.AccountEmailKey
 import com.ikyvortex.vortexmusic.constants.AccountNameKey
+import com.ikyvortex.vortexmusic.constants.AppLanguageKey
 import com.ikyvortex.vortexmusic.constants.DataSyncIdKey
 import com.ikyvortex.vortexmusic.constants.InnerTubeCookieKey
 import com.ikyvortex.vortexmusic.constants.LockscreenLyricsEnabledKey
@@ -88,12 +89,15 @@ import com.ikyvortex.vortexmusic.constants.VisitorDataKey
 import com.ikyvortex.vortexmusic.constants.YtmSyncKey
 import com.ikyvortex.vortexmusic.notifications.NewReleaseNotificationScheduler
 import com.ikyvortex.vortexmusic.service.LockscreenLyricsBridge
+import com.ikyvortex.vortexmusic.ui.component.AppLanguageDialog
 import com.ikyvortex.vortexmusic.ui.component.IconButton
 import com.ikyvortex.vortexmusic.ui.component.InfoLabel
 import com.ikyvortex.vortexmusic.ui.component.Material3SettingsGroup
 import com.ikyvortex.vortexmusic.ui.component.Material3SettingsItem
 import com.ikyvortex.vortexmusic.ui.component.TextFieldDialog
 import com.ikyvortex.vortexmusic.ui.utils.backToMain
+import com.ikyvortex.vortexmusic.utils.AppLanguage
+import com.ikyvortex.vortexmusic.utils.AppLanguageManager
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import com.ikyvortex.vortexmusic.viewmodels.AccountSettingsViewModel
 import com.ikyvortex.vortexmusic.viewmodels.HomeViewModel
@@ -153,7 +157,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
             title = { Text(stringResource(R.string.action_logout)) },
-            text = { Text("Apakah Anda yakin ingin keluar dari akun Vortex Music?") },
+            text = { Text(stringResource(R.string.logout_confirm_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -169,7 +173,7 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
@@ -387,7 +391,7 @@ private fun toggleLockscreenLyricsWithPermissionCheck(
     if (enable && !LockscreenLyricsBridge.isAccessibilityServiceEnabled(context)) {
         Toast.makeText(
             context,
-            "Aktifkan 'Vortex Music - Lirik Layar Kunci' di menu Aksesibilitas HP",
+            context.getString(R.string.lockscreen_lyrics_enable_accessibility_toast),
             Toast.LENGTH_LONG
         ).show()
         runCatching {
@@ -478,8 +482,8 @@ private fun GeneralSettingsContent(
                     val subtitle = when {
                         isLoggedIn && accountEmail.isNotEmpty() -> accountEmail
                         isLoggedIn && accountChannelHandle.isNotEmpty() -> accountChannelHandle
-                        isLoggedIn -> "Akun Aktif"
-                        else -> "Masuk akun"
+                        isLoggedIn -> stringResource(R.string.account_active)
+                        else -> stringResource(R.string.sign_in_account)
                     }
                     Text(
                         text = subtitle,
@@ -522,7 +526,7 @@ private fun GeneralSettingsContent(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Developer",
+                        text = stringResource(R.string.developer),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -556,6 +560,14 @@ private fun GeneralSettingsContent(
     Spacer(modifier = Modifier.height(10.dp))
 
     var showDynamicIslandDialog by rememberSaveable { mutableStateOf(false) }
+    var showAppLanguageDialog by rememberSaveable { mutableStateOf(false) }
+    val (appLanguageCode, onAppLanguageCodeChange) = rememberPreference(
+        key = AppLanguageKey,
+        defaultValue = AppLanguage.DEFAULT.code,
+    )
+    val currentAppLanguage = remember(appLanguageCode) {
+        AppLanguage.fromCode(appLanguageCode)
+    }
     val (dynamicIslandEnabled, _) = rememberPreference(
         com.ikyvortex.vortexmusic.constants.DynamicIslandEnabledKey,
         defaultValue = false
@@ -574,6 +586,39 @@ private fun GeneralSettingsContent(
             onDismiss = { showDynamicIslandDialog = false }
         )
     }
+
+    if (showAppLanguageDialog) {
+        AppLanguageDialog(
+            currentLanguage = currentAppLanguage,
+            onSelect = { selectedLanguage ->
+                showAppLanguageDialog = false
+                if (selectedLanguage != currentAppLanguage) {
+                    AppLanguageManager.changeLanguage(
+                        context = context,
+                        language = selectedLanguage,
+                        onPersistDataStore = onAppLanguageCodeChange,
+                    )
+                }
+            },
+            onDismiss = { showAppLanguageDialog = false },
+        )
+    }
+
+    Material3SettingsGroup(
+        title = stringResource(R.string.app_language),
+        items = listOf(
+            Material3SettingsItem(
+                icon = painterResource(R.drawable.language),
+                title = { Text(stringResource(R.string.app_language)) },
+                description = {
+                    Text("${currentAppLanguage.nativeName} • ${stringResource(R.string.app_language_desc)}")
+                },
+                onClick = { showAppLanguageDialog = true }
+            )
+        )
+    )
+
+    Spacer(modifier = Modifier.height(10.dp))
 
     Card(
         modifier = Modifier
@@ -618,15 +663,15 @@ private fun GeneralSettingsContent(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 val modeName = when (dynamicIslandMode) {
-                    com.ikyvortex.vortexmusic.constants.DynamicIslandMode.BOLA -> "Bola"
-                    com.ikyvortex.vortexmusic.constants.DynamicIslandMode.KECIL -> "Kecil"
-                    com.ikyvortex.vortexmusic.constants.DynamicIslandMode.SEDANG -> "Sedang"
+                    com.ikyvortex.vortexmusic.constants.DynamicIslandMode.BOLA -> stringResource(R.string.dynamic_island_mode_ball)
+                    com.ikyvortex.vortexmusic.constants.DynamicIslandMode.KECIL -> stringResource(R.string.dynamic_island_mode_small)
+                    com.ikyvortex.vortexmusic.constants.DynamicIslandMode.SEDANG -> stringResource(R.string.dynamic_island_mode_medium)
                 }
                 Text(
                     text = if (dynamicIslandEnabled) {
-                        "Aktif • Mode $modeName & Kostumisasi Warna"
+                        stringResource(R.string.dynamic_island_active_desc, modeName)
                     } else {
-                        "Nonaktif • Ketuk untuk aktifkan & atur tampilan"
+                        stringResource(R.string.dynamic_island_inactive_desc)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -640,7 +685,7 @@ private fun GeneralSettingsContent(
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text(
-                    text = if (dynamicIslandEnabled) "Atur" else "Aktifkan",
+                    text = if (dynamicIslandEnabled) stringResource(R.string.action_configure) else stringResource(R.string.enable),
                     maxLines = 1,
                     softWrap = false
                 )
@@ -653,17 +698,17 @@ private fun GeneralSettingsContent(
     val isServiceActive = LockscreenLyricsBridge.isAccessibilityServiceEnabled(context)
 
     Material3SettingsGroup(
-        title = "Layar Kunci",
+        title = stringResource(R.string.lockscreen_section_title),
         items = listOf(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.lyrics),
-                title = { Text("Lirik di Layar Kunci") },
+                title = { Text(stringResource(R.string.lockscreen_lyrics_title)) },
                 description = {
                     Text(
                         when {
-                            lockscreenLyricsEnabled && isServiceActive -> "Aktif • Lirik berjalan otomatis tampil saat layar HP terkunci"
-                            lockscreenLyricsEnabled && !isServiceActive -> "Izin Aksesibilitas belum aktif • Ketuk untuk buka setelan"
-                            else -> "Nonaktif • Tampilkan lirik bergerak mengikuti lagu di layar kunci"
+                            lockscreenLyricsEnabled && isServiceActive -> stringResource(R.string.lockscreen_lyrics_active_desc)
+                            lockscreenLyricsEnabled && !isServiceActive -> stringResource(R.string.lockscreen_lyrics_permission_desc)
+                            else -> stringResource(R.string.lockscreen_lyrics_inactive_desc)
                         }
                     )
                 },
@@ -790,13 +835,13 @@ private fun GeneralSettingsContent(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.discord),
                 title = { Text(stringResource(R.string.discord_integration)) },
-                description = { Text("Tampilkan aktivitas lagu di profil Discord") },
+                description = { Text(stringResource(R.string.discord_integration_desc)) },
                 onClick = { navController.navigate("settings/integrations/discord") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.music_note),
                 title = { Text(stringResource(R.string.lastfm_integration)) },
-                description = { Text("Scrobble otomatis lagu yang Anda dengarkan") },
+                description = { Text(stringResource(R.string.lastfm_integration_desc)) },
                 onClick = { navController.navigate("settings/integrations/lastfm") }
             ),
             Material3SettingsItem(
@@ -808,7 +853,7 @@ private fun GeneralSettingsContent(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.integration),
                 title = { Text(stringResource(R.string.integrations)) },
-                description = { Text("Kelola semua koneksi dan integrasi pihak ketiga") },
+                description = { Text(stringResource(R.string.integrations_manage_desc)) },
                 onClick = { navController.navigate("settings/integrations") }
             )
         )
@@ -821,6 +866,14 @@ private fun AppearanceSettingsContent(
 ) {
     val context = LocalContext.current
     var showDynamicIslandDialog by rememberSaveable { mutableStateOf(false) }
+    var showAppLanguageDialog by rememberSaveable { mutableStateOf(false) }
+    val (appLanguageCode, onAppLanguageCodeChange) = rememberPreference(
+        key = AppLanguageKey,
+        defaultValue = AppLanguage.DEFAULT.code,
+    )
+    val currentAppLanguage = remember(appLanguageCode) {
+        AppLanguage.fromCode(appLanguageCode)
+    }
     val (dynamicIslandEnabled, _) = rememberPreference(
         com.ikyvortex.vortexmusic.constants.DynamicIslandEnabledKey,
         defaultValue = false
@@ -840,6 +893,39 @@ private fun AppearanceSettingsContent(
         )
     }
 
+    if (showAppLanguageDialog) {
+        AppLanguageDialog(
+            currentLanguage = currentAppLanguage,
+            onSelect = { selectedLanguage ->
+                showAppLanguageDialog = false
+                if (selectedLanguage != currentAppLanguage) {
+                    AppLanguageManager.changeLanguage(
+                        context = context,
+                        language = selectedLanguage,
+                        onPersistDataStore = onAppLanguageCodeChange,
+                    )
+                }
+            },
+            onDismiss = { showAppLanguageDialog = false },
+        )
+    }
+
+    Material3SettingsGroup(
+        title = stringResource(R.string.app_language),
+        items = listOf(
+            Material3SettingsItem(
+                icon = painterResource(R.drawable.language),
+                title = { Text(stringResource(R.string.app_language)) },
+                description = {
+                    Text("${currentAppLanguage.nativeName} • ${stringResource(R.string.app_language_desc)}")
+                },
+                onClick = { showAppLanguageDialog = true }
+            )
+        )
+    )
+
+    Spacer(modifier = Modifier.height(10.dp))
+
     Material3SettingsGroup(
         title = stringResource(R.string.settings_section_ui),
         items = listOf(
@@ -848,15 +934,15 @@ private fun AppearanceSettingsContent(
                 title = { Text("Dynamic Island") },
                 description = {
                     val modeLabel = when (dynamicIslandMode) {
-                        com.ikyvortex.vortexmusic.constants.DynamicIslandMode.BOLA -> "Bola"
-                        com.ikyvortex.vortexmusic.constants.DynamicIslandMode.KECIL -> "Kecil"
-                        com.ikyvortex.vortexmusic.constants.DynamicIslandMode.SEDANG -> "Sedang"
+                        com.ikyvortex.vortexmusic.constants.DynamicIslandMode.BOLA -> stringResource(R.string.dynamic_island_mode_ball)
+                        com.ikyvortex.vortexmusic.constants.DynamicIslandMode.KECIL -> stringResource(R.string.dynamic_island_mode_small)
+                        com.ikyvortex.vortexmusic.constants.DynamicIslandMode.SEDANG -> stringResource(R.string.dynamic_island_mode_medium)
                     }
                     Text(
                         if (dynamicIslandEnabled) {
-                            "Aktif • Mode $modeLabel & Kostumisasi Warna"
+                            stringResource(R.string.dynamic_island_active_desc, modeLabel)
                         } else {
-                            "Nonaktif (Ketuk untuk mengaktifkan Mode Bola / Kecil / Sedang & Kostumisasi Warna)"
+                            stringResource(R.string.dynamic_island_inactive_detail_desc)
                         }
                     )
                 },
@@ -864,11 +950,11 @@ private fun AppearanceSettingsContent(
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.lyrics),
-                title = { Text("Lirik di Layar Kunci") },
+                title = { Text(stringResource(R.string.lockscreen_lyrics_title)) },
                 description = {
                     Text(
-                        if (lockscreenLyricsEnabled) "Aktif • Lirik bergerak mengikuti lagu di layar kunci"
-                        else "Nonaktif • Ketuk sakelar untuk menampilkan lirik di layar kunci"
+                        if (lockscreenLyricsEnabled) stringResource(R.string.lockscreen_lyrics_active_short)
+                        else stringResource(R.string.lockscreen_lyrics_inactive_short)
                     )
                 },
                 trailingContent = {
@@ -894,7 +980,7 @@ private fun AppearanceSettingsContent(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.palette),
                 title = { Text(stringResource(R.string.appearance)) },
-                description = { Text("Tema, tata letak, gaya visual, dan pemutar mini") },
+                description = { Text(stringResource(R.string.appearance_settings_desc)) },
                 onClick = { navController.navigate("settings/appearance") }
             ),
             Material3SettingsItem(
@@ -933,7 +1019,7 @@ private fun PlayerContentSettingsContent(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.play),
                 title = { Text(stringResource(R.string.player_and_audio)) },
-                description = { Text("Crossfade, kualitas audio, normalisasi volume, dan kontrol pemutar") },
+                description = { Text(stringResource(R.string.player_audio_settings_desc)) },
                 onClick = { navController.navigate("settings/player") }
             ),
             Material3SettingsItem(
@@ -942,7 +1028,11 @@ private fun PlayerContentSettingsContent(
                 description = {
                     Text(
                         if (crossfadeEnabled) {
-                            "Aktif (${crossfadeDuration.toInt()} detik) • ${stringResource(R.string.crossfade_desc)}"
+                            stringResource(
+                                R.string.crossfade_active_desc,
+                                crossfadeDuration.toInt(),
+                                stringResource(R.string.crossfade_desc)
+                            )
                         } else {
                             stringResource(R.string.crossfade_desc)
                         }
@@ -953,13 +1043,13 @@ private fun PlayerContentSettingsContent(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.language),
                 title = { Text(stringResource(R.string.content)) },
-                description = { Text("Bahasa konten, lokasi, dan prioritas penyedia lirik") },
+                description = { Text(stringResource(R.string.content_settings_desc)) },
                 onClick = { navController.navigate("settings/content") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.translate),
                 title = { Text(stringResource(R.string.ai_lyrics_translation)) },
-                description = { Text("Terjemahan lirik otomatis multibahasa menggunakan AI") },
+                description = { Text(stringResource(R.string.ai_lyrics_settings_desc)) },
                 onClick = { navController.navigate("settings/ai") }
             )
         )
@@ -976,19 +1066,19 @@ private fun PrivacyStorageSettingsContent(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.security),
                 title = { Text(stringResource(R.string.privacy)) },
-                description = { Text("Riwayat pemutaran, pencarian, dan analitik") },
+                description = { Text(stringResource(R.string.privacy_settings_desc)) },
                 onClick = { navController.navigate("settings/privacy") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.storage),
                 title = { Text(stringResource(R.string.storage)) },
-                description = { Text("Penyimpanan cache audio, gambar, dan unduhan") },
+                description = { Text(stringResource(R.string.storage_settings_desc)) },
                 onClick = { navController.navigate("settings/storage") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.restore),
                 title = { Text(stringResource(R.string.backup_restore)) },
-                description = { Text("Cadangkan dan pulihkan data, pengaturan, atau daftar putar") },
+                description = { Text(stringResource(R.string.backup_restore_settings_desc)) },
                 onClick = { navController.navigate("settings/backup_restore") }
             )
         )
@@ -1010,7 +1100,7 @@ private fun SystemSettingsContent(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.link),
                         title = { Text(stringResource(R.string.default_links)) },
-                        description = { Text("Buka tautan YouTube Music secara otomatis di aplikasi") },
+                        description = { Text(stringResource(R.string.default_links_desc)) },
                         onClick = {
                             try {
                                 val intent = Intent(
@@ -1034,15 +1124,15 @@ private fun SystemSettingsContent(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.update),
                     title = { Text(stringResource(R.string.updater)) },
-                    description = { Text("Periksa pembaruan versi terbaru aplikasi") },
+                    description = { Text(stringResource(R.string.updater_settings_desc)) },
                     onClick = { navController.navigate("settings/updater") }
                 )
             )
             add(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.info),
-                    title = { Text("Developer & Tentang") },
-                    description = { Text("ɪᴋʏ ᴠᴏʀᴛᴇx | 技術者 • Profil & Kontak Resmi") },
+                    title = { Text(stringResource(R.string.developer_and_about)) },
+                    description = { Text(stringResource(R.string.developer_and_about_desc)) },
                     onClick = { navController.navigate("settings/about") }
                 )
             )

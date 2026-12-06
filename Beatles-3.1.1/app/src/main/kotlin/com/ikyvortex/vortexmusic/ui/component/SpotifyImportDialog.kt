@@ -76,6 +76,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -197,7 +198,7 @@ fun SpotifyImportDialog(
 
     fun triggerFetch(targetUrl: String) {
         if (targetUrl.isBlank()) {
-            fetchError = "Masukkan link Spotify terlebih dahulu"
+            fetchError = context.getString(R.string.spotify_enter_link_error)
             return
         }
         isFetchingPlaylist = true
@@ -212,7 +213,7 @@ fun SpotifyImportDialog(
                 selectedTrackIndices.clear()
                 selectedTrackIndices.addAll(data.tracks.indices)
             }.onFailure { err ->
-                fetchError = err.message ?: "Gagal mengambil data dari Spotify"
+                fetchError = err.message ?: context.getString(R.string.spotify_fetch_error)
             }
         }
     }
@@ -298,13 +299,13 @@ fun SpotifyImportDialog(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Import dari Spotify",
+                                text = stringResource(R.string.spotify_import_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isDark) Color.White else Color.Black
                             )
                             Text(
-                                text = "Masukkan link Playlist, Album, atau Lagu Spotify",
+                                text = stringResource(R.string.spotify_import_subtitle),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
                             )
@@ -320,7 +321,7 @@ fun SpotifyImportDialog(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.close),
-                                    contentDescription = "Tutup",
+                                    contentDescription = stringResource(R.string.close),
                                     tint = if (isDark) Color.White.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.7f),
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -351,7 +352,7 @@ fun SpotifyImportDialog(
                                             urlInput = it
                                             fetchError = null
                                         },
-                                        label = { Text("URL Spotify") },
+                                        label = { Text(stringResource(R.string.spotify_url_label)) },
                                         placeholder = { Text("https://open.spotify.com/playlist/...") },
                                         singleLine = true,
                                         enabled = !isFetchingPlaylist,
@@ -366,7 +367,7 @@ fun SpotifyImportDialog(
                                                 IconButton(onClick = { urlInput = "" }) {
                                                     Icon(
                                                         painter = painterResource(R.drawable.close),
-                                                        contentDescription = "Hapus",
+                                                        contentDescription = stringResource(R.string.delete),
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                 }
@@ -399,7 +400,7 @@ fun SpotifyImportDialog(
                                                     } else {
                                                         Toast.makeText(
                                                             context,
-                                                            "Clipboard kosong",
+                                                            context.getString(R.string.spotify_clipboard_empty),
                                                             Toast.LENGTH_SHORT
                                                         ).show()
                                                     }
@@ -418,7 +419,7 @@ fun SpotifyImportDialog(
                                                 )
                                                 Spacer(Modifier.width(6.dp))
                                                 Text(
-                                                    text = "Tempel dari Clipboard",
+                                                    text = stringResource(R.string.spotify_paste_clipboard),
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = SpotifyGreen
@@ -427,7 +428,7 @@ fun SpotifyImportDialog(
                                         }
 
                                         Text(
-                                            text = "Mendukung Playlist Publik",
+                                            text = stringResource(R.string.spotify_supports_public),
                                             fontSize = 11.sp,
                                             color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
                                         )
@@ -465,7 +466,7 @@ fun SpotifyImportDialog(
                                                 .weight(1f)
                                                 .height(48.dp)
                                         ) {
-                                            Text("Batal", fontWeight = FontWeight.SemiBold)
+                                            Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
                                         }
 
                                         Button(
@@ -488,9 +489,9 @@ fun SpotifyImportDialog(
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                                 Spacer(Modifier.width(8.dp))
-                                                Text("Memuat...", fontWeight = FontWeight.Bold)
+                                                Text(stringResource(R.string.spotify_loading), fontWeight = FontWeight.Bold)
                                             } else {
-                                                Text("Cari Playlist", fontWeight = FontWeight.Bold)
+                                                Text(stringResource(R.string.spotify_find_playlist), fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }
@@ -561,7 +562,7 @@ fun SpotifyImportDialog(
                                                     color = SpotifyGreen.copy(alpha = 0.18f)
                                                 ) {
                                                     Text(
-                                                        text = "${data.tracks.size} Lagu ditemukan",
+                                                        text = stringResource(R.string.spotify_songs_found, data.tracks.size),
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = SpotifyGreen,
@@ -576,7 +577,7 @@ fun SpotifyImportDialog(
                                                     fetchError = null
                                                 }
                                             ) {
-                                                Text("Ganti", fontSize = 12.sp, color = SpotifyGreen)
+                                                Text(stringResource(R.string.spotify_change_url), fontSize = 12.sp, color = SpotifyGreen)
                                             }
                                         }
                                     }
@@ -587,7 +588,7 @@ fun SpotifyImportDialog(
                                     OutlinedTextField(
                                         value = customPlaylistName,
                                         onValueChange = { customPlaylistName = it },
-                                        label = { Text("Nama Playlist di Pustaka") },
+                                        label = { Text(stringResource(R.string.spotify_playlist_name_label)) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(14.dp),
                                         colors = OutlinedTextFieldDefaults.colors(
@@ -608,7 +609,7 @@ fun SpotifyImportDialog(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "Daftar Lagu (${selectedTrackIndices.size}/${data.tracks.size} dipilih)",
+                                            text = stringResource(R.string.spotify_track_list_selected, selectedTrackIndices.size, data.tracks.size),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)
@@ -625,7 +626,7 @@ fun SpotifyImportDialog(
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
                                             Text(
-                                                text = if (allSelected) "Hapus Pilihan" else "Pilih Semua",
+                                                text = if (allSelected) stringResource(R.string.spotify_deselect_all) else stringResource(R.string.spotify_select_all),
                                                 fontSize = 12.sp,
                                                 color = SpotifyGreen,
                                                 fontWeight = FontWeight.SemiBold
@@ -729,7 +730,7 @@ fun SpotifyImportDialog(
                                                 .weight(1f)
                                                 .height(48.dp)
                                         ) {
-                                            Text("Batal", fontWeight = FontWeight.SemiBold)
+                                            Text(stringResource(R.string.cancel), fontWeight = FontWeight.SemiBold)
                                         }
 
                                         Button(
@@ -745,7 +746,7 @@ fun SpotifyImportDialog(
                                                     totalCount = chosenTracks.size,
                                                     matchedCount = 0,
                                                     failedCount = 0,
-                                                    currentTrackTitle = "Menyiapkan pencarian lagu..."
+                                                    currentTrackTitle = context.getString(R.string.spotify_preparing_search)
                                                 )
 
                                                 activeJob = scope.launch {
@@ -762,7 +763,7 @@ fun SpotifyImportDialog(
                                                     res.onSuccess { summary ->
                                                         importSummary = summary
                                                     }.onFailure { err ->
-                                                        fetchError = err.message ?: "Gagal mengimport lagu"
+                                                        fetchError = err.message ?: context.getString(R.string.spotify_import_error)
                                                         playlistData = null
                                                     }
                                                 }
@@ -779,7 +780,7 @@ fun SpotifyImportDialog(
                                                 .testTag("spotify_start_import_button")
                                         ) {
                                             Text(
-                                                text = "Import ${selectedTrackIndices.size} Lagu",
+                                                text = stringResource(R.string.spotify_import_n_songs, selectedTrackIndices.size),
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -810,7 +811,7 @@ fun SpotifyImportDialog(
                                     Spacer(Modifier.height(18.dp))
 
                                     Text(
-                                        text = "Mencocokkan & Mengimport Lagu...",
+                                        text = stringResource(R.string.spotify_importing_title),
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -818,7 +819,7 @@ fun SpotifyImportDialog(
                                     Spacer(Modifier.height(6.dp))
 
                                     Text(
-                                        text = prog?.currentTrackTitle ?: "Memproses...",
+                                        text = prog?.currentTrackTitle ?: stringResource(R.string.processing),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
                                         maxLines = 1,
@@ -846,12 +847,12 @@ fun SpotifyImportDialog(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            text = "${prog?.processedCount ?: 0} / ${prog?.totalCount ?: 0} lagu",
+                                            text = stringResource(R.string.spotify_progress_songs, prog?.processedCount ?: 0, prog?.totalCount ?: 0),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
-                                            text = "Berhasil: ${prog?.matchedCount ?: 0}",
+                                            text = stringResource(R.string.spotify_progress_matched, prog?.matchedCount ?: 0),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = SpotifyGreen,
                                             fontWeight = FontWeight.Bold
@@ -887,7 +888,7 @@ fun SpotifyImportDialog(
                                     Spacer(Modifier.height(14.dp))
 
                                     Text(
-                                        text = "Playlist Berhasil Diimport!",
+                                        text = stringResource(R.string.spotify_import_success_title),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -895,7 +896,7 @@ fun SpotifyImportDialog(
                                     Spacer(Modifier.height(6.dp))
 
                                     Text(
-                                        text = "\"${summary.playlistName}\"\n${summary.matchedCount} dari ${summary.totalRequested} lagu berhasil ditambahkan ke Pustaka.",
+                                        text = stringResource(R.string.spotify_import_success_desc, summary.playlistName, summary.matchedCount, summary.totalRequested),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569),
                                         textAlign = TextAlign.Center
@@ -904,7 +905,7 @@ fun SpotifyImportDialog(
                                     if (summary.failedTracks.isNotEmpty()) {
                                         Spacer(Modifier.height(10.dp))
                                         Text(
-                                            text = "${summary.failedTracks.size} lagu tidak ditemukan kecocokannya.",
+                                            text = stringResource(R.string.spotify_import_failed_count, summary.failedTracks.size),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
                                         )
@@ -923,7 +924,7 @@ fun SpotifyImportDialog(
                                                 .weight(1f)
                                                 .height(48.dp)
                                         ) {
-                                            Text("Tutup", fontWeight = FontWeight.SemiBold)
+                                            Text(stringResource(R.string.close), fontWeight = FontWeight.SemiBold)
                                         }
 
                                         if (onPlaylistImported != null && summary.matchedCount > 0) {
@@ -942,7 +943,7 @@ fun SpotifyImportDialog(
                                                     .height(48.dp)
                                                     .testTag("spotify_open_playlist_button")
                                             ) {
-                                                Text("Buka Playlist", fontWeight = FontWeight.Bold)
+                                                Text(stringResource(R.string.spotify_open_playlist), fontWeight = FontWeight.Bold)
                                             }
                                         }
                                     }

@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -98,7 +99,7 @@ fun LoginScreen(
     fun handleGoogleSignIn() {
         val activity = context.findActivity()
         if (activity == null) {
-            statusMessage = "Tidak dapat membuka pemilih akun Google."
+            statusMessage = context.getString(R.string.login_google_picker_error)
             return
         }
         scope.launch {
@@ -107,12 +108,12 @@ fun LoginScreen(
             GoogleAuthManager.signIn(activity)
                 .onSuccess { profile ->
                     GoogleAuthManager.saveSession(context.applicationContext, profile)
-                    Toast.makeText(context, "Berhasil masuk sebagai ${profile.name}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.login_success_as, profile.name), Toast.LENGTH_SHORT).show()
                     if (navController.previousBackStackEntry != null) {
                         navController.navigateUp()
                     }
                 }
-                .onFailure { statusMessage = it.message ?: "Login gagal. Coba lagi." }
+                .onFailure { statusMessage = it.message ?: context.getString(R.string.login_failed_retry) }
             isLoading = false
         }
     }
@@ -208,7 +209,7 @@ fun LoginScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "STREAMING MUSIK TANPA BATAS",
+                text = stringResource(R.string.login_tagline),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 2.sp,
@@ -278,7 +279,7 @@ fun LoginScreen(
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = "Masuk dengan Google",
+                                text = stringResource(R.string.login_with_google),
                                 color = Color(0xFF0F172A),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
@@ -291,7 +292,7 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(30.dp))
 
             Text(
-                text = "Butuh bantuan?",
+                text = stringResource(R.string.login_need_help),
                 fontSize = 12.sp,
                 color = TextMuted,
                 fontWeight = FontWeight.Medium

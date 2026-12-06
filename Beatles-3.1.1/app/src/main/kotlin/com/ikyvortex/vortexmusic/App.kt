@@ -36,6 +36,8 @@ import com.ikyvortex.vortexmusic.extensions.toEnum
 import com.ikyvortex.vortexmusic.extensions.toInetSocketAddress
 import com.ikyvortex.vortexmusic.notifications.NewReleaseNotificationChecker
 import com.ikyvortex.vortexmusic.notifications.NewReleaseNotificationScheduler
+import com.ikyvortex.vortexmusic.utils.AppLanguage
+import com.ikyvortex.vortexmusic.utils.AppLanguageManager
 import com.ikyvortex.vortexmusic.utils.CrashHandler
  import com.ikyvortex.vortexmusic.utils.dataStore
  import com.ikyvortex.vortexmusic.utils.reportException
@@ -70,6 +72,10 @@ class App : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var database: MusicDatabase
 
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLanguageManager.wrapContext(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -77,16 +83,9 @@ class App : Application(), SingletonImageLoader.Factory {
         // Install crash handler first
         CrashHandler.install(this)
         
-        // Enforce 100% Bahasa Indonesia
-        val indonesianLocale = Locale("id", "ID")
-        Locale.setDefault(indonesianLocale)
-        val config = resources.configuration
-        config.setLocale(indonesianLocale)
-        @Suppress("DEPRECATION")
-        resources.updateConfiguration(config, resources.displayMetrics)
-        androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
-            androidx.core.os.LocaleListCompat.forLanguageTags("id-ID")
-        )
+        // Apply saved app language (defaults to Bahasa Indonesia)
+        val savedLanguage = AppLanguageManager.getSavedLanguage(this)
+        AppLanguageManager.applyOnAppStart(this, savedLanguage)
 
         Timber.plant(Timber.DebugTree())
 
@@ -105,12 +104,24 @@ class App : Application(), SingletonImageLoader.Factory {
 
     private suspend fun initializeSettings() {
         val settings = dataStore.data.first()
-        val indonesianLocale = Locale("id", "ID")
-        Locale.setDefault(indonesianLocale)
+        val storedCode = settings[AppLanguageKey]
+        val appLanguage = if (!storedCode.isNullOrBlank()) {
+            AppLanguage.fromCode(storedCode).also { lang ->
+                if (!AppLanguageManager.hasSavedLanguage(this) || AppLanguageManager.getSavedLanguage(this) != lang) {
+                    AppLanguageManager.saveLanguageSync(this, lang)
+                    AppLanguageManager.applyResourcesOnly(this, lang)
+                }
+            }
+        } else {
+            AppLanguageManager.getSavedLanguage(this).also { lang ->
+                dataStore.edit { it[AppLanguageKey] = lang.code }
+            }
+        }
+        Locale.setDefault(appLanguage.toLocale())
 
         YouTube.locale = YouTubeLocale(
             gl = settings[ContentCountryKey]?.takeIf { it != SYSTEM_DEFAULT } ?: "ID",
-            hl = "id"
+            hl = appLanguage.code
         )
 
 

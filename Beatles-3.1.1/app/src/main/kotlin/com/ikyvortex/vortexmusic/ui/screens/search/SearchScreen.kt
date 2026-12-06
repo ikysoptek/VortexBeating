@@ -207,8 +207,8 @@ fun SearchScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf(
-                            SearchSource.ONLINE to "Online",
-                            SearchSource.LOCAL to "Pustaka"
+                            SearchSource.ONLINE to stringResource(R.string.search_source_online),
+                            SearchSource.LOCAL to stringResource(R.string.search_source_library)
                         ).forEach { (source, label) ->
                             val selected = searchSource == source
                             val tabBg by animateColorAsState(

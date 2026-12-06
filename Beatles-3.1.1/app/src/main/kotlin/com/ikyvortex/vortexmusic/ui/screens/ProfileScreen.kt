@@ -94,6 +94,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -154,7 +155,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 private fun formatDotNumber(value: Int): String {
-    return NumberFormat.getIntegerInstance(Locale("id", "ID")).format(value)
+    return NumberFormat.getIntegerInstance(Locale.getDefault()).format(value)
 }
 
 private suspend fun copyPickedMediaToInternalFile(
@@ -257,7 +258,7 @@ fun ProfileScreen(
                     )
                     Toast.makeText(
                         context,
-                        if (saved.second) "Banner video berhasil dipasang!" else "Banner foto berhasil dipasang!",
+                        if (saved.second) context.getString(R.string.profile_banner_video_applied) else context.getString(R.string.profile_banner_photo_applied),
                         Toast.LENGTH_SHORT
                     ).show()
                 } else {
@@ -276,7 +277,7 @@ fun ProfileScreen(
                 val ok = MusicJourneyManager.exportAllStatsToUri(context, uri)
                 Toast.makeText(
                     context,
-                    if (ok) "Semua statistik berhasil dicadangkan ke file!" else "Gagal mencadangkan statistik",
+                    if (ok) context.getString(R.string.profile_stats_export_success) else context.getString(R.string.profile_stats_export_failed),
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -291,7 +292,7 @@ fun ProfileScreen(
                 val ok = MusicJourneyManager.importAllStatsFromUri(context, uri)
                 Toast.makeText(
                     context,
-                    if (ok) "Semua statistik berhasil dipulihkan dari file!" else "File cadangan statistik tidak valid",
+                    if (ok) context.getString(R.string.profile_stats_import_success) else context.getString(R.string.profile_stats_import_failed),
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -429,7 +430,7 @@ fun ProfileScreen(
                     ) {
                         ProfileWaveformLogoIcon(modifier = Modifier.size(32.dp))
                         Text(
-                            text = "Profil",
+                            text = stringResource(R.string.profile),
                             fontSize = 24.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
@@ -453,7 +454,7 @@ fun ProfileScreen(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.history),
-                                contentDescription = "Riwayat & Fitur Cepat",
+                                contentDescription = stringResource(R.string.profile_quick_tools_cd),
                                 tint = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.9f),
                                 modifier = Modifier.size(19.dp)
                             )
@@ -484,7 +485,7 @@ fun ProfileScreen(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.share),
-                                contentDescription = "Bagikan Gambar Statistik Profil",
+                                contentDescription = stringResource(R.string.profile_share_stats_cd),
                                 tint = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
                                 modifier = Modifier.size(19.dp)
                             )
@@ -601,7 +602,7 @@ fun ProfileScreen(
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = if (localBannerUri.isBlank()) "Banner Foto/Video" else if (localBannerIsVideo) "Ganti Video" else "Ganti Banner",
+                                    text = if (localBannerUri.isBlank()) stringResource(R.string.profile_banner_photo_video) else if (localBannerIsVideo) stringResource(R.string.profile_change_video) else stringResource(R.string.profile_change_banner),
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color.White
@@ -671,7 +672,7 @@ fun ProfileScreen(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.edit),
-                                    contentDescription = "Edit Profil",
+                                    contentDescription = stringResource(R.string.profile_edit_title),
                                     tint = Color.White,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -734,7 +735,7 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.height(5.dp))
 
                             Text(
-                                text = localBio.ifBlank { "Belum ada bio" },
+                                text = if (localBio.isBlank() || localBio == "Belum ada bio") stringResource(R.string.profile_no_bio) else localBio,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = Color(0xFFA0A6B4),
@@ -799,7 +800,7 @@ fun ProfileScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Level ${levelSpec.level}",
+                                        text = stringResource(R.string.profile_level_label, levelSpec.level),
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFD0D5E0L),
@@ -947,7 +948,7 @@ fun ProfileScreen(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Streak",
+                                        text = stringResource(R.string.streak_label),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB0B6C2L),
@@ -955,7 +956,7 @@ fun ProfileScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "$effectiveStreakDays Hari",
+                                        text = stringResource(R.string.streak_days_count, effectiveStreakDays),
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
@@ -974,7 +975,7 @@ fun ProfileScreen(
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Text(
-                                    text = if (effectiveStreakDays == 0) "Mulai dengar!" else "Terus dengar!",
+                                    text = if (effectiveStreakDays == 0) stringResource(R.string.profile_start_listening) else stringResource(R.string.profile_keep_listening),
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L),
@@ -1005,7 +1006,7 @@ fun ProfileScreen(
                                 MonochromeClockIcon(modifier = Modifier.size(26.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Rekor Harian",
+                                        text = stringResource(R.string.profile_daily_record),
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB0B6C2L),
@@ -1029,7 +1030,7 @@ fun ProfileScreen(
                             ) {
                                 MonochromeStarIcon(modifier = Modifier.size(12.dp))
                                 Text(
-                                    text = "Hari terbaik!",
+                                    text = stringResource(R.string.profile_best_day),
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L),
@@ -1060,7 +1061,7 @@ fun ProfileScreen(
                                 MonochromeCalendarIcon(modifier = Modifier.size(26.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Rekor Bulanan",
+                                        text = stringResource(R.string.profile_monthly_record),
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB0B6C2L),
@@ -1084,7 +1085,7 @@ fun ProfileScreen(
                             ) {
                                 MonochromeCrownIcon(modifier = Modifier.size(12.dp))
                                 Text(
-                                    text = "Bulan terbaik!",
+                                    text = stringResource(R.string.profile_best_month),
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L),
@@ -1120,7 +1121,7 @@ fun ProfileScreen(
                             ) {
                                 MonochromeBarChartIcon(modifier = Modifier.size(19.dp))
                                 Text(
-                                    text = "Ringkasan Mendengarkan",
+                                    text = stringResource(R.string.profile_listening_summary),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
@@ -1135,7 +1136,7 @@ fun ProfileScreen(
                                     .padding(horizontal = 4.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = "Lihat Detail",
+                                    text = stringResource(R.string.profile_view_details),
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L)
@@ -1174,6 +1175,7 @@ fun ProfileScreen(
                                                 append("${formatDotNumber(periodHours)} ")
                                             }
                                         }
+                                        val unitLabel = if (showMinutesInstead) stringResource(R.string.unit_minutes) else stringResource(R.string.unit_hours)
                                         withStyle(
                                             SpanStyle(
                                                 fontSize = 21.sp,
@@ -1181,7 +1183,7 @@ fun ProfileScreen(
                                                 color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
                                             )
                                         ) {
-                                            append(if (showMinutesInstead) "Menit" else "Jam")
+                                            append(unitLabel)
                                         }
                                     }
                                 )
@@ -1192,7 +1194,7 @@ fun ProfileScreen(
                                 ) {
                                     MonochromeClockIcon(modifier = Modifier.size(13.dp))
                                     Text(
-                                        text = "Total Waktu Mendengarkan",
+                                        text = stringResource(R.string.profile_total_listening_time),
                                         fontSize = 12.sp,
                                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF9EA4B0L),
                                         maxLines = 1,
@@ -1228,7 +1230,7 @@ fun ProfileScreen(
                                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
                                     )
                                     Text(
-                                        text = "Total Lagu",
+                                        text = stringResource(R.string.profile_total_songs),
                                         fontSize = 12.sp,
                                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF9EA4B0L)
                                     )
@@ -1253,8 +1255,15 @@ fun ProfileScreen(
                                         .clickable { selectedPeriod = period }
                                         .padding(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
+                                    val periodLabel = when (period) {
+                                        SummaryPeriodFilter.ALL -> stringResource(R.string.profile_period_all)
+                                        SummaryPeriodFilter.DAY -> stringResource(R.string.profile_period_day)
+                                        SummaryPeriodFilter.WEEK -> stringResource(R.string.profile_period_week)
+                                        SummaryPeriodFilter.MONTH -> stringResource(R.string.profile_period_month)
+                                        SummaryPeriodFilter.YEAR -> stringResource(R.string.profile_period_year)
+                                    }
                                     Text(
-                                        text = period.label,
+                                        text = periodLabel,
                                         fontSize = 11.sp,
                                         fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
                                         color = if (selected) com.ikyvortex.vortexmusic.ui.theme.SoftMap.black else com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB4BAC6L)
@@ -1299,7 +1308,7 @@ fun ProfileScreen(
                             ) {
                                 MonochromeStarIcon(modifier = Modifier.size(19.dp))
                                 Text(
-                                    text = "Lagu Paling Sering Didengar",
+                                    text = stringResource(R.string.profile_top_songs_title),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
@@ -1314,7 +1323,7 @@ fun ProfileScreen(
                                     .padding(horizontal = 4.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = "Lihat Semua",
+                                    text = stringResource(R.string.profile_view_all),
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L)
@@ -1358,7 +1367,7 @@ fun ProfileScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = topSong?.title ?: "Belum Ada Lagu",
+                                    text = topSong?.title ?: stringResource(R.string.profile_no_songs_yet),
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
@@ -1367,7 +1376,7 @@ fun ProfileScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = topSong?.artist ?: "Putar musik untuk mulai mencatat",
+                                    text = topSong?.artist ?: stringResource(R.string.profile_play_to_start),
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF9EA4B0L),
@@ -1381,7 +1390,7 @@ fun ProfileScreen(
                                 ) {
                                     MonochromeHeadphoneMiniIcon(modifier = Modifier.size(14.dp))
                                     Text(
-                                        text = "${topSong?.playCount ?: 0}x diputar",
+                                        text = stringResource(R.string.profile_play_count, topSong?.playCount ?: 0),
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB8BECBL)
@@ -1458,13 +1467,13 @@ fun ProfileScreen(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Kamu berada di",
+                                text = stringResource(R.string.profile_you_are_at),
                                 fontSize = 12.sp,
                                 color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L)
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Level ${levelSpec.level} – ${levelSpec.title}!",
+                                text = "${stringResource(R.string.profile_level_label, levelSpec.level)} – ${levelSpec.title}!",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
@@ -1473,7 +1482,7 @@ fun ProfileScreen(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Terus dengarkan musik kesukaanmu!",
+                                text = stringResource(R.string.profile_keep_listening_favorite),
                                 fontSize = 12.sp,
                                 color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF9096A4L),
                                 maxLines = 1,
@@ -1506,13 +1515,13 @@ fun ProfileScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Cadangkan & Pulihkan Statistik",
+                                    text = stringResource(R.string.profile_backup_restore_stats),
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
                                 )
                                 Text(
-                                    text = "Simpan semua statistik (Streak, Level XP, Rekor, & Lagu) ke file",
+                                    text = stringResource(R.string.profile_backup_restore_stats_desc),
                                     fontSize = 11.5.sp,
                                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF989EA9L)
                                 )
@@ -1544,7 +1553,7 @@ fun ProfileScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Cadangkan File",
+                                    text = stringResource(R.string.profile_backup_file),
                                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
@@ -1574,7 +1583,7 @@ fun ProfileScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Pulihkan File",
+                                    text = stringResource(R.string.profile_restore_file),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -2473,14 +2482,14 @@ private fun EditLocalProfileDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Edit Profil & Banner",
+                    text = stringResource(R.string.profile_edit_profile_banner),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Atur foto profil, banner foto/video, nama, dan @username",
+                    text = stringResource(R.string.profile_edit_profile_banner_desc),
                     fontSize = 12.sp,
                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF9EA4B0L),
                     textAlign = TextAlign.Center
@@ -2559,7 +2568,7 @@ private fun EditLocalProfileDialog(
                         modifier = Modifier.weight(1f),
                         border = BorderStroke(1.dp, com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.28f))
                     ) {
-                        Text("Upload Foto Profil", color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, fontSize = 11.5.sp)
+                        Text(stringResource(R.string.profile_upload_avatar), color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, fontSize = 11.5.sp)
                     }
                     OutlinedButton(
                         onClick = {
@@ -2570,7 +2579,7 @@ private fun EditLocalProfileDialog(
                         modifier = Modifier.weight(1f),
                         border = BorderStroke(1.dp, com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.28f))
                     ) {
-                        Text("Banner Foto/Video", color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, fontSize = 11.5.sp)
+                        Text(stringResource(R.string.profile_banner_photo_video), color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, fontSize = 11.5.sp)
                     }
                 }
 
@@ -2580,7 +2589,7 @@ private fun EditLocalProfileDialog(
                     ) {
                         if (avatarUri.isNotBlank()) {
                             TextButton(onClick = { avatarUri = "" }) {
-                                Text("Kosongkan Foto Profil", color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB0B6C2L), fontSize = 11.5.sp)
+                                Text(stringResource(R.string.profile_clear_avatar), color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB0B6C2L), fontSize = 11.5.sp)
                             }
                         }
                         if (bannerUri.isNotBlank()) {
@@ -2590,7 +2599,7 @@ private fun EditLocalProfileDialog(
                                     bannerIsVideo = false
                                 }
                             ) {
-                                Text("Hapus Banner", color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB0B6C2L), fontSize = 11.5.sp)
+                                Text(stringResource(R.string.profile_remove_banner), color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFB0B6C2L), fontSize = 11.5.sp)
                             }
                         }
                     }
@@ -2601,7 +2610,7 @@ private fun EditLocalProfileDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nama Profil") },
+                    label = { Text(stringResource(R.string.profile_name_field)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -2619,7 +2628,7 @@ private fun EditLocalProfileDialog(
                 OutlinedTextField(
                     value = handle,
                     onValueChange = { handle = it },
-                    label = { Text("Username (@user)") },
+                    label = { Text(stringResource(R.string.profile_handle_field)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -2637,7 +2646,7 @@ private fun EditLocalProfileDialog(
                 OutlinedTextField(
                     value = bio,
                     onValueChange = { bio = it },
-                    label = { Text("Bio Musik") },
+                    label = { Text(stringResource(R.string.profile_bio_field)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -2666,7 +2675,7 @@ private fun EditLocalProfileDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isLoggedIn) "Akun YouTube Music Terhubung (Kelola)" else "Login YouTube Music (Opsional)",
+                        text = if (isLoggedIn) stringResource(R.string.profile_ytm_connected) else stringResource(R.string.profile_ytm_login_optional),
                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold
@@ -2685,7 +2694,7 @@ private fun EditLocalProfileDialog(
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.2f))
                     ) {
-                        Text("Batal", color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white)
+                        Text(stringResource(R.string.cancel), color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white)
                     }
                     Button(
                         onClick = { onSave(name, handle, bio, avatarUri, bannerUri, bannerIsVideo) },
@@ -2696,7 +2705,7 @@ private fun EditLocalProfileDialog(
                             contentColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.black
                         )
                     ) {
-                        Text("Simpan", fontWeight = FontWeight.ExtraBold)
+                        Text(stringResource(R.string.save), fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
@@ -2804,18 +2813,18 @@ private fun ListenerLevelsModalDialog(
                                 )
                                 Column {
                                     Text(
-                                        text = "Animasi GIF Transparan",
+                                        text = stringResource(R.string.profile_gif_animation_title),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
                                     )
                                     Text(
                                         text = if (allDownloaded && isGifEnabled) {
-                                            "19/19 File Siap • Animasi Aktif"
+                                            stringResource(R.string.profile_gif_ready_active)
                                         } else if (allDownloaded) {
-                                            "19/19 File Siap • Animasi Nonaktif"
+                                            stringResource(R.string.profile_gif_ready_inactive)
                                         } else {
-                                            "$downloadedCount/19 File terunduh"
+                                            stringResource(R.string.profile_gif_downloaded_count, downloadedCount)
                                         },
                                         fontSize = 11.sp,
                                         color = if (allDownloaded && isGifEnabled) com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF86EFACL) else com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF989EA9L)
@@ -2840,7 +2849,7 @@ private fun ListenerLevelsModalDialog(
                         }
 
                         Text(
-                            text = "Unduh paket GIF untuk mengganti icon statis dengan animasi transparan berulang (loop) dan menampilkan animasi kenaikan level.",
+                            text = stringResource(R.string.profile_gif_desc),
                             fontSize = 11.5.sp,
                             color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L),
                             lineHeight = 16.sp
@@ -2890,7 +2899,7 @@ private fun ListenerLevelsModalDialog(
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, contentColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.black)
                                 ) {
-                                    Text("Coba Unduh Lagi", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.profile_gif_retry_download), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             else -> {
@@ -2907,7 +2916,7 @@ private fun ListenerLevelsModalDialog(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Unduh Semua Animasi GIF (19 File)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(stringResource(R.string.profile_gif_download_all), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                     }
                                 } else {
                                     Row(
@@ -2925,7 +2934,7 @@ private fun ListenerLevelsModalDialog(
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
                                             border = BorderStroke(1.dp, com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.25f))
                                         ) {
-                                            Text("Pratinjau Animasi", fontSize = 11.sp, color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, maxLines = 1)
+                                            Text(stringResource(R.string.profile_gif_preview), fontSize = 11.sp, color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, maxLines = 1)
                                         }
 
                                         OutlinedButton(
@@ -2937,7 +2946,7 @@ private fun ListenerLevelsModalDialog(
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
                                             border = BorderStroke(1.dp, com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFEF4444L).copy(alpha = 0.5f))
                                         ) {
-                                            Text("Hapus GIF", fontSize = 11.sp, color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFFCA5A5L), maxLines = 1)
+                                            Text(stringResource(R.string.profile_gif_delete), fontSize = 11.sp, color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFFCA5A5L), maxLines = 1)
                                         }
                                     }
                                 }
@@ -2949,7 +2958,7 @@ private fun ListenerLevelsModalDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "Daftar 10 Level & Gelar Pendengar",
+                    text = stringResource(R.string.profile_levels_list_title),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
@@ -3035,7 +3044,7 @@ private fun ListenerLevelsModalDialog(
                         border = BorderStroke(1.dp, com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.25f))
                     ) {
                         Text(
-                            text = "Cadangkan Statistik",
+                            text = stringResource(R.string.profile_backup_stats_short),
                             fontSize = 11.sp,
                             color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
                             maxLines = 1,
@@ -3050,7 +3059,7 @@ private fun ListenerLevelsModalDialog(
                         border = BorderStroke(1.dp, com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.25f))
                     ) {
                         Text(
-                            text = "Pulihkan Statistik",
+                            text = stringResource(R.string.profile_restore_stats_short),
                             fontSize = 11.sp,
                             color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
                             maxLines = 1,
@@ -3064,7 +3073,7 @@ private fun ListenerLevelsModalDialog(
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
                     Text(
-                        text = if (showStatEditor) "Sembunyikan Kustomisasi Statistik" else "Kustomisasi / Reset Statistik (Mulai dari 0)",
+                        text = if (showStatEditor) stringResource(R.string.profile_hide_custom_stats) else stringResource(R.string.profile_show_custom_stats),
                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFCBD5E1L),
                         fontSize = 12.sp
                     )
@@ -3127,7 +3136,7 @@ private fun ListenerLevelsModalDialog(
                             OutlinedTextField(
                                 value = customHoursText,
                                 onValueChange = { customHoursText = it },
-                                label = { Text("Total Jam") },
+                                label = { Text(stringResource(R.string.profile_total_hours)) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.weight(1f)
@@ -3135,7 +3144,7 @@ private fun ListenerLevelsModalDialog(
                             OutlinedTextField(
                                 value = customSongsText,
                                 onValueChange = { customSongsText = it },
-                                label = { Text("Total Lagu") },
+                                label = { Text(stringResource(R.string.profile_total_songs)) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.weight(1f)
@@ -3157,7 +3166,7 @@ private fun ListenerLevelsModalDialog(
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, contentColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.black)
                             ) {
-                                Text("Terapkan", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.profile_apply), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                             OutlinedButton(
                                 onClick = {
@@ -3165,7 +3174,7 @@ private fun ListenerLevelsModalDialog(
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Reset ke 0", fontSize = 12.sp, color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white)
+                                Text(stringResource(R.string.profile_reset_zero), fontSize = 12.sp, color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white)
                             }
                         }
                     }
@@ -3179,7 +3188,7 @@ private fun ListenerLevelsModalDialog(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, contentColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.black)
                 ) {
-                    Text("Tutup", fontWeight = FontWeight.ExtraBold)
+                    Text(stringResource(R.string.close), fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
@@ -3208,7 +3217,7 @@ private fun DailyRecordDetailDialog(
                 ) {
                     MonochromeStarIcon(modifier = Modifier.size(24.dp))
                     Text(
-                        text = "Rekor Harian",
+                        text = stringResource(R.string.profile_daily_record),
                         fontSize = 19.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
@@ -3227,7 +3236,7 @@ private fun DailyRecordDetailDialog(
                 ) {
                     Column {
                         Text(
-                            text = "⭐ Rekor Harian Terlama",
+                            text = stringResource(R.string.profile_longest_daily_record),
                             fontSize = 12.sp,
                             color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L)
                         )
@@ -3240,7 +3249,7 @@ private fun DailyRecordDetailDialog(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Mencatat durasi mendengarkan terlama dalam satu hari. Rekor otomatis diperbarui saat kamu mendengarkan lebih lama.",
+                            text = stringResource(R.string.profile_daily_record_desc),
                             fontSize = 11.5.sp,
                             color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF989EA9L)
                         )
@@ -3250,7 +3259,7 @@ private fun DailyRecordDetailDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "Riwayat Durasi Harian",
+                    text = stringResource(R.string.profile_daily_history_title),
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
@@ -3259,7 +3268,7 @@ private fun DailyRecordDetailDialog(
 
                 if (journeyState.dailyHistory.isEmpty()) {
                     Text(
-                        text = "Belum ada riwayat harian — putar musik untuk mulai mencatat!",
+                        text = stringResource(R.string.profile_daily_history_empty),
                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF989EA9L),
                         fontSize = 12.5.sp,
                         modifier = Modifier.padding(vertical = 8.dp)
@@ -3303,7 +3312,7 @@ private fun DailyRecordDetailDialog(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, contentColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.black)
                 ) {
-                    Text("Tutup", fontWeight = FontWeight.ExtraBold)
+                    Text(stringResource(R.string.close), fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
@@ -3332,7 +3341,7 @@ private fun MonthlyRecordDetailDialog(
                 ) {
                     MonochromeCrownIcon(modifier = Modifier.size(24.dp))
                     Text(
-                        text = "Rekor Bulanan",
+                        text = stringResource(R.string.profile_monthly_record),
                         fontSize = 19.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
@@ -3351,7 +3360,7 @@ private fun MonthlyRecordDetailDialog(
                 ) {
                     Column {
                         Text(
-                            text = "👑 Rekor Bulanan Tertinggi",
+                            text = stringResource(R.string.profile_highest_monthly_record),
                             fontSize = 12.sp,
                             color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFA0A6B4L)
                         )
@@ -3368,7 +3377,7 @@ private fun MonthlyRecordDetailDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "Statistik Berdasarkan Bulan",
+                    text = stringResource(R.string.profile_monthly_stats_title),
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
@@ -3377,7 +3386,7 @@ private fun MonthlyRecordDetailDialog(
 
                 if (journeyState.monthlyHistory.isEmpty()) {
                     Text(
-                        text = "Belum ada riwayat bulanan — putar musik untuk mulai mencatat!",
+                        text = stringResource(R.string.profile_monthly_history_empty),
                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF989EA9L),
                         fontSize = 12.5.sp,
                         modifier = Modifier.padding(vertical = 8.dp)
@@ -3420,7 +3429,7 @@ private fun MonthlyRecordDetailDialog(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, contentColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.black)
                 ) {
-                    Text("Tutup", fontWeight = FontWeight.ExtraBold)
+                    Text(stringResource(R.string.close), fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
@@ -3433,7 +3442,15 @@ private fun ListeningSummaryDetailDialog(
     onOpenFullStats: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val dayNames = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
+    val dayNames = listOf(
+        stringResource(R.string.weekday_mon),
+        stringResource(R.string.weekday_tue),
+        stringResource(R.string.weekday_wed),
+        stringResource(R.string.weekday_thu),
+        stringResource(R.string.weekday_fri),
+        stringResource(R.string.weekday_sat),
+        stringResource(R.string.weekday_sun),
+    )
     val maxDaySec = (journeyState.weekdaySeconds.maxOrNull() ?: 0L).coerceAtLeast(1L)
 
     Dialog(
@@ -3459,7 +3476,7 @@ private fun ListeningSummaryDetailDialog(
                 ) {
                     MonochromeBarChartIcon(modifier = Modifier.size(22.dp))
                     Text(
-                        text = "Pola & Ringkasan Mendengarkan",
+                        text = stringResource(R.string.profile_listening_pattern_title),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
@@ -3477,7 +3494,7 @@ private fun ListeningSummaryDetailDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Pola Mendengarkan Mingguan (Sen – Min)",
+                        text = stringResource(R.string.profile_weekly_pattern_title),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
@@ -3544,7 +3561,7 @@ private fun ListeningSummaryDetailDialog(
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.25f))
                     ) {
-                        Text("Statistik Lengkap", color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, fontSize = 12.5.sp)
+                        Text(stringResource(R.string.profile_full_stats), color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, fontSize = 12.5.sp)
                     }
                     Button(
                         onClick = onDismiss,
@@ -3552,7 +3569,7 @@ private fun ListeningSummaryDetailDialog(
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, contentColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.black)
                     ) {
-                        Text("Tutup", fontWeight = FontWeight.ExtraBold)
+                        Text(stringResource(R.string.close), fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
@@ -3590,13 +3607,13 @@ private fun Top10SongsModalDialog(
                     MonochromeStarIcon(modifier = Modifier.size(22.dp))
                     Column {
                         Text(
-                            text = "Top 10 Lagu Paling Sering Didengar",
+                            text = stringResource(R.string.profile_top10_title),
                             fontSize = 17.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
                         )
                         Text(
-                            text = "Berdasarkan jumlah pemutaran (play count)",
+                            text = stringResource(R.string.profile_top10_subtitle),
                             fontSize = 12.sp,
                             color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF9EA4B0L)
                         )
@@ -3613,7 +3630,7 @@ private fun Top10SongsModalDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Belum ada lagu yang diputar.\nMulai dengarkan musik untuk melihat Top 10 lagumu!",
+                            text = stringResource(R.string.profile_top10_empty),
                             color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF9EA4B0L),
                             fontSize = 13.sp,
                             textAlign = TextAlign.Center
@@ -3676,7 +3693,7 @@ private fun Top10SongsModalDialog(
                                 }
 
                                 Text(
-                                    text = "${item.playCount}x diputar",
+                                    text = stringResource(R.string.profile_play_count, item.playCount),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
@@ -3693,7 +3710,7 @@ private fun Top10SongsModalDialog(
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.play),
-                                        contentDescription = "Putar",
+                                        contentDescription = stringResource(R.string.play),
                                         tint = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -3711,7 +3728,7 @@ private fun Top10SongsModalDialog(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, contentColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.black)
                 ) {
-                    Text("Tutup", fontWeight = FontWeight.ExtraBold)
+                    Text(stringResource(R.string.close), fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
@@ -3743,7 +3760,7 @@ private fun QuickProfileToolsDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Pintasan & Fitur Musik",
+                    text = stringResource(R.string.profile_quick_shortcuts_title),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
@@ -3752,50 +3769,50 @@ private fun QuickProfileToolsDialog(
 
                 QuickToolItemRow(
                     iconRes = R.drawable.history,
-                    title = "Riwayat Mendengarkan",
-                    subtitle = "Lihat daftar lagu yang baru saja diputar",
+                    title = stringResource(R.string.listen_history),
+                    subtitle = stringResource(R.string.profile_shortcut_history_desc),
                     onClick = onNavigateHistory
                 )
                 QuickToolItemRow(
                     iconRes = R.drawable.stats,
-                    title = "Statistik Detail",
-                    subtitle = "Grafik artis, album, dan lagu teratas",
+                    title = stringResource(R.string.profile_shortcut_stats_title),
+                    subtitle = stringResource(R.string.profile_shortcut_stats_desc),
                     onClick = onNavigateStats
                 )
                 QuickToolItemRow(
                     iconRes = R.drawable.backup,
-                    title = "Cadangkan & Pulihkan (.backup / .json)",
-                    subtitle = "Simpan atau muat ulang database & seluruh statistik",
+                    title = stringResource(R.string.backup_restore),
+                    subtitle = stringResource(R.string.profile_shortcut_backup_desc),
                     onClick = onNavigateBackupRestore
                 )
                 QuickToolItemRow(
                     iconRes = R.drawable.equalizer,
                     title = "Dynamic Island",
-                    subtitle = "Atur kapsul visualisasi musik di atas layar",
+                    subtitle = stringResource(R.string.profile_shortcut_island_desc),
                     onClick = onOpenDynamicIsland
                 )
                 QuickToolItemRow(
                     iconRes = R.drawable.contrast,
-                    title = "Tema Monokrom & Tampilan",
-                    subtitle = "Kustomisasi warna hitam/putih dan gaya visual",
+                    title = stringResource(R.string.profile_shortcut_theme_title),
+                    subtitle = stringResource(R.string.profile_shortcut_theme_desc),
                     onClick = onNavigateTheme
                 )
                 QuickToolItemRow(
                     iconRes = R.drawable.tune,
-                    title = "Vortex Tools",
-                    subtitle = "Downloader, AI, scraper & API (VMC)",
+                    title = stringResource(R.string.tools_header_title),
+                    subtitle = stringResource(R.string.profile_shortcut_tools_desc),
                     onClick = onNavigateTools
                 )
                 QuickToolItemRow(
                     iconRes = R.drawable.equalizer,
-                    title = "Poster Bergerak",
-                    subtitle = "Video 8–15 dtk dengan potongan lagu",
+                    title = stringResource(R.string.profile_shortcut_poster_title),
+                    subtitle = stringResource(R.string.profile_shortcut_poster_desc),
                     onClick = onNavigateMotionPoster
                 )
                 QuickToolItemRow(
                     iconRes = R.drawable.tune,
-                    title = "Pengaturan Aplikasi",
-                    subtitle = "Pengaturan audio, lirik, akun, dan cadangan",
+                    title = stringResource(R.string.profile_shortcut_settings_title),
+                    subtitle = stringResource(R.string.profile_shortcut_settings_desc),
                     onClick = onNavigateSettings
                 )
 
@@ -3806,7 +3823,7 @@ private fun QuickProfileToolsDialog(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white, contentColor = com.ikyvortex.vortexmusic.ui.theme.SoftMap.black)
                 ) {
-                    Text("Tutup", fontWeight = FontWeight.ExtraBold)
+                    Text(stringResource(R.string.close), fontWeight = FontWeight.ExtraBold)
                 }
             }
         }

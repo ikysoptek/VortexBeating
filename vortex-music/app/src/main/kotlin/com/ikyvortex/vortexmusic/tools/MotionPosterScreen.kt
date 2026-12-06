@@ -331,6 +331,8 @@ fun MotionPosterScreen(
                         VxChip("Pastel Light", codeTheme == 2) { codeTheme = 2 }
                         VxChip("Dark Neon Glow", codeTheme == 3) { codeTheme = 3 }
                         VxChip("Amber Code 3D", codeTheme == MotionParams.AMBER_CODE_3D) { codeTheme = MotionParams.AMBER_CODE_3D }
+                        VxChip("Vortex Cyan 3D", codeTheme == MotionParams.VORTEX_CYAN_3D) { codeTheme = MotionParams.VORTEX_CYAN_3D }
+                        VxChip("Sakura Synth 3D", codeTheme == MotionParams.SAKURA_SYNTH_3D) { codeTheme = MotionParams.SAKURA_SYNTH_3D }
                         VxChip(if (keySound) "Suara Ketik: ON" else "Suara Ketik: OFF", keySound) { keySound = !keySound }
                     } else {
                         MotionStyle.values().filter { it != MotionStyle.CODE }.forEach { s ->

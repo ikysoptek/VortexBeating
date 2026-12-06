@@ -60,13 +60,15 @@ class MotionParams(
     var bpm: Float = 120f,
     var watermark: String = "Vortex Music",
     var keySound: Boolean = false,
-    var codeTheme: Int = 0, // 0 = Neon Code (Cyber), 1 = Neon Code (Warm), 2 = Pastel Light, 3 = Dark Neon Glow, 4 = Amber Code 3D
+    var codeTheme: Int = 0, // 0 = Neon Code (Cyber), 1 = Neon Code (Warm), 2 = Pastel Light, 3 = Dark Neon Glow, 4 = Amber Code 3D, 5 = Vortex Cyan 3D, 6 = Sakura Synth 3D
     var lyrics: List<Pair<Long, String>> = emptyList(),
     /** Envelope bass per frame (30 fps, 0..1) hasil analisis audio; null = pakai denyut BPM. */
     var bass: FloatArray? = null,
 ) {
     companion object {
         const val AMBER_CODE_3D = 4
+        const val VORTEX_CYAN_3D = 5
+        const val SAKURA_SYNTH_3D = 6
     }
 }
 
@@ -1257,59 +1259,223 @@ class MotionPainter(private val ctx: Context) {
     }
 
     /**
-     * Tema Amber Code 3D: layar IDE Warm Amber melayang miring dalam ruang 3D
-     * (rotateZ -14.5°, rotateX ~14°, rotateY ~10°), smooth vertical tracking ke tengah layar,
-     * strip stabilo amber menyala (#D9822B -> #F59E0B) dengan teks #120B05 + wipe/reveal halus,
-     * pembungkus sintaks TypeScript/JS dinamis, dan status bar VS Code yang ikut miring 3D.
-     * Aman untuk Android minSdk 23 (hanya memakai Canvas/Camera/Matrix/Gradient standar).
+     * Watermark pill bawah standar Video Kode JS: [Logo] Vortex Music.
+     * Dipakai bersama agar gaya, posisi, dan pengaturan `m.watermark` seragam di preview & export MP4.
      */
-    private fun drawAmberCode3DCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams) {
+    private fun drawCodeWatermark(c: Canvas, w: Int, h: Int, isWide: Boolean, u: Float, m: MotionParams) {
+        val wmReserveH = (if (isWide) 88f else 98f) * u
+        val wmY = h - wmReserveH * 0.50f
+        tp.reset()
+        tp.isAntiAlias = true
+        tp.typeface = hand
+        tp.textSize = (if (isWide) 28f else 30f) * u
+        tp.textAlign = Paint.Align.LEFT
+        tp.color = Color.argb(248, 248, 250, 252)
+        val wmText = m.watermark.ifBlank { "Vortex Music" }
+        val textW = tp.measureText(wmText)
+        val iconSize = (if (isWide) 34f else 36f) * u
+        val gap = 12f * u
+        val padX = 22f * u
+        val padY = 11f * u
+        val pillW = (if (logo != null) iconSize + gap else 0f) + textW + padX * 2f
+        val pillH = iconSize + padY * 2f
+        val pillRect = RectF((w - pillW) / 2f, wmY - pillH / 2f, (w + pillW) / 2f, wmY + pillH / 2f)
+
+        p.reset()
+        p.isAntiAlias = true
+        p.color = Color.argb(190, 16, 18, 28)
+        c.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.6f * u
+        p.color = Color.argb(110, 255, 255, 255)
+        c.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, p)
+        p.style = Paint.Style.FILL
+
+        val wx = pillRect.left + padX
+        logo?.let {
+            c.drawBitmap(it, null, RectF(wx, wmY - iconSize / 2f, wx + iconSize, wmY + iconSize / 2f), Paint(Paint.FILTER_BITMAP_FLAG))
+        }
+        c.drawText(wmText, wx + (if (logo != null) iconSize + gap else 0f), wmY + (tp.textSize * 0.34f), tp)
+    }
+
+    /**
+     * Tema IDE 3D Miring:
+     * - Amber Code 3D (`AMBER_CODE_3D`): rotateZ -14.5°, rotateX ~14°, rotateY ~10°, palet Warm Amber.
+     * - Vortex Cyan 3D (`VORTEX_CYAN_3D`): rotateZ +13°, rotateX ~14°, rotateY ~-10°, latar #050507 + grid tipis, palet Cyan, footer terminal.
+     * - Sakura Synth 3D (`SAKURA_SYNTH_3D`): rotateZ -12°, rotateX ~15°, rotateY ~8°, latar #0B0714->#130B20, header bar macOS "lyrics.tsx", strip pink-ungu.
+     * Semua tema mendukung rasio 16:9 & 9:16, smooth vertical tracking, wipe/reveal halus, watermark standar,
+     * serta aman untuk Android minSdk 23 (hanya memakai Canvas/Camera/Matrix/Gradient standar).
+     */
+    private fun drawTiltedCode3DCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams) {
         val isWide = w > h
         val u = min(w, h) / 720f
         val curSongMs = startMs + min(tMs, durMs.toFloat() + LyricTiming.TAIL_MS - 1f).toLong() + LyricTiming.LEAD_MS
         val sec = tMs / 1000f
+        val isCyan = m.codeTheme == MotionParams.VORTEX_CYAN_3D
+        val isSakura = m.codeTheme == MotionParams.SAKURA_SYNTH_3D
 
         fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
         fun smooth(x: Float): Float { val t = x.coerceIn(0f, 1f); return t * t * (3f - 2f * t) }
         fun easeOutCubic(x: Float): Float { val t = x.coerceIn(0f, 1f); val inv = 1f - t; return 1f - inv * inv * inv }
         fun resetP() { p.reset(); p.isAntiAlias = true }
 
-        // Palet Warm Amber IDE
-        val cBgEdge = Color.rgb(7, 5, 4)          // #070504
-        val cBgCenter = Color.rgb(13, 9, 6)       // #0D0906
-        val cGutterLine = Color.rgb(38, 29, 23)   // #261D17
-        val cGutterDim = Color.rgb(74, 60, 49)    // #4A3C31
-        val cGutterAct = Color.rgb(251, 191, 36)  // #FBBF24
-        val cKeyword = Color.rgb(200, 122, 75)    // #C87A4B
-        val cIdent = Color.rgb(168, 144, 120)     // #A89078
-        val cComment = Color.rgb(82, 67, 55)      // #524337
-        val cStripStart = Color.rgb(217, 130, 43) // #D9822B
-        val cStripEnd = Color.rgb(245, 158, 11)   // #F59E0B
-        val cStripText = Color.rgb(18, 11, 5)     // #120B05
-        val cStatusBg = Color.rgb(18, 12, 8)      // #120C08
+        // Palet per tema 3D
+        val cGutterLine = when {
+            isCyan -> Color.rgb(22, 36, 52)       // #162434
+            isSakura -> Color.rgb(52, 34, 78)     // #34224E
+            else -> Color.rgb(38, 29, 23)         // #261D17
+        }
+        val cGutterDim = when {
+            isCyan -> Color.rgb(51, 65, 85)       // #334155
+            isSakura -> Color.rgb(76, 58, 105)    // #4C3A69
+            else -> Color.rgb(74, 60, 49)         // #4A3C31
+        }
+        val cGutterAct = when {
+            isCyan -> Color.rgb(56, 189, 248)     // #38BDF8
+            isSakura -> Color.rgb(244, 114, 182)  // #F472B6
+            else -> Color.rgb(251, 191, 36)       // #FBBF24
+        }
+        val cKeyword = when {
+            isCyan -> Color.rgb(56, 189, 248)     // #38BDF8
+            isSakura -> Color.rgb(192, 132, 252)  // #C084FC
+            else -> Color.rgb(200, 122, 75)       // #C87A4B
+        }
+        val cIdent = when {
+            isCyan -> Color.rgb(100, 116, 139)    // #64748B
+            isSakura -> Color.rgb(148, 163, 184)  // #94A3B8
+            else -> Color.rgb(168, 144, 120)      // #A89078
+        }
+        val cComment = when {
+            isCyan -> Color.rgb(51, 65, 85)       // #334155
+            isSakura -> Color.rgb(76, 58, 105)    // #4C3A69
+            else -> Color.rgb(82, 67, 55)         // #524337
+        }
+        val cStripStart = when {
+            isCyan -> Color.rgb(2, 132, 199)      // #0284C7
+            isSakura -> Color.rgb(236, 72, 153)   // #EC4899
+            else -> Color.rgb(217, 130, 43)       // #D9822B
+        }
+        val cStripEnd = when {
+            isCyan -> Color.rgb(56, 189, 248)     // #38BDF8
+            isSakura -> Color.rgb(168, 85, 247)   // #A855F7
+            else -> Color.rgb(245, 158, 11)       // #F59E0B
+        }
+        val cStripText = when {
+            isCyan -> Color.rgb(5, 5, 7)          // #050507
+            isSakura -> Color.rgb(255, 255, 255)  // #FFFFFF
+            else -> Color.rgb(18, 11, 5)          // #120B05
+        }
+        val cStatusBg = when {
+            isCyan -> Color.rgb(8, 11, 16)        // #080B10
+            isSakura -> Color.rgb(17, 10, 30)     // #110A1E
+            else -> Color.rgb(18, 12, 8)          // #120C08
+        }
+        val cAmbCore = when {
+            isCyan -> Color.rgb(56, 189, 248)     // #38BDF8
+            isSakura -> Color.rgb(244, 114, 182)  // #F472B6
+            else -> Color.rgb(245, 158, 11)       // #F59E0B
+        }
+        val cAmbMid = when {
+            isCyan -> Color.rgb(2, 132, 199)      // #0284C7
+            isSakura -> Color.rgb(168, 85, 247)   // #A855F7
+            else -> Color.rgb(217, 130, 43)       // #D9822B
+        }
+        val cAmbOut = when {
+            isCyan -> Color.rgb(3, 105, 161)      // #0369A1
+            isSakura -> Color.rgb(126, 34, 206)   // #7E22CE
+            else -> Color.rgb(180, 92, 24)        // #B45C18
+        }
+        val cVig = when {
+            isCyan -> Color.rgb(5, 5, 7)          // #050507
+            isSakura -> Color.rgb(11, 7, 20)      // #0B0714
+            else -> Color.rgb(7, 5, 4)            // #070504
+        }
+        val cSheenTop = when {
+            isCyan -> Color.argb(82, 224, 247, 255)
+            isSakura -> Color.argb(80, 255, 228, 246)
+            else -> Color.argb(72, 255, 244, 204)
+        }
+        val cWipeTip = when {
+            isCyan -> Color.argb(190, 240, 252, 255)
+            isSakura -> Color.argb(185, 255, 245, 255)
+            else -> Color.argb(180, 255, 248, 220)
+        }
 
-        // 1. Latar hitam pekat hangat (#070504 -> #0D0906)
+        // 1. Latar per tema
         resetP()
-        p.shader = RadialGradient(
-            w * 0.50f, h * 0.47f, (max(w, h) * 0.78f).coerceAtLeast(1f),
-            intArrayOf(cBgCenter, cBgEdge),
-            floatArrayOf(0f, 1f),
-            Shader.TileMode.CLAMP
-        )
-        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
-        p.shader = null
+        when {
+            isCyan -> {
+                c.drawColor(Color.rgb(5, 5, 7)) // #050507
+                p.shader = RadialGradient(
+                    w * 0.50f, h * 0.47f, (max(w, h) * 0.72f).coerceAtLeast(1f),
+                    intArrayOf(Color.argb(30, 56, 189, 248), Color.argb(10, 2, 132, 199), Color.TRANSPARENT),
+                    floatArrayOf(0f, 0.48f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.shader = null
+                // Grid halus tipis
+                val gridStep = ((if (isWide) 42f else 38f) * u).coerceAtLeast(8f)
+                resetP()
+                p.color = Color.argb(22, 56, 189, 248)
+                p.strokeWidth = 1.0f * u
+                var gx = gridStep * 0.5f
+                while (gx < w) {
+                    c.drawLine(gx, 0f, gx, h.toFloat(), p)
+                    gx += gridStep
+                }
+                var gy = gridStep * 0.5f
+                while (gy < h) {
+                    c.drawLine(0f, gy, w.toFloat(), gy, p)
+                    gy += gridStep
+                }
+            }
+            isSakura -> {
+                p.shader = LinearGradient(
+                    0f, 0f, w.toFloat(), h.toFloat(),
+                    intArrayOf(Color.rgb(11, 7, 20), Color.rgb(19, 11, 32)), // #0B0714 -> #130B20
+                    floatArrayOf(0f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.shader = RadialGradient(
+                    w * 0.50f, h * 0.46f, (max(w, h) * 0.72f).coerceAtLeast(1f),
+                    intArrayOf(Color.argb(36, 244, 114, 182), Color.argb(20, 168, 85, 247), Color.TRANSPARENT),
+                    floatArrayOf(0f, 0.48f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.shader = null
+            }
+            else -> {
+                // Amber Code 3D: latar hitam pekat hangat (#070504 -> #0D0906)
+                p.shader = RadialGradient(
+                    w * 0.50f, h * 0.47f, (max(w, h) * 0.78f).coerceAtLeast(1f),
+                    intArrayOf(Color.rgb(13, 9, 6), Color.rgb(7, 5, 4)),
+                    floatArrayOf(0f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+                p.shader = null
+            }
+        }
 
         val rawLyrics = m.lyrics.filter { LyricTiming.isTypeable(it.second) }
         val effectiveLyrics: List<Pair<Long, String>> = if (rawLyrics.isNotEmpty()) {
             rawLyrics
         } else {
             val step = (durMs.coerceAtLeast(4000L) / 5L).coerceAtLeast(1200L)
+            val defaultTitle = when {
+                isCyan -> "Vortex Signal"
+                isSakura -> "Sakura Synth"
+                else -> "Midnight Amber"
+            }
             listOf(
-                startMs to m.title.ifBlank { "Midnight Amber" },
+                startMs to m.title.ifBlank { defaultTitle },
                 (startMs + step) to "still echoing softly in the quiet room",
                 (startMs + step * 2L) to "every word lingers between the lines",
                 (startMs + step * 3L) to "holding onto ${m.artist.ifBlank { "this melody" }}",
-                (startMs + step * 4L) to "until the night fades into warm gold"
+                (startMs + step * 4L) to "until the night fades into warm light"
             )
         }
 
@@ -1326,7 +1492,7 @@ class MotionPainter(private val ctx: Context) {
         val isOutroEof = outroElapsed > 0f
 
         val boldMono = Typeface.create(mono, Typeface.BOLD)
-        val snakeTitle = m.title.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { "amber_session" }.take(22)
+        val snakeTitle = m.title.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { "vortex_session" }.take(22)
         val camelTitle = m.title.trim().split(Regex("\\s+")).mapIndexed { idx, w0 ->
             val cl = w0.lowercase().replace(Regex("[^a-z0-9]"), "")
             if (idx == 0) cl else cl.replaceFirstChar { it.uppercase() }
@@ -1343,18 +1509,25 @@ class MotionPainter(private val ctx: Context) {
         val codeFs = (if (isWide) 23.5f else 21f) * u
         val lineGap = codeFs * 1.66f
         val statusBarH = (if (isWide) 32f else 30f) * u
-        val statusBarTop = if (isWide) h * 0.79f else h * 0.855f
+        val statusBarTop = when {
+            isCyan -> if (isWide) h * 0.775f else h * 0.845f
+            else -> if (isWide) h * 0.79f else h * 0.855f
+        }
         val focusY = h * 0.475f // Stabil di 45-50% tinggi layar
+        val hasMacHeader = isSakura
+        val headerBarH = (if (isWide) 34f else 32f) * u
+        val headerBarTop = if (isWide) h * 0.155f else h * 0.115f
+        val headerBarBot = headerBarTop + headerBarH
 
         tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = codeFs
 
-        class AmberTok(val txt: String, val col: Int)
-        class AmberDocLine(
+        class TiltedTok(val txt: String, val col: Int)
+        class TiltedDocLine(
             val lineNum: Int,
             val indent: Int,
-            val prefix: List<AmberTok>,
+            val prefix: List<TiltedTok>,
             val lyricText: String? = null,
-            val suffix: List<AmberTok> = emptyList(),
+            val suffix: List<TiltedTok> = emptyList(),
             val lyricIdx: Int = -1,
             val lyricPart: Int = 0,
             val lyricPartsTotal: Int = 1,
@@ -1394,31 +1567,46 @@ class MotionPainter(private val ctx: Context) {
             return listOf(sb1.toString(), p2)
         }
 
-        // 2. Bangun dokumen TypeScript/JS dinamis yang membungkus seluruh bait lirik
-        val docLines = ArrayList<AmberDocLine>()
+        // 2. Bangun dokumen TypeScript/TSX dinamis yang membungkus seluruh bait lirik
+        val docLines = ArrayList<TiltedDocLine>()
         var nextLn = 1
-        fun addCode(indent: Int, tokens: List<AmberTok>, isEof: Boolean = false) {
-            docLines.add(AmberDocLine(lineNum = nextLn++, indent = indent, prefix = tokens, isEofLine = isEof))
+        fun addCode(indent: Int, tokens: List<TiltedTok>, isEof: Boolean = false) {
+            docLines.add(TiltedDocLine(lineNum = nextLn++, indent = indent, prefix = tokens, isEofLine = isEof))
         }
-        fun maxLyricWidth(indent: Int, prefixTokens: List<AmberTok>, extraReserve: Float): Float {
+        fun maxLyricWidth(indent: Int, prefixTokens: List<TiltedTok>, extraReserve: Float): Float {
             var pw = 0f
             for (tk in prefixTokens) pw += tp.measureText(tk.txt)
             val avail = (editorRight - (codeX0 + indent * indentW) - pw - extraReserve)
             return avail.coerceAtLeast(codeFs * 8f)
         }
 
-        // Header TypeScript pembuka
-        addCode(0, listOf(AmberTok("// $snakeTitle.ts — ${m.artist.take(22)}", cComment)))
+        // Header pembuka sesuai tema
+        val headerComment = when {
+            isSakura -> "// lyrics.tsx — ${m.title.take(18)} (${m.artist.take(14)})"
+            isCyan -> "// $snakeTitle.ts — vortex-os"
+            else -> "// $snakeTitle.ts — ${m.artist.take(22)}"
+        }
+        val importMod = when {
+            isCyan -> "\"vortex/os\""
+            isSakura -> "\"vortex/synth\""
+            else -> "\"vortex/feel\""
+        }
+        val importSymbols = when {
+            isCyan -> "{ signal, stream } "
+            isSakura -> "{ bloom, verse } "
+            else -> "{ memory, heart } "
+        }
+        addCode(0, listOf(TiltedTok(headerComment, cComment)))
         addCode(0, listOf(
-            AmberTok("import ", cKeyword), AmberTok("{ memory, heart } ", cIdent),
-            AmberTok("from ", cKeyword), AmberTok("\"vortex/feel\"", cIdent), AmberTok(";", cIdent)
+            TiltedTok("import ", cKeyword), TiltedTok(importSymbols, cIdent),
+            TiltedTok("from ", cKeyword), TiltedTok(importMod, cIdent), TiltedTok(";", cIdent)
         ))
         addCode(0, listOf(
-            AmberTok("type ", cKeyword), AmberTok("LyricVerse = ", cIdent), AmberTok("string", cKeyword), AmberTok(";", cIdent)
+            TiltedTok("type ", cKeyword), TiltedTok("LyricVerse = ", cIdent), TiltedTok("string", cKeyword), TiltedTok(";", cIdent)
         ))
         addCode(0, listOf(
-            AmberTok("export ", cKeyword), AmberTok("async ", cKeyword), AmberTok("function ", cKeyword),
-            AmberTok("$camelTitle(): ", cIdent), AmberTok("Promise", cIdent), AmberTok("<void> {", cIdent)
+            TiltedTok("export ", cKeyword), TiltedTok("async ", cKeyword), TiltedTok("function ", cKeyword),
+            TiltedTok("$camelTitle(): ", cIdent), TiltedTok("Promise", cIdent), TiltedTok("<void> {", cIdent)
         ))
 
         val constNames = arrayOf("whisper", "moment", "echo", "stillness", "memory", "afterglow")
@@ -1434,9 +1622,9 @@ class MotionPainter(private val ctx: Context) {
             rawText: String,
             indent: Int,
             quoted: Boolean,
-            linePrefix: List<AmberTok>,
-            midSuffix: List<AmberTok>,
-            endSuffix: List<AmberTok>,
+            linePrefix: List<TiltedTok>,
+            midSuffix: List<TiltedTok>,
+            endSuffix: List<TiltedTok>,
             isComment: Boolean = false
         ) {
             val extraRes = (if (quoted) tp.measureText("\"\" + ") else tp.measureText("  ")) + 24f * u
@@ -1446,7 +1634,7 @@ class MotionPainter(private val ctx: Context) {
                 val isLast = pi == parts.lastIndex
                 val seg = if (quoted) "\"${parts[pi]}\"" else parts[pi]
                 docLines.add(
-                    AmberDocLine(
+                    TiltedDocLine(
                         lineNum = nextLn++,
                         indent = indent,
                         prefix = linePrefix,
@@ -1469,103 +1657,97 @@ class MotionPainter(private val ctx: Context) {
             val nameIdx = blockIdx + titleSeed
             when (pattern) {
                 0 -> {
-                    // const <name> = "<lyric>";
                     val vName = constNames[nameIdx % constNames.size]
-                    val inlinePref = listOf(AmberTok("const ", cKeyword), AmberTok("$vName = ", cIdent))
+                    val inlinePref = listOf(TiltedTok("const ", cKeyword), TiltedTok("$vName = ", cIdent))
                     val raw = effectiveLyrics[li].second
                     val quotedW = tp.measureText("\"${raw.trim().replace("\"", "'")}\";")
                     val availInline = maxLyricWidth(1, inlinePref, 24f * u)
                     if (quotedW <= availInline) {
-                        emitWrappedLyric(li, raw, 1, true, inlinePref, emptyList(), listOf(AmberTok(";", cIdent)))
+                        emitWrappedLyric(li, raw, 1, true, inlinePref, emptyList(), listOf(TiltedTok(";", cIdent)))
                     } else {
-                        addCode(1, listOf(AmberTok("const ", cKeyword), AmberTok("$vName: LyricVerse =", cIdent)))
-                        emitWrappedLyric(li, raw, 2, true, emptyList(), listOf(AmberTok(" +", cIdent)), listOf(AmberTok(";", cIdent)))
+                        addCode(1, listOf(TiltedTok("const ", cKeyword), TiltedTok("$vName: LyricVerse =", cIdent)))
+                        emitWrappedLyric(li, raw, 2, true, emptyList(), listOf(TiltedTok(" +", cIdent)), listOf(TiltedTok(";", cIdent)))
                     }
                     li += 1
                 }
                 1 -> {
-                    // function <name>(): string { return ( "..." + "..." ); }
                     val fName = fnNames[nameIdx % fnNames.size]
                     val hasSecond = (li + 1) < effectiveLyrics.size
                     addCode(1, listOf(
-                        AmberTok("function ", cKeyword), AmberTok("$fName(): ", cIdent),
-                        AmberTok("string", cKeyword), AmberTok(" {", cIdent)
+                        TiltedTok("function ", cKeyword), TiltedTok("$fName(): ", cIdent),
+                        TiltedTok("string", cKeyword), TiltedTok(" {", cIdent)
                     ))
-                    addCode(2, listOf(AmberTok("return ", cKeyword), AmberTok("(", cIdent)))
+                    addCode(2, listOf(TiltedTok("return ", cKeyword), TiltedTok("(", cIdent)))
                     emitWrappedLyric(
                         li, effectiveLyrics[li].second, 3, true, emptyList(),
-                        listOf(AmberTok(" +", cIdent)),
-                        if (hasSecond) listOf(AmberTok(" +", cIdent)) else emptyList()
+                        listOf(TiltedTok(" +", cIdent)),
+                        if (hasSecond) listOf(TiltedTok(" +", cIdent)) else emptyList()
                     )
                     if (hasSecond) {
                         emitWrappedLyric(
                             li + 1, effectiveLyrics[li + 1].second, 3, true, emptyList(),
-                            listOf(AmberTok(" +", cIdent)), emptyList()
+                            listOf(TiltedTok(" +", cIdent)), emptyList()
                         )
                     }
-                    addCode(2, listOf(AmberTok(");", cIdent)))
-                    addCode(1, listOf(AmberTok("}", cIdent)))
+                    addCode(2, listOf(TiltedTok(");", cIdent)))
+                    addCode(1, listOf(TiltedTok("}", cIdent)))
                     li += if (hasSecond) 2 else 1
                 }
                 2 -> {
-                    // // komentar lirik
                     emitWrappedLyric(
                         li, effectiveLyrics[li].second, 1, false,
-                        listOf(AmberTok("// ", cComment)), emptyList(), emptyList(), isComment = true
+                        listOf(TiltedTok("// ", cComment)), emptyList(), emptyList(), isComment = true
                     )
                     li += 1
                 }
                 3 -> {
-                    // const unsaid = [ "..." ];
                     val aName = if (blockIdx < 6) "unsaid" else arrNames[nameIdx % arrNames.size]
                     val hasSecond = (li + 1) < effectiveLyrics.size
-                    addCode(1, listOf(AmberTok("const ", cKeyword), AmberTok("$aName = [", cIdent)))
+                    addCode(1, listOf(TiltedTok("const ", cKeyword), TiltedTok("$aName = [", cIdent)))
                     emitWrappedLyric(
                         li, effectiveLyrics[li].second, 2, true, emptyList(),
-                        listOf(AmberTok(" +", cIdent)), listOf(AmberTok(",", cIdent))
+                        listOf(TiltedTok(" +", cIdent)), listOf(TiltedTok(",", cIdent))
                     )
                     if (hasSecond) {
                         emitWrappedLyric(
                             li + 1, effectiveLyrics[li + 1].second, 2, true, emptyList(),
-                            listOf(AmberTok(" +", cIdent)), listOf(AmberTok(",", cIdent))
+                            listOf(TiltedTok(" +", cIdent)), listOf(TiltedTok(",", cIdent))
                         )
                     }
-                    addCode(1, listOf(AmberTok("];", cIdent)))
+                    addCode(1, listOf(TiltedTok("];", cIdent)))
                     li += if (hasSecond) 2 else 1
                 }
                 4 -> {
-                    // /** * lirik */
                     val hasSecond = (li + 1) < effectiveLyrics.size
-                    addCode(1, listOf(AmberTok("/**", cComment)))
+                    addCode(1, listOf(TiltedTok("/**", cComment)))
                     emitWrappedLyric(
                         li, effectiveLyrics[li].second, 1, false,
-                        listOf(AmberTok(" * ", cComment)), emptyList(), emptyList(), isComment = true
+                        listOf(TiltedTok(" * ", cComment)), emptyList(), emptyList(), isComment = true
                     )
                     if (hasSecond) {
                         emitWrappedLyric(
                             li + 1, effectiveLyrics[li + 1].second, 1, false,
-                            listOf(AmberTok(" * ", cComment)), emptyList(), emptyList(), isComment = true
+                            listOf(TiltedTok(" * ", cComment)), emptyList(), emptyList(), isComment = true
                         )
                     }
-                    addCode(1, listOf(AmberTok(" */", cComment)))
+                    addCode(1, listOf(TiltedTok(" */", cComment)))
                     li += if (hasSecond) 2 else 1
                 }
                 else -> {
-                    // let trace = await hold("...");
                     val lName = letNames[nameIdx % letNames.size]
                     val inlinePref = listOf(
-                        AmberTok("let ", cKeyword), AmberTok("$lName = ", cIdent),
-                        AmberTok("await ", cKeyword), AmberTok("hold(", cIdent)
+                        TiltedTok("let ", cKeyword), TiltedTok("$lName = ", cIdent),
+                        TiltedTok("await ", cKeyword), TiltedTok("hold(", cIdent)
                     )
                     val raw = effectiveLyrics[li].second
                     val quotedW = tp.measureText("\"${raw.trim().replace("\"", "'")}\");")
                     val availInline = maxLyricWidth(1, inlinePref, 24f * u)
                     if (quotedW <= availInline) {
-                        emitWrappedLyric(li, raw, 1, true, inlinePref, emptyList(), listOf(AmberTok(");", cIdent)))
+                        emitWrappedLyric(li, raw, 1, true, inlinePref, emptyList(), listOf(TiltedTok(");", cIdent)))
                     } else {
                         addCode(1, inlinePref)
-                        emitWrappedLyric(li, raw, 2, true, emptyList(), listOf(AmberTok(" +", cIdent)), emptyList())
-                        addCode(1, listOf(AmberTok(");", cIdent)))
+                        emitWrappedLyric(li, raw, 2, true, emptyList(), listOf(TiltedTok(" +", cIdent)), emptyList())
+                        addCode(1, listOf(TiltedTok(");", cIdent)))
                     }
                     li += 1
                 }
@@ -1573,9 +1755,14 @@ class MotionPainter(private val ctx: Context) {
             blockIdx++
         }
 
-        // Penutup wajib: heart.close(); // EOF
-        addCode(0, listOf(AmberTok("}", cIdent)))
-        addCode(0, listOf(AmberTok("heart.close(); ", cIdent), AmberTok("// EOF", cComment)), isEof = true)
+        // Penutup EOF
+        val eofCall = when {
+            isCyan -> "stream.close(); "
+            isSakura -> "verse.close(); "
+            else -> "heart.close(); "
+        }
+        addCode(0, listOf(TiltedTok("}", cIdent)))
+        addCode(0, listOf(TiltedTok(eofCall, cIdent), TiltedTok("// EOF", cComment)), isEof = true)
 
         // 3. Smooth vertical tracking & wipe/reveal timing untuk lirik aktif
         fun centerDocForLyric(idx: Int): Float = when {
@@ -1608,7 +1795,7 @@ class MotionPainter(private val ctx: Context) {
         fun lineBaseY(docIndex: Int): Float = focusY + (docIndex - trackedDocCenter) * lineGap
 
         // Hitung progress wipe per baris (mendukung lirik aktif 1 atau 2 baris)
-        fun activePartProgress(dl: AmberDocLine): Float {
+        fun activePartProgress(dl: TiltedDocLine): Float {
             if (dl.lyricIdx != activeIdx || isOutroEof) return 0f
             if (dl.lyricPartsTotal <= 1) {
                 return (0.75f * revealProg + 0.25f * smooth(revealProg)).coerceIn(0f, 1f)
@@ -1626,7 +1813,7 @@ class MotionPainter(private val ctx: Context) {
             return (0.75f * rawP + 0.25f * smooth(rawP)).coerceIn(0f, 1f)
         }
 
-        // Info baris & kolom aktif untuk footer status bar VS Code
+        // Info baris & kolom aktif untuk footer status bar
         var statusLineNum = docLines.last().lineNum
         var statusColNum = 1
         if (!isOutroEof && activeIdx >= 0) {
@@ -1649,10 +1836,21 @@ class MotionPainter(private val ctx: Context) {
             statusColNum = 21
         }
 
-        // 4. Kamera & Perspektif 3D: rotateZ -14° s/d -15°, rotateX ~14°, rotateY ~10°
-        val rollZ = -14.5f + 0.35f * sin(sec * 0.42f) // tetap di rentang -14.15° .. -14.85°
-        val pitchX = 14.0f + 0.60f * sin(sec * 0.35f + 0.5f)
-        val yawY = 10.0f + 0.70f * cos(sec * 0.28f)
+        // 4. Kamera & Perspektif 3D sesuai masing-masing tema
+        val rollZ = when {
+            isCyan -> 13.0f + 0.35f * sin(sec * 0.42f)
+            isSakura -> -12.0f + 0.35f * sin(sec * 0.42f)
+            else -> -14.5f + 0.35f * sin(sec * 0.42f)
+        }
+        val pitchX = when {
+            isSakura -> 15.0f + 0.60f * sin(sec * 0.35f + 0.5f)
+            else -> 14.0f + 0.60f * sin(sec * 0.35f + 0.5f)
+        }
+        val yawY = when {
+            isCyan -> -10.0f + 0.70f * cos(sec * 0.28f)
+            isSakura -> 8.0f + 0.70f * cos(sec * 0.28f)
+            else -> 10.0f + 0.70f * cos(sec * 0.28f)
+        }
         val camScale = (if (isWide) 1.05f else 1.03f) * (1f + 0.006f * sin(sec * 0.55f))
 
         val pivotX = w * 0.50f
@@ -1674,14 +1872,14 @@ class MotionPainter(private val ctx: Context) {
         c.save()
         c.concat(mat)
 
-        val clipTopY = -h * 0.55f
+        val clipTopY = if (hasMacHeader) headerBarBot + 2f * u else -h * 0.55f
         val clipBotY = statusBarTop - 4f * u
         val stripCorner = 3.5f * u
 
         c.save()
         c.clipRect(-w * 0.45f, clipTopY, w * 1.45f, clipBotY)
 
-        // Cahaya ambient glow hangat (alpha ~0.35) di belakang baris lirik aktif
+        // Cahaya ambient glow di belakang baris lirik aktif
         val activeGlowY = when {
             isOutroEof -> lineBaseY(docLines.lastIndex) - codeFs * 0.28f
             activeIdx >= 0 -> (lineBaseY(lyricFirstDocIdx[activeIdx]) + lineBaseY(lyricLastDocIdx[activeIdx])) * 0.5f - codeFs * 0.28f
@@ -1698,9 +1896,9 @@ class MotionPainter(private val ctx: Context) {
         p.shader = RadialGradient(
             0f, 0f, ambRx,
             intArrayOf(
-                Color.argb((89 * ambPulse).toInt(), 245, 158, 11),  // alpha ~0.35 (#F59E0B)
-                Color.argb((46 * ambPulse).toInt(), 217, 130, 43),  // #D9822B
-                Color.argb((14 * ambPulse).toInt(), 180, 92, 24),
+                Color.argb((89 * ambPulse).toInt(), Color.red(cAmbCore), Color.green(cAmbCore), Color.blue(cAmbCore)),
+                Color.argb((46 * ambPulse).toInt(), Color.red(cAmbMid), Color.green(cAmbMid), Color.blue(cAmbMid)),
+                Color.argb((14 * ambPulse).toInt(), Color.red(cAmbOut), Color.green(cAmbOut), Color.blue(cAmbOut)),
                 Color.TRANSPARENT
             ),
             floatArrayOf(0f, 0.42f, 0.72f, 1f),
@@ -1710,14 +1908,20 @@ class MotionPainter(private val ctx: Context) {
         p.shader = null
         c.restore()
 
-        // Garis vertikal pemisah gutter tipis (#261D17)
+        // Garis vertikal pemisah gutter tipis
         resetP()
         p.color = cGutterLine
         p.strokeWidth = 1.3f * u
         c.drawLine(gutterLineX, clipTopY, gutterLineX, clipBotY, p)
 
-        // Render setiap baris kode + nomor baris gutter + strip stabilo aktif
+        // Render setiap baris kode + nomor baris gutter + strip highlight aktif
         val gutterFs = (if (isWide) 15.5f else 14f) * u
+        val inactiveLyricBase = when {
+            isCyan -> 0.42f
+            isSakura -> 0.38f
+            else -> 0.20f
+        }
+        val structLineBase = if (isCyan || isSakura) 0.62f else 0.46f
         for (di in docLines.indices) {
             val dl = docLines[di]
             val y = lineBaseY(di)
@@ -1735,12 +1939,11 @@ class MotionPainter(private val ctx: Context) {
             tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = gutterFs
             tp.textAlign = Paint.Align.RIGHT
             if (isRowHighlighted) {
-                // Bloom lembut di nomor baris aktif (#FBBF24)
                 val gutGlowR = (24f * u).coerceAtLeast(1f)
                 resetP()
                 p.shader = RadialGradient(
                     gutterLineX - 24f * u, y - gutterFs * 0.32f, gutGlowR,
-                    intArrayOf(Color.argb(72, 251, 191, 36), Color.TRANSPARENT),
+                    intArrayOf(Color.argb(72, Color.red(cGutterAct), Color.green(cGutterAct), Color.blue(cGutterAct)), Color.TRANSPARENT),
                     floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
                 )
                 c.drawCircle(gutterLineX - 24f * u, y - gutterFs * 0.32f, gutGlowR, p)
@@ -1753,18 +1956,17 @@ class MotionPainter(private val ctx: Context) {
             c.drawText(dl.lineNum.toString(), gutterLineX - 14f * u, y, tp)
             tp.textAlign = Paint.Align.LEFT
 
-            // Hitung opacity baris: baris lirik non-aktif sangat redup (~0.20)
             val baseAlphaF = when {
                 isRowHighlighted -> 1.0f
-                dl.lyricIdx >= 0 -> 0.20f * (0.55f + 0.45f * distFade) // ~0.20 untuk lirik non-aktif
-                else -> 0.46f * distFade // struktur kode pembungkus tetap hangat & estetik
+                dl.lyricIdx >= 0 -> inactiveLyricBase * (0.55f + 0.45f * distFade)
+                else -> structLineBase * distFade
             }
 
             tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = codeFs
             var x = codeX0 + dl.indent * indentW
 
-            // 1) Prefix sintaks (misal `const moment = `, `// `, ` * `, `let pulse = await hold(`)
-            val prefAlphaF = if (isActiveLyricLine) 0.85f else baseAlphaF
+            // 1) Prefix sintaks
+            val prefAlphaF = if (isActiveLyricLine) 0.88f else baseAlphaF
             for (tk in dl.prefix) {
                 val aInt = (255f * prefAlphaF).toInt().coerceIn(18, 255)
                 tp.color = Color.argb(aInt, Color.red(tk.col), Color.green(tk.col), Color.blue(tk.col))
@@ -1772,7 +1974,7 @@ class MotionPainter(private val ctx: Context) {
                 x += tp.measureText(tk.txt)
             }
 
-            // 2) Teks lirik (dengan strip tebal amber menyala jika aktif, atau redup alpha ~0.20 jika non-aktif)
+            // 2) Teks lirik (dengan strip highlight gradien menyala jika aktif, atau redup jika non-aktif)
             val lyr = dl.lyricText
             if (lyr != null) {
                 val lyrW = tp.measureText(lyr)
@@ -1786,7 +1988,7 @@ class MotionPainter(private val ctx: Context) {
                     val stripB = y + codeFs * 0.28f
 
                     // Lapisan dasar teks redup (bagian yang belum tersapu animasi wipe)
-                    tp.color = Color.argb(56, Color.red(baseLyrCol), Color.green(baseLyrCol), Color.blue(baseLyrCol))
+                    tp.color = Color.argb(68, Color.red(baseLyrCol), Color.green(baseLyrCol), Color.blue(baseLyrCol))
                     c.drawText(lyr, x, y, tp)
 
                     if (partProg > 0.005f) {
@@ -1798,15 +2000,16 @@ class MotionPainter(private val ctx: Context) {
                             val expX = gPass * 3.8f * u
                             val expY = gPass * 3.0f * u
                             val gAlpha = ((7 - gPass) * (7 - gPass) * 1.45f).toInt().coerceIn(6, 56)
+                            val glowRgb = if (isSakura && gPass % 2 == 0) cStripEnd else cAmbCore
                             resetP()
-                            p.color = Color.argb(gAlpha, 245, 158, 11)
+                            p.color = Color.argb(gAlpha, Color.red(glowRgb), Color.green(glowRgb), Color.blue(glowRgb))
                             c.drawRoundRect(
                                 RectF(stripL - expX, stripT - expY, wipeR + expX, stripB + expY),
                                 stripCorner + expY * 0.65f, stripCorner + expY * 0.65f, p
                             )
                         }
 
-                        // Strip blok tebal menyala (#D9822B -> #F59E0B)
+                        // Strip blok gradien menyala
                         resetP()
                         p.shader = LinearGradient(
                             stripL, stripT, stripFullR, stripB,
@@ -1819,7 +2022,7 @@ class MotionPainter(private val ctx: Context) {
 
                         // Kilau tipis bagian atas strip agar tampak seperti stabilo menyala
                         resetP()
-                        p.color = Color.argb(72, 255, 244, 204)
+                        p.color = cSheenTop
                         c.drawRoundRect(
                             RectF(stripL + 1.5f * u, stripT + 1f * u, (wipeR - 1.5f * u).coerceAtLeast(stripL + 2f * u), stripT + 3.2f * u),
                             stripCorner * 0.5f, stripCorner * 0.5f, p
@@ -1828,14 +2031,14 @@ class MotionPainter(private val ctx: Context) {
                         // Kilau halus di ujung sapuan saat animasi wipe berjalan
                         if (partProg in 0.03f..0.97f) {
                             resetP()
-                            p.color = Color.argb(180, 255, 248, 220)
+                            p.color = cWipeTip
                             c.drawRoundRect(
                                 RectF((wipeR - 3.5f * u).coerceAtLeast(stripL), stripT + 1f * u, wipeR, stripB - 1f * u),
                                 2f * u, 2f * u, p
                             )
                         }
 
-                        // Teks lirik bold monospace warna hitam gelap (#120B05) di dalam strip
+                        // Teks lirik bold monospace di dalam strip
                         c.save()
                         c.clipRect(stripL, stripT - 2f * u, wipeR, stripB + 2f * u)
                         tp.color = cStripText
@@ -1850,8 +2053,8 @@ class MotionPainter(private val ctx: Context) {
                 x += lyrW + (if (isActiveLyricLine) 10f * u else 0f)
             }
 
-            // 3) Suffix sintaks (misal `;`, `,`, ` +`, `);`)
-            val sufAlphaF = if (isActiveLyricLine) 0.72f else baseAlphaF
+            // 3) Suffix sintaks
+            val sufAlphaF = if (isActiveLyricLine) 0.76f else baseAlphaF
             for (tk in dl.suffix) {
                 val aInt = (255f * sufAlphaF).toInt().coerceIn(18, 255)
                 tp.color = Color.argb(aInt, Color.red(tk.col), Color.green(tk.col), Color.blue(tk.col))
@@ -1859,21 +2062,78 @@ class MotionPainter(private val ctx: Context) {
                 x += tp.measureText(tk.txt)
             }
 
-            // Kursor amber berkedip lembut di akhir `heart.close(); // EOF` saat penutup
+            // Kursor berkedip lembut di akhir baris EOF saat penutup
             if (isActiveEof) {
                 val blink = 0.40f + 0.60f * (0.5f + 0.5f * sin(tMs * 0.010f))
                 resetP()
-                p.color = Color.argb((235 * blink).toInt(), 251, 191, 36)
+                p.color = Color.argb((235 * blink).toInt(), Color.red(cGutterAct), Color.green(cGutterAct), Color.blue(cGutterAct))
                 c.drawRoundRect(RectF(x + 6f * u, y - codeFs * 0.82f, x + 13f * u, y + 3f * u), 2f * u, 2f * u, p)
             }
         }
+
+        // Fade lembut di bawah header bar macOS (Sakura Synth 3D) agar baris yang lewat memudar rapi
+        if (hasMacHeader) {
+            resetP()
+            p.shader = LinearGradient(
+                0f, clipTopY, 0f, clipTopY + lineGap * 1.15f,
+                intArrayOf(Color.argb(175, Color.red(cVig), Color.green(cVig), Color.blue(cVig)), Color.TRANSPARENT),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            c.drawRect(-w * 0.45f, clipTopY, w * 1.45f, clipTopY + lineGap * 1.15f, p)
+            p.shader = null
+        }
+
         c.restore() // tutup clip area editor
 
-        // 5. Footer Status Bar ala VS Code (ikut miring mengikuti bidang 3D)
+        // 4b. Header bar kecil ala jendela macOS (khusus Sakura Synth 3D, ikut miring 3D)
+        if (hasMacHeader) {
+            resetP()
+            p.color = Color.argb(242, 22, 13, 38)
+            c.drawRect(-w * 0.45f, headerBarTop - h * 0.42f, w * 1.45f, headerBarBot, p)
+            p.color = cGutterLine
+            p.strokeWidth = 1.2f * u
+            c.drawLine(-w * 0.45f, headerBarBot, w * 1.45f, headerBarBot, p)
+            p.color = Color.argb(80, 244, 114, 182)
+            p.strokeWidth = 1.0f * u
+            c.drawLine(editorLeft, headerBarBot, editorRight, headerBarBot, p)
+
+            val dotCy = headerBarTop + headerBarH * 0.52f
+            val dotR = (if (isWide) 4.6f else 4.2f) * u
+            val dotX0 = editorLeft + 16f * u
+            resetP()
+            p.color = Color.rgb(255, 95, 86)
+            c.drawCircle(dotX0, dotCy, dotR, p)
+            p.color = Color.rgb(255, 189, 46)
+            c.drawCircle(dotX0 + 16f * u, dotCy, dotR, p)
+            p.color = Color.rgb(39, 201, 63)
+            c.drawCircle(dotX0 + 32f * u, dotCy, dotR, p)
+
+            val hFs = (if (isWide) 13.5f else 12.5f) * u
+            tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = hFs
+            tp.textAlign = Paint.Align.LEFT
+            val titleX = dotX0 + 52f * u
+            val labelText = "lyrics.tsx"
+            val labelW = tp.measureText(labelText)
+            val pillPadX = 10f * u
+            val tabRect = RectF(titleX - pillPadX, headerBarTop + 5f * u, titleX + labelW + pillPadX, headerBarBot - 4f * u)
+            resetP()
+            p.color = Color.argb(84, 192, 132, 252)
+            c.drawRoundRect(tabRect, 6f * u, 6f * u, p)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 1.0f * u
+            p.color = Color.argb(125, 244, 114, 182)
+            c.drawRoundRect(tabRect, 6f * u, 6f * u, p)
+            p.style = Paint.Style.FILL
+            tp.color = Color.rgb(248, 244, 255)
+            c.drawText(labelText, titleX, dotCy + hFs * 0.34f, tp)
+        }
+
+        // 5. Footer Status Bar (ikut miring mengikuti bidang 3D)
         val sbBot = statusBarTop + statusBarH
         resetP()
         p.color = cStatusBg
-        c.drawRect(-w * 0.45f, statusBarTop, w * 1.45f, sbBot + h * 0.35f, p)
+        c.drawRect(-w * 0.45f, statusBarTop, w * 1.45f, sbBot + h * 0.38f, p)
         p.color = cGutterLine
         p.strokeWidth = 1.2f * u
         c.drawLine(-w * 0.45f, statusBarTop, w * 1.45f, statusBarTop, p)
@@ -1881,69 +2141,113 @@ class MotionPainter(private val ctx: Context) {
         val sbFs = (if (isWide) 12.5f else 11.5f) * u
         val sbBaseY = statusBarTop + statusBarH * 0.67f
         val sbLeftX = editorLeft + 8f * u
-        val sbRightX = editorRight - 6f * u
-
-        // Ikon git branch vektor sederhana (aman di semua versi Android)
-        val bIconCy = statusBarTop + statusBarH * 0.50f
-        resetP(); p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f * u; p.color = cKeyword
-        c.drawCircle(sbLeftX + 4f * u, bIconCy - 4f * u, 2.0f * u, p)
-        c.drawCircle(sbLeftX + 4f * u, bIconCy + 4f * u, 2.0f * u, p)
-        c.drawCircle(sbLeftX + 10.5f * u, bIconCy - 1f * u, 2.0f * u, p)
-        c.drawLine(sbLeftX + 4f * u, bIconCy - 2f * u, sbLeftX + 4f * u, bIconCy + 2f * u, p)
-        c.drawLine(sbLeftX + 4f * u, bIconCy + 1.5f * u, sbLeftX + 9f * u, bIconCy + 0.5f * u, p)
-        p.style = Paint.Style.FILL
+        val sbRightX = if (isCyan && isWide) editorRight - 42f * u else editorRight - 6f * u
 
         tp.reset(); tp.isAntiAlias = true; tp.typeface = boldMono; tp.textSize = sbFs
-        tp.textAlign = Paint.Align.LEFT
-        tp.color = cKeyword
-        c.drawText("main", sbLeftX + 17f * u, sbBaseY, tp)
-        val mainW = tp.measureText("main")
-        tp.color = Color.argb(190, Color.red(cIdent), Color.green(cIdent), Color.blue(cIdent))
-        c.drawText("  0 errors", sbLeftX + 17f * u + mainW + 6f * u, sbBaseY, tp)
+        if (isCyan) {
+            // Footer status bar ala terminal: "vortex-os  LIVE" di kiri dan "Ln XX, Col X  UTF-8" di kanan
+            val livePulse = 0.55f + 0.45f * sin(sec * 4.2f)
+            val dotCy = statusBarTop + statusBarH * 0.50f
+            resetP()
+            p.color = Color.argb((110 * livePulse).toInt(), 56, 189, 248)
+            c.drawCircle(sbLeftX + 5f * u, dotCy, 5.5f * u, p)
+            p.color = Color.argb((240 * (0.75f + 0.25f * livePulse)).toInt(), 56, 189, 248)
+            c.drawCircle(sbLeftX + 5f * u, dotCy, 2.8f * u, p)
 
-        tp.textAlign = Paint.Align.RIGHT
-        tp.color = Color.argb(205, Color.red(cIdent), Color.green(cIdent), Color.blue(cIdent))
-        c.drawText("Ln $statusLineNum, Col $statusColNum  Spaces: 2", sbRightX, sbBaseY, tp)
-        tp.textAlign = Paint.Align.LEFT
+            tp.textAlign = Paint.Align.LEFT
+            tp.color = cKeyword
+            val osX = sbLeftX + 15f * u
+            c.drawText("vortex-os", osX, sbBaseY, tp)
+            val osW = tp.measureText("vortex-os")
+            tp.color = Color.rgb(186, 230, 253)
+            c.drawText("  LIVE", osX + osW, sbBaseY, tp)
+
+            tp.textAlign = Paint.Align.RIGHT
+            tp.color = Color.rgb(148, 163, 184)
+            c.drawText("Ln %02d, Col %d  UTF-8".format(statusLineNum, statusColNum), sbRightX, sbBaseY, tp)
+            tp.textAlign = Paint.Align.LEFT
+        } else {
+            // Ikon git branch vektor sederhana (aman di semua versi Android)
+            val bIconCy = statusBarTop + statusBarH * 0.50f
+            resetP(); p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f * u; p.color = cKeyword
+            c.drawCircle(sbLeftX + 4f * u, bIconCy - 4f * u, 2.0f * u, p)
+            c.drawCircle(sbLeftX + 4f * u, bIconCy + 4f * u, 2.0f * u, p)
+            c.drawCircle(sbLeftX + 10.5f * u, bIconCy - 1f * u, 2.0f * u, p)
+            c.drawLine(sbLeftX + 4f * u, bIconCy - 2f * u, sbLeftX + 4f * u, bIconCy + 2f * u, p)
+            c.drawLine(sbLeftX + 4f * u, bIconCy + 1.5f * u, sbLeftX + 9f * u, bIconCy + 0.5f * u, p)
+            p.style = Paint.Style.FILL
+
+            tp.textAlign = Paint.Align.LEFT
+            tp.color = cKeyword
+            c.drawText("main", sbLeftX + 17f * u, sbBaseY, tp)
+            val mainW = tp.measureText("main")
+            tp.color = Color.argb(190, Color.red(cIdent), Color.green(cIdent), Color.blue(cIdent))
+            val leftSub = if (isSakura) "  TSX" else "  0 errors"
+            c.drawText(leftSub, sbLeftX + 17f * u + mainW + 6f * u, sbBaseY, tp)
+
+            tp.textAlign = Paint.Align.RIGHT
+            tp.color = Color.argb(205, Color.red(cIdent), Color.green(cIdent), Color.blue(cIdent))
+            val rightTxt = if (isSakura) "Ln %02d, Col %d  UTF-8".format(statusLineNum, statusColNum)
+            else "Ln $statusLineNum, Col $statusColNum  Spaces: 2"
+            c.drawText(rightTxt, sbRightX, sbBaseY, tp)
+            tp.textAlign = Paint.Align.LEFT
+        }
 
         c.restore() // tutup transformasi 3D kamera
 
-        // 6. Radial Vignette pekat di pinggir atas, bawah, dan sudut layar
+        // 6. Radial Vignette di pinggir atas, bawah, dan sudut layar
+        val vR = Color.red(cVig)
+        val vG = Color.green(cVig)
+        val vB = Color.blue(cVig)
         resetP()
         p.shader = RadialGradient(
             w * 0.50f, focusY, (max(w, h) * 0.74f).coerceAtLeast(1f),
             intArrayOf(
                 Color.TRANSPARENT,
-                Color.argb(32, 7, 5, 4),
-                Color.argb(170, 7, 5, 4),
-                Color.argb(246, 7, 5, 4)
+                Color.argb(32, vR, vG, vB),
+                Color.argb(if (isSakura) 145 else 170, vR, vG, vB),
+                Color.argb(if (isSakura) 228 else 246, vR, vG, vB)
             ),
             floatArrayOf(0f, 0.42f, 0.74f, 1f),
             Shader.TileMode.CLAMP
         )
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
 
-        // Gradasi pekat pinggir atas & bawah agar baris jauh memudar mulus ke hitam
+        // Gradasi pinggir atas (lebih lembut untuk Sakura agar header bar macOS tetap tajam)
+        val topVigH = h * (if (isSakura) 0.13f else 0.24f)
         p.shader = LinearGradient(
-            0f, 0f, 0f, h * 0.24f,
-            intArrayOf(Color.argb(248, 7, 5, 4), Color.argb(135, 7, 5, 4), Color.TRANSPARENT),
+            0f, 0f, 0f, topVigH,
+            intArrayOf(
+                Color.argb(if (isSakura) 185 else 248, vR, vG, vB),
+                Color.argb(if (isSakura) 80 else 135, vR, vG, vB),
+                Color.TRANSPARENT
+            ),
             floatArrayOf(0f, 0.48f, 1f),
             Shader.TileMode.CLAMP
         )
-        c.drawRect(0f, 0f, w.toFloat(), h * 0.24f, p)
+        c.drawRect(0f, 0f, w.toFloat(), topVigH, p)
 
         p.shader = LinearGradient(
             0f, h * 0.78f, 0f, h.toFloat(),
-            intArrayOf(Color.TRANSPARENT, Color.argb(140, 7, 5, 4), Color.argb(232, 7, 5, 4)),
+            intArrayOf(Color.TRANSPARENT, Color.argb(140, vR, vG, vB), Color.argb(232, vR, vG, vB)),
             floatArrayOf(0f, 0.62f, 1f),
             Shader.TileMode.CLAMP
         )
         c.drawRect(0f, h * 0.78f, w.toFloat(), h.toFloat(), p)
         p.shader = null
+
+        // 7. Watermark pill bawah: samakan gaya, posisi, dan pengaturan dengan tema Video Kode JS lainnya
+        drawCodeWatermark(c, w, h, isWide, u, m)
     }
 
     private fun drawCodeCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams) {
-        if (m.codeTheme == MotionParams.AMBER_CODE_3D) { drawAmberCode3DCanvas(c, w, h, tMs, durMs, startMs, m); return }
+        if (m.codeTheme == MotionParams.AMBER_CODE_3D ||
+            m.codeTheme == MotionParams.VORTEX_CYAN_3D ||
+            m.codeTheme == MotionParams.SAKURA_SYNTH_3D
+        ) {
+            drawTiltedCode3DCanvas(c, w, h, tMs, durMs, startMs, m)
+            return
+        }
         if (m.codeTheme == 2 || m.codeTheme == 3) { drawPastel3DCanvas(c, w, h, tMs, durMs, startMs, m); return }
         val isWide = w > h
         val u = min(w, h) / 720f

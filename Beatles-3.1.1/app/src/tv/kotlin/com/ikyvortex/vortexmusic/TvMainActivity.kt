@@ -45,6 +45,7 @@ import com.ikyvortex.vortexmusic.constants.SYSTEM_DEFAULT
 import com.ikyvortex.vortexmusic.ui.theme.DefaultThemeColor
 import com.ikyvortex.vortexmusic.ui.screens.settings.DarkMode
 import com.ikyvortex.vortexmusic.ui.tv.TvApp
+import com.ikyvortex.vortexmusic.utils.AppLanguageManager
 import com.ikyvortex.vortexmusic.utils.SyncUtils
 import com.ikyvortex.vortexmusic.utils.dataStore
 import com.ikyvortex.vortexmusic.utils.rememberEnumPreference
@@ -89,9 +90,10 @@ class TvMainActivity : ComponentActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
-        val configuration = Configuration(newBase.resources.configuration)
+        val wrappedBase = AppLanguageManager.wrapContext(newBase)
+        val configuration = Configuration(wrappedBase.resources.configuration)
         try {
-            val widthPx = newBase.resources.displayMetrics.widthPixels
+            val widthPx = wrappedBase.resources.displayMetrics.widthPixels
             if (widthPx > 0) {
                 val targetDensityDpi =
                     (widthPx * DisplayMetrics.DENSITY_DEFAULT.toFloat() / TV_REFERENCE_WIDTH_DP).toInt()
@@ -103,7 +105,7 @@ class TvMainActivity : ComponentActivity() {
         } catch (e: Exception) {
             Timber.tag("TvMainActivity").w(e, "Failed to normalise TV display density")
         }
-        super.attachBaseContext(newBase)
+        super.attachBaseContext(wrappedBase)
         applyOverrideConfiguration(configuration)
     }
 
@@ -165,14 +167,8 @@ class TvMainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
-        try {
-            val idLocale = java.util.Locale("id", "ID")
-            java.util.Locale.setDefault(idLocale)
-            val config = resources.configuration
-            config.setLocale(idLocale)
-            @Suppress("DEPRECATION")
-            resources.updateConfiguration(config, resources.displayMetrics)
-        } catch (_: Exception) {}
+        val savedLanguage = AppLanguageManager.getSavedLanguage(this)
+        AppLanguageManager.applyResourcesOnly(this, savedLanguage)
 
         // Initialize sync on TV launch
         lifecycleScope.launch {
@@ -207,7 +203,7 @@ class TvMainActivity : ComponentActivity() {
                   gl = contentCountry.takeIf { it != SYSTEM_DEFAULT }
                       ?: java.util.Locale.getDefault().country.takeIf { it in CountryCodeToName }
                       ?: "ID",
-                  hl = "id",
+                  hl = savedLanguage.code,
               )
 
               com.ikyvortex.vortexmusic.ui.theme.VortexMusicTheme(

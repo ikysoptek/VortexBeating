@@ -126,8 +126,9 @@ object AppLanguageManager {
             LocaleList.setDefault(LocaleList(locale))
         }
         setAppLocale(context, locale)
-        if (context.applicationContext !== context) {
-            setAppLocale(context.applicationContext, locale)
+        val appContext = context.applicationContext
+        if (appContext != null && appContext !== context) {
+            setAppLocale(appContext, locale)
         }
     }
 

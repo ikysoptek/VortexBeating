@@ -4,6 +4,7 @@
 
 package com.ikyvortex.vortexmusic.ui.screens
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.ikyvortex.vortexmusic.R
 import com.ikyvortex.vortexmusic.ui.theme.AuraMusicTheme
+import com.ikyvortex.vortexmusic.utils.AppLanguageManager
 import com.ikyvortex.vortexmusic.utils.CrashHandler
 import java.io.File
 import java.text.SimpleDateFormat
@@ -50,9 +52,14 @@ import java.util.Date
 import java.util.Locale
 
 class CrashActivity : ComponentActivity() {
-    
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguageManager.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppLanguageManager.applyResourcesOnly(this, AppLanguageManager.getSavedLanguage(this))
         enableEdgeToEdge()
         
         val crashLog = intent.getStringExtra(CrashHandler.EXTRA_CRASH_LOG) ?: getString(R.string.crash_no_log)

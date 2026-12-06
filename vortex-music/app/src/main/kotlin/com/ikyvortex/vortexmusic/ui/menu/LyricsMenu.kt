@@ -9,7 +9,9 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -89,10 +93,17 @@ fun LyricsMenu(
     mediaMetadataProvider: () -> MediaMetadata,
     onDismiss: () -> Unit,
     onShowOffsetDialog: () -> Unit = {},
+    onStepLyrics: ((Int) -> Unit)? = null,
+    isFullScreenLyrics: Boolean = false,
+    onToggleFullScreenLyrics: (() -> Unit)? = null,
+    onShowSleepTimer: (() -> Unit)? = null,
+    onOpenEqualizer: (() -> Unit)? = null,
+    onOpenPlayerMenu: (() -> Unit)? = null,
     viewModel: LyricsMenuViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
+    val playerConnection = LocalPlayerConnection.current
     
     var autoTranslateLyrics by rememberPreference(AutoTranslateLyricsKey, false)
     val openRouterApiKey by rememberPreference(OpenRouterApiKey, "")
@@ -231,7 +242,6 @@ fun LyricsMenu(
         val parsedEntries = remember(rawLyrics) {
             if (rawLyrics.isNotBlank()) LyricsUtils.parseLyrics(rawLyrics) else emptyList()
         }
-        val playerConnection = LocalPlayerConnection.current
         val currentPosition = playerConnection?.player?.currentPosition ?: 0L
 
         LyricVideoCreationDialog(
@@ -480,6 +490,32 @@ fun LyricsMenu(
     val configuration = LocalConfiguration.current
     val isPortrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
+    val (preferredLyricsProvider, _) = rememberEnumPreference(
+        key = com.ikyvortex.vortexmusic.constants.PreferredLyricsProviderKey,
+        defaultValue = com.ikyvortex.vortexmusic.constants.PreferredLyricsProvider.SIMPMUSIC
+    )
+    var showProviderSwitcherDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showProviderSwitcherDialog) {
+        com.ikyvortex.vortexmusic.ui.component.LyricsProviderSwitcherDialog(
+            currentPreferred = preferredLyricsProvider,
+            activeLoadedProviderName = lyricsProvider()?.provider,
+            onSelectProvider = { newProvider ->
+                showProviderSwitcherDialog = false
+                onDismiss()
+                com.ikyvortex.vortexmusic.ui.component.LyricsProviderSwitchState.switchProviderAsync(
+                    context = context,
+                    database = database,
+                    playerConnection = playerConnection,
+                    mediaMetadata = mediaMetadataProvider(),
+                    newProvider = newProvider,
+                    showToast = true
+                )
+            },
+            onDismiss = { showProviderSwitcherDialog = false }
+        )
+    }
+
     LazyColumn(
         contentPadding = PaddingValues(
             start = 0.dp,
@@ -488,6 +524,135 @@ fun LyricsMenu(
             bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
         ),
     ) {
+        item {
+            Spacer(modifier = Modifier.height(12.dp))
+            Material3MenuGroup(
+                items = buildList {
+                    if (onToggleFullScreenLyrics != null) {
+                        add(
+                            Material3MenuItemData(
+                                title = {
+                                    Text(if (isFullScreenLyrics) "Tutup Lirik Penuh" else "Lirik Penuh")
+                                },
+                                description = {
+                                    Text(
+                                        if (isFullScreenLyrics) "Kembali ke tampilan pemutar utama"
+                                        else "Tampilkan lirik dalam mode layar penuh"
+                                    )
+                                },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(
+                                            if (isFullScreenLyrics) R.drawable.expand_more else R.drawable.fullscreen
+                                        ),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    onDismiss()
+                                    onToggleFullScreenLyrics()
+                                }
+                            )
+                        )
+                    }
+
+                    add(
+                        Material3MenuItemData(
+                            title = { Text("Sync Lirik") },
+                            description = {
+                                val sign = if (lyricsOffset >= 0) "+" else ""
+                                Text("Offset: ${sign}${lyricsOffset}ms • Ketuk untuk atur manual")
+                            },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.sync),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                onDismiss()
+                                onShowOffsetDialog()
+                            },
+                            trailingContent = {
+                                if (onStepLyrics != null) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                                .clickable {
+                                                    onStepLyrics(-1)
+                                                    lyricsOffset = songProvider()?.lyricsOffset ?: lyricsOffset
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.remove),
+                                                contentDescription = "Mundurkan 1 Baris Lirik",
+                                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                                .clickable {
+                                                    onStepLyrics(1)
+                                                    lyricsOffset = songProvider()?.lyricsOffset ?: lyricsOffset
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.add),
+                                                contentDescription = "Majukan 1 Baris Lirik",
+                                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Text(
+                                        text = "${if (lyricsOffset >= 0) "+" else ""}${lyricsOffset}ms",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        )
+                    )
+
+                    add(
+                        Material3MenuItemData(
+                            title = { Text("Ganti Penyedia Lirik") },
+                            description = {
+                                val activeLoaded = lyricsProvider()?.provider?.takeIf { it != "Unknown" }
+                                val prefName = com.ikyvortex.vortexmusic.lyrics.LyricsHelper.displayNameOf(preferredLyricsProvider)
+                                Text(
+                                    if (activeLoaded != null) "Utama: $prefName • Aktif: $activeLoaded"
+                                    else "Utama: $prefName (Tanpa hapus cache)"
+                                )
+                            },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.lyrics),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                showProviderSwitcherDialog = true
+                            }
+                        )
+                    )
+                }
+            )
+        }
+
         item {
             NewActionGrid(
                 actions = listOf(
@@ -540,58 +705,8 @@ fun LyricsMenu(
         }
 
         item {
-            val playerConnection = LocalPlayerConnection.current
-            val (preferredLyricsProvider, _) = rememberEnumPreference(
-                key = com.ikyvortex.vortexmusic.constants.PreferredLyricsProviderKey,
-                defaultValue = com.ikyvortex.vortexmusic.constants.PreferredLyricsProvider.SIMPMUSIC
-            )
-            var showProviderSwitcherDialog by rememberSaveable { mutableStateOf(false) }
-
-            if (showProviderSwitcherDialog) {
-                com.ikyvortex.vortexmusic.ui.component.LyricsProviderSwitcherDialog(
-                    currentPreferred = preferredLyricsProvider,
-                    activeLoadedProviderName = lyricsProvider()?.provider,
-                    onSelectProvider = { newProvider ->
-                        showProviderSwitcherDialog = false
-                        onDismiss()
-                        com.ikyvortex.vortexmusic.ui.component.LyricsProviderSwitchState.switchProviderAsync(
-                            context = context,
-                            database = database,
-                            playerConnection = playerConnection,
-                            mediaMetadata = mediaMetadataProvider(),
-                            newProvider = newProvider,
-                            showToast = true
-                        )
-                    },
-                    onDismiss = { showProviderSwitcherDialog = false }
-                )
-            }
-
             Material3MenuGroup(
                 items = buildList {
-                    add(
-                        Material3MenuItemData(
-                            title = { Text("Ganti Penyedia Lirik") },
-                            description = {
-                                val activeLoaded = lyricsProvider()?.provider?.takeIf { it != "Unknown" }
-                                val prefName = com.ikyvortex.vortexmusic.lyrics.LyricsHelper.displayNameOf(preferredLyricsProvider)
-                                Text(
-                                    if (activeLoaded != null) "Utama: $prefName • Aktif: $activeLoaded"
-                                    else "Utama: $prefName (Tanpa hapus cache)"
-                                )
-                            },
-                            icon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.lyrics),
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                showProviderSwitcherDialog = true
-                            }
-                        )
-                    )
-
                     add(
                         Material3MenuItemData(
                             title = { Text("Buat Video Lirik") },
@@ -714,29 +829,6 @@ fun LyricsMenu(
                     
                     add(
                         Material3MenuItemData(
-                            title = { Text(stringResource(R.string.lyrics_offset)) },
-                            icon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.fast_forward),
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                onDismiss()
-                                onShowOffsetDialog()
-                            },
-                            trailingContent = {
-                                Text(
-                                    text = "${if (lyricsOffset >= 0) "+" else ""}${lyricsOffset}ms",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        )
-                    )
-                    
-                    add(
-                        Material3MenuItemData(
                             title = { Text(text = stringResource(R.string.romanize_current_track)) },
                             icon = {
                                 Icon(
@@ -769,6 +861,76 @@ fun LyricsMenu(
                     )
                 }
             )
+        }
+
+        if (onShowSleepTimer != null || onOpenEqualizer != null || onOpenPlayerMenu != null) {
+            item {
+                Spacer(modifier = Modifier.height(12.dp))
+                val sleepTimerEnabled = playerConnection?.service?.sleepTimer?.isActive == true
+                Material3MenuGroup(
+                    items = buildList {
+                        if (onShowSleepTimer != null) {
+                            add(
+                                Material3MenuItemData(
+                                    title = { Text(stringResource(R.string.sleep_timer)) },
+                                    description = {
+                                        Text(
+                                            if (sleepTimerEnabled) "Timer tidur sedang aktif"
+                                            else "Atur waktu berhenti otomatis"
+                                        )
+                                    },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.bedtime),
+                                            contentDescription = null,
+                                            tint = if (sleepTimerEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    onClick = {
+                                        onDismiss()
+                                        onShowSleepTimer()
+                                    }
+                                )
+                            )
+                        }
+                        if (onOpenEqualizer != null) {
+                            add(
+                                Material3MenuItemData(
+                                    title = { Text(stringResource(R.string.equalizer)) },
+                                    description = { Text(stringResource(R.string.equalizer_desc)) },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.graphic_eq),
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = {
+                                        onDismiss()
+                                        onOpenEqualizer()
+                                    }
+                                )
+                            )
+                        }
+                        if (onOpenPlayerMenu != null) {
+                            add(
+                                Material3MenuItemData(
+                                    title = { Text("Opsi Lagu & Pemutar Lainnya") },
+                                    description = { Text("Antrean, daftar putar, bagikan, dan efek audio") },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.more_horiz),
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = {
+                                        onOpenPlayerMenu()
+                                    }
+                                )
+                            )
+                        }
+                    }
+                )
+            }
         }
     }
     

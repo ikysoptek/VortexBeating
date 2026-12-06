@@ -417,7 +417,7 @@ fun PlayerMenu(
             )
         }
 
-        if (onOpenQueue != null || onShowSleepTimer != null || mediaMetadata.isVideoSong) {
+        if (onOpenQueue != null || onShowSleepTimer != null || mediaMetadata.isVideoSong || isQueueTrigger != true) {
             item {
                 val videoModeEnabled by playerConnection.videoModeEnabled.collectAsState()
                 val sleepTimerEnabled = remember(
@@ -428,6 +428,57 @@ fun PlayerMenu(
                 }
                 Material3MenuGroup(
                     items = buildList {
+                        if (onShowSleepTimer != null && !isListenTogetherGuest) {
+                            val isFadingOut = playerConnection.service.sleepTimer.isFadingOut
+                            val fadeEnabled = playerConnection.service.sleepTimer.fadeOutEnabled
+                            val fadeSec = playerConnection.service.sleepTimer.fadeOutDurationSec
+                            add(
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.sleep_timer)) },
+                                    description = {
+                                        Text(
+                                            text = when {
+                                                isFadingOut -> "Sedang memudarkan volume perlahan..."
+                                                sleepTimerEnabled && fadeEnabled -> "Timer aktif • Pudar volume halus (${fadeSec}d)"
+                                                sleepTimerEnabled -> "Timer tidur sedang aktif"
+                                                else -> "Atur waktu berhenti otomatis dengan pudar volume halus"
+                                            }
+                                        )
+                                    },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.bedtime),
+                                            contentDescription = null,
+                                            tint = if (sleepTimerEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        onDismiss()
+                                        onShowSleepTimer()
+                                    }
+                                )
+                            )
+                        }
+                        if (isQueueTrigger != true) {
+                            add(
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.equalizer)) },
+                                    description = { Text(text = stringResource(R.string.equalizer_desc)) },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.graphic_eq),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        onDismiss()
+                                        navController.navigate("equalizer")
+                                    }
+                                )
+                            )
+                        }
                         add(
                             Material3MenuItemData(
                                 title = { Text(text = "Spotify Dynamic Island") },
@@ -460,38 +511,6 @@ fun PlayerMenu(
                                     onClick = {
                                         onDismiss()
                                         onOpenQueue()
-                                    }
-                                )
-                            )
-                        }
-                        if (onShowSleepTimer != null && !isListenTogetherGuest) {
-                            val isFadingOut = playerConnection.service.sleepTimer.isFadingOut
-                            val fadeEnabled = playerConnection.service.sleepTimer.fadeOutEnabled
-                            val fadeSec = playerConnection.service.sleepTimer.fadeOutDurationSec
-                            add(
-                                Material3MenuItemData(
-                                    title = { Text(text = stringResource(R.string.sleep_timer)) },
-                                    description = {
-                                        Text(
-                                            text = when {
-                                                isFadingOut -> "Sedang memudarkan volume perlahan..."
-                                                sleepTimerEnabled && fadeEnabled -> "Timer aktif • Pudar volume halus (${fadeSec}d)"
-                                                sleepTimerEnabled -> "Timer tidur sedang aktif"
-                                                else -> "Atur waktu berhenti otomatis dengan pudar volume halus"
-                                            }
-                                        )
-                                    },
-                                    icon = {
-                                        Icon(
-                                            painter = painterResource(R.drawable.bedtime),
-                                            contentDescription = null,
-                                            tint = if (sleepTimerEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        onDismiss()
-                                        onShowSleepTimer()
                                     }
                                 )
                             )
@@ -839,23 +858,6 @@ fun PlayerMenu(
                     )
 
                     if (isQueueTrigger != true) {
-                        add(
-                            Material3MenuItemData(
-                                title = { Text(text = stringResource(R.string.equalizer)) },
-                                description = { Text(text = stringResource(R.string.equalizer_desc)) },
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.equalizer),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                },
-                                onClick = {
-                                    navController.navigate("equalizer")
-                                    onDismiss()
-                                }
-                            )
-                        )
                         add(
                             Material3MenuItemData(
                                 title = { Text(text = stringResource(R.string.crossfade)) },

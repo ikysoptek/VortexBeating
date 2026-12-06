@@ -806,8 +806,6 @@ fun OriginalLyrics(
     val selectedIndices = remember { mutableStateListOf<Int>() }
     var showMaxSelectionToast by remember { mutableStateOf(false) }
 
-    val isLyricsProviderShown = lyricsEntity?.provider != null && lyricsEntity?.provider != "Unknown" && !isSelectionModeActive
-
     val lazyListState = rememberLazyListState()
     
     var isAnimating by remember { mutableStateOf(false) }
@@ -896,8 +894,7 @@ fun OriginalLyrics(
         if (isAnimating) return
         isAnimating = true
         try {
-            val lookUpIndex = if (isLyricsProviderShown) targetIndex + 1 else targetIndex
-            val itemInfo = lazyListState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == lookUpIndex }
+            val itemInfo = lazyListState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetIndex }
             if (itemInfo != null) {
                 val viewportHeight = lazyListState.layoutInfo.viewportEndOffset - lazyListState.layoutInfo.viewportStartOffset
                 val center = lazyListState.layoutInfo.viewportStartOffset + (viewportHeight / 2)
@@ -1124,61 +1121,6 @@ fun OriginalLyrics(
                 currentLineIndex
             } else {
                 if (isSeeking || isSelectionModeActive) deferredCurrentLineIndex else currentLineIndex
-            }
-
-            if (isLyricsProviderShown) {
-                item {
-                    val database = com.ikyvortex.vortexmusic.LocalDatabase.current
-                    val (preferredLyricsProvider, _) = rememberEnumPreference(
-                        key = com.ikyvortex.vortexmusic.constants.PreferredLyricsProviderKey,
-                        defaultValue = com.ikyvortex.vortexmusic.constants.PreferredLyricsProvider.SIMPMUSIC
-                    )
-                    var showProviderDialog by rememberSaveable { mutableStateOf(false) }
-
-                    if (showProviderDialog) {
-                        LyricsProviderSwitcherDialog(
-                            currentPreferred = preferredLyricsProvider,
-                            activeLoadedProviderName = lyricsEntity?.provider,
-                            onSelectProvider = { newProvider ->
-                                showProviderDialog = false
-                                LyricsProviderSwitchState.switchProviderAsync(
-                                    context = context,
-                                    database = database,
-                                    playerConnection = playerConnection,
-                                    mediaMetadata = mediaMetadata,
-                                    newProvider = newProvider,
-                                    showToast = true
-                                )
-                            },
-                            onDismiss = { showProviderDialog = false }
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(enabled = !disableInteractiveFeatures) {
-                                showProviderDialog = true
-                            }
-                            .padding(horizontal = 24.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = "Lirik dari ${lyricsEntity?.provider} • Ganti",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Icon(
-                            painter = painterResource(R.drawable.expand_more),
-                            contentDescription = "Ganti Penyedia Lirik",
-                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                }
             }
 
                 itemsIndexed(

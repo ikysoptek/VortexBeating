@@ -361,10 +361,6 @@ fun EnhancedLyricsView(
     var isSelectionModeActive by rememberSaveable { mutableStateOf(false) }
     val selectedIndices = remember { mutableStateListOf<Int>() }
     var showMaxSelectionToast by remember { mutableStateOf(false) }
-    val isLyricsProviderShown = lyricsEntity != null &&
-        lyricsEntity.provider != "Unknown" &&
-        lyricsEntity.provider != "Manual" &&
-        !isSelectionModeActive
     var isAutoScrollEnabled by rememberSaveable { mutableStateOf(true) }
 
     BackHandler(enabled = isSelectionModeActive) {
@@ -767,55 +763,6 @@ fun EnhancedLyricsView(
             ) {
                 val lyricsOffsetVal = (currentSong?.song?.lyricsOffset ?: 0).toLong()
                 val currentEffectivePosition = currentPositionState + lyricsOffsetVal
-
-                if (isLyricsProviderShown && lyricsEntity != null) {
-                    val database = com.ikyvortex.vortexmusic.LocalDatabase.current
-                    val (preferredLyricsProvider, _) = rememberEnumPreference(
-                        key = com.ikyvortex.vortexmusic.constants.PreferredLyricsProviderKey,
-                        defaultValue = com.ikyvortex.vortexmusic.constants.PreferredLyricsProvider.SIMPMUSIC
-                    )
-                    var showProviderDialog by rememberSaveable { mutableStateOf(false) }
-
-                    if (showProviderDialog) {
-                        LyricsProviderSwitcherDialog(
-                            currentPreferred = preferredLyricsProvider,
-                            activeLoadedProviderName = lyricsEntity.provider,
-                            onSelectProvider = { newProvider ->
-                                showProviderDialog = false
-                                LyricsProviderSwitchState.switchProviderAsync(
-                                    context = context,
-                                    database = database,
-                                    playerConnection = playerConnection,
-                                    mediaMetadata = mediaMetadata,
-                                    newProvider = newProvider,
-                                    showToast = true
-                                )
-                            },
-                            onDismiss = { showProviderDialog = false }
-                        )
-                    }
-
-                    val targetProviderBase = anchorY + (positions[0] ?: 0f) - with(density) { 32.dp.toPx() }
-                    val animatedProviderBase by animateFloatAsState(
-                        targetValue = targetProviderBase,
-                        animationSpec = if (isInitialLayout || !isAutoScrollEnabled) snap()
-                        else {
-                            tween(750, 0, FastOutSlowInEasing)
-                        },
-                        label = "lyricsProviderOffset"
-                    )
-                    Text(
-                        text = "${stringResource(R.string.lyrics_from_provider, lyricsEntity.provider)} • Ganti",
-                        fontSize = 12.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .offset { IntOffset(0, (animatedProviderBase + userManualOffset).roundToInt()) }
-                            .clickable(enabled = !disableInteractiveFeatures) { showProviderDialog = true }
-                            .padding(horizontal = 24.dp, vertical = 4.dp)
-                    )
-                }
 
                 mergedLyricsList.forEachIndexed { listIndex, listItem ->
                     key(listItem) {

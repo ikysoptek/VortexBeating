@@ -1066,7 +1066,7 @@ internal fun DynamicIslandSmallContent(
                         painter = painterResource(R.drawable.music_note),
                         contentDescription = title,
                         tint = islandFg,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(25.dp)
                     )
                 }
             }
@@ -1333,8 +1333,8 @@ internal fun DynamicIslandMediumContent(
                             contentDescription = title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .size(60.dp)
+                                .clip(RoundedCornerShape(15.dp))
                                 .border(
                                     width = 1.dp,
                                     brush = Brush.linearGradient(
@@ -1350,8 +1350,8 @@ internal fun DynamicIslandMediumContent(
                     } else {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .size(60.dp)
+                                .clip(RoundedCornerShape(15.dp))
                                 .background(visibleAccent.copy(alpha = 0.24f))
                                 .border(1.dp, Color(0xFFE2E8F0).copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
@@ -1360,7 +1360,7 @@ internal fun DynamicIslandMediumContent(
                                 painter = painterResource(R.drawable.music_note),
                                 contentDescription = title,
                                 tint = islandFg,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(28.dp)
                             )
                         }
                     }
@@ -1373,8 +1373,8 @@ internal fun DynamicIslandMediumContent(
                             color = islandFg,
                             style = TextStyle(
                                 fontFamily = islandSans,
-                                fontSize = 13.5.sp,
-                                lineHeight = 16.sp,
+                                fontSize = 15.5.sp,
+                                lineHeight = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = islandFg,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false)
@@ -1397,8 +1397,8 @@ internal fun DynamicIslandMediumContent(
                             color = islandFg.copy(alpha = 0.76f),
                             style = TextStyle(
                                 fontFamily = islandSans,
-                                fontSize = 11.5.sp,
-                                lineHeight = 14.sp,
+                                fontSize = 13.sp,
+                                lineHeight = 15.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = islandFg.copy(alpha = 0.76f),
                                 platformStyle = PlatformTextStyle(includeFontPadding = false)
@@ -1417,7 +1417,7 @@ internal fun DynamicIslandMediumContent(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
                             .background(islandFg.copy(alpha = 0.10f))
                             .clickable(enabled = canSkipPrevious) { onPrevious() },
@@ -1427,13 +1427,13 @@ internal fun DynamicIslandMediumContent(
                             painter = painterResource(R.drawable.skip_previous),
                             contentDescription = "Sebelumnya",
                             tint = if (canSkipPrevious) islandFg else islandFg.copy(alpha = 0.35f),
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier.size(23.dp)
                         )
                     }
 
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(
                                 Brush.linearGradient(
@@ -1460,13 +1460,13 @@ internal fun DynamicIslandMediumContent(
                             painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
                             contentDescription = if (isPlaying) "Jeda" else "Putar",
                             tint = islandFg,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(25.dp)
                         )
                     }
 
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
                             .background(islandFg.copy(alpha = 0.10f))
                             .clickable(enabled = canSkipNext) { onNext() },
@@ -1476,7 +1476,7 @@ internal fun DynamicIslandMediumContent(
                             painter = painterResource(R.drawable.skip_next),
                             contentDescription = "Selanjutnya",
                             tint = if (canSkipNext) islandFg else islandFg.copy(alpha = 0.35f),
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier.size(23.dp)
                         )
                     }
                 }
@@ -1551,8 +1551,8 @@ internal fun DynamicIslandMediumContent(
                                     text = prevLine,
                                     style = TextStyle(
                                         fontFamily = islandSans,
-                                        fontSize = 11.sp,
-                                        lineHeight = 13.5.sp,
+                                        fontSize = 12.sp,
+                                        lineHeight = 14.5.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = islandFg.copy(alpha = 0.36f),
                                         platformStyle = PlatformTextStyle(includeFontPadding = false)
@@ -1568,8 +1568,8 @@ internal fun DynamicIslandMediumContent(
                                     fill = currentLine.karaokeFill(lyricPositionMs, nextLine?.startMs),
                                     style = TextStyle(
                                         fontFamily = islandLyricFont,
-                                        fontSize = 14.5.sp,
-                                        lineHeight = 18.sp,
+                                        fontSize = 16.5.sp,
+                                        lineHeight = 20.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         shadow = if (!islandSoft) {
                                             Shadow(
@@ -1593,8 +1593,8 @@ internal fun DynamicIslandMediumContent(
                                     text = nextLineText,
                                     style = TextStyle(
                                         fontFamily = islandSans,
-                                        fontSize = 11.5.sp,
-                                        lineHeight = 14.sp,
+                                        fontSize = 12.5.sp,
+                                        lineHeight = 15.5.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = islandFg.copy(alpha = 0.46f),
                                         platformStyle = PlatformTextStyle(includeFontPadding = false)
@@ -2113,7 +2113,7 @@ fun DynamicIslandSettingsDialog(
                                 painter = painterResource(R.drawable.notification),
                                 contentDescription = null,
                                 tint = Color(0xFF1DB954),
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(25.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
@@ -2519,7 +2519,7 @@ fun DynamicIslandSettingsDialog(
                                                     painter = painterResource(R.drawable.music_note),
                                                     contentDescription = null,
                                                     tint = Color.White,
-                                                    modifier = Modifier.size(21.dp)
+                                                    modifier = Modifier.size(23.dp)
                                                 )
                                             }
                                             Spacer(modifier = Modifier.width(8.dp))

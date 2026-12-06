@@ -1321,7 +1321,7 @@ fun HomeScreen(
                                 }
                                 Column(
                                     modifier = Modifier
-                                        .width(172.dp)
+                                        .width(210.dp)
                                         .clip(RoundedCornerShape(16.dp))
                                         .combinedClickable(
                                             onClick = {
@@ -1378,7 +1378,7 @@ fun HomeScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(172.dp)
+                                            .size(210.dp)
                                             .clip(if (item is Artist) CircleShape else RoundedCornerShape(16.dp))
                                             .background(MaterialTheme.colorScheme.surfaceVariant)
                                     ) {
@@ -1407,7 +1407,7 @@ fun HomeScreen(
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
                                         text = item.title,
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,

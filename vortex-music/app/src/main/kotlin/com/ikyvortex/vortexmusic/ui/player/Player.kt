@@ -303,7 +303,6 @@ fun BottomSheetPlayer(
     val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
     val canSkipNext by playerConnection.canSkipNext.collectAsState()
     val isMuted by playerConnection.isMuted.collectAsState()
-    val playerVolume by playerConnection.service.playerVolume.collectAsState()
 
     val sliderStyle by rememberEnumPreference(SliderStyleKey, SliderStyle.DEFAULT)
     val squigglySlider by rememberPreference(SquigglySliderKey, defaultValue = false)
@@ -341,7 +340,6 @@ fun BottomSheetPlayer(
     val castPosition by castHandler?.castPosition?.collectAsState() ?: remember { mutableLongStateOf(0L) }
     val castDuration by castHandler?.castDuration?.collectAsState() ?: remember { mutableLongStateOf(0L) }
     val castIsPlaying by castHandler?.castIsPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
-    val castVolume by castHandler?.castVolume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
 
     val effectiveIsPlaying = if (isCasting) castIsPlaying else isPlaying
 
@@ -490,33 +488,6 @@ fun BottomSheetPlayer(
     val onShowInlineLyricsChange: (Boolean) -> Unit = { showInlineLyricsState = it }
     var isFullScreen by rememberSaveable { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
-    var showLyricsProviderDialog by rememberSaveable { mutableStateOf(false) }
-
-    val (preferredLyricsProvider, _) = rememberEnumPreference(
-        key = com.ikyvortex.vortexmusic.constants.PreferredLyricsProviderKey,
-        defaultValue = com.ikyvortex.vortexmusic.constants.PreferredLyricsProvider.SIMPMUSIC
-    )
-    val isSwitchingLyricsProvider by com.ikyvortex.vortexmusic.ui.component.LyricsProviderSwitchState.isSwitching.collectAsState()
-    val switchingLyricsProviderName by com.ikyvortex.vortexmusic.ui.component.LyricsProviderSwitchState.switchingProviderName.collectAsState()
-
-    if (showLyricsProviderDialog) {
-        com.ikyvortex.vortexmusic.ui.component.LyricsProviderSwitcherDialog(
-            currentPreferred = preferredLyricsProvider,
-            activeLoadedProviderName = currentLyrics?.provider,
-            onSelectProvider = { newProvider ->
-                showLyricsProviderDialog = false
-                com.ikyvortex.vortexmusic.ui.component.LyricsProviderSwitchState.switchProviderAsync(
-                    context = context,
-                    database = database,
-                    playerConnection = playerConnection,
-                    mediaMetadata = mediaMetadata,
-                    newProvider = newProvider,
-                    showToast = true
-                )
-            },
-            onDismiss = { showLyricsProviderDialog = false }
-        )
-    }
 
     // Exit fullscreen lyrics if player sheet collapses
     LaunchedEffect(state.isExpanded) {
@@ -585,9 +556,11 @@ fun BottomSheetPlayer(
     fun openLyricsMenu() {
         val currentMeta = mediaMetadata ?: return
         menuState.show {
+            val liveCurrentLyrics by playerConnection.currentLyrics.collectAsState(initial = currentLyrics)
+            val liveCurrentSong by playerConnection.currentSong.collectAsState(initial = currentSong)
             LyricsMenu(
-                lyricsProvider = { currentLyrics },
-                songProvider = { currentSong?.song },
+                lyricsProvider = { liveCurrentLyrics },
+                songProvider = { liveCurrentSong?.song },
                 mediaMetadataProvider = { currentMeta },
                 onDismiss = menuState::dismiss,
                 onShowOffsetDialog = {
@@ -596,6 +569,16 @@ fun BottomSheetPlayer(
                             songProvider = { currentSong?.song }
                         )
                     }
+                },
+                onStepLyrics = { delta -> stepLyricsByLine(delta) },
+                isFullScreenLyrics = isFullScreen,
+                onToggleFullScreenLyrics = { isFullScreen = !isFullScreen },
+                onShowSleepTimer = { showSleepTimerDialog = true },
+                onOpenEqualizer = { navController.navigate("equalizer") },
+                onOpenPlayerMenu = if (!isFullScreen) {
+                    { openPlayerMoreMenu(currentMeta) }
+                } else {
+                    null
                 }
             )
         }
@@ -1470,83 +1453,6 @@ fun BottomSheetPlayer(
                         }
                     }
                 }
-            } else if (useNewPlayerDesign) {
-                val currentVolume = if (isCasting) castVolume else playerVolume
-                val sleepFadeMult = playerConnection.service.sleepTimer.fadeVolumeMultiplier
-                val effectiveDisplayVolume = if (isMuted) 0f else (currentVolume * sleepFadeMult).coerceIn(0f, 1f)
-                val volumeSliderColors = PlayerSliderColors.getSliderColors(textButtonColor, effectivePlayerBackground, useDarkTheme)
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = PlayerHorizontalPadding),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .widthIn(min = 36.dp)
-                            .clickable { playerConnection.toggleMute() }
-                            .padding(vertical = 4.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Icon(
-                            painter = painterResource(
-                                when {
-                                    isMuted || effectiveDisplayVolume == 0f -> R.drawable.volume_off
-                                    effectiveDisplayVolume < 0.5f -> R.drawable.volume_down
-                                    else -> R.drawable.volume_up
-                                }
-                            ),
-                            contentDescription = null,
-                            tint = TextBackgroundColor.copy(alpha = 0.75f),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    Slider(
-                        value = effectiveDisplayVolume,
-                        valueRange = 0f..1f,
-                        onValueChange = { newVol ->
-                            if (isMuted && newVol > 0f) {
-                                playerConnection.toggleMute()
-                            }
-                            if (isCasting) {
-                                castHandler?.setVolume(newVol)
-                            } else {
-                                playerConnection.service.playerVolume.value = newVol
-                            }
-                        },
-                        thumb = {
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .clip(CircleShape)
-                                    .background(textButtonColor)
-                            )
-                        },
-                        track = { sliderState ->
-                            SliderDefaults.Track(
-                                sliderState = sliderState,
-                                modifier = Modifier.height(4.dp),
-                                colors = volumeSliderColors,
-                                thumbTrackGapSize = 0.dp
-                            )
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 6.dp)
-                    )
-
-                    Text(
-                        text = "${(effectiveDisplayVolume * 100).roundToInt()}%",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = TextBackgroundColor.copy(alpha = 0.72f),
-                        maxLines = 1,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.widthIn(min = 36.dp)
-                    )
-                }
             }
 
             Spacer(Modifier.height(6.dp))
@@ -1820,6 +1726,67 @@ fun BottomSheetPlayer(
                     )
                 }
             }
+
+            Spacer(Modifier.height(10.dp))
+
+            // 5. Bottom Segmented Pill Switcher: Cover | Lirik
+            val isLyricsTabSelected = showInlineLyrics
+            val isCoverTabSelected = !isLyricsTabSelected
+            val selectedTabFgColor = if (isEditorial) iconButtonColor else TextBackgroundColor
+            val unselectedTabFgColor = TextBackgroundColor.copy(alpha = 0.68f)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .crystalLiquidGlassSurface(shape = RoundedCornerShape(50), isHighlighted = false)
+                    .padding(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .then(
+                            if (isCoverTabSelected) {
+                                Modifier.crystalLiquidGlassPill(isSelected = true, shape = RoundedCornerShape(50))
+                            } else {
+                                Modifier.clip(RoundedCornerShape(50))
+                            }
+                        )
+                        .clickable {
+                            onShowInlineLyricsChange(false)
+                        }
+                        .padding(horizontal = 22.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Cover",
+                        fontSize = 13.sp,
+                        fontWeight = if (isCoverTabSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isCoverTabSelected) selectedTabFgColor else unselectedTabFgColor
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .then(
+                            if (isLyricsTabSelected) {
+                                Modifier.crystalLiquidGlassPill(isSelected = true, shape = RoundedCornerShape(50))
+                            } else {
+                                Modifier.clip(RoundedCornerShape(50))
+                            }
+                        )
+                        .clickable {
+                            onShowInlineLyricsChange(true)
+                        }
+                        .padding(horizontal = 22.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Lirik",
+                        fontSize = 13.sp,
+                        fontWeight = if (isLyricsTabSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isLyricsTabSelected) selectedTabFgColor else unselectedTabFgColor
+                    )
+                }
+            }
         }
 
         // Fullscreen Lyrics View vs Normal Player View
@@ -1937,95 +1904,6 @@ fun BottomSheetPlayer(
 
                     HorizontalDivider(color = fullLyricsFgColor.copy(alpha = 0.10f), thickness = 1.dp)
 
-                    // Fullscreen Sub-controls Row: Equalizer on Left, Provider Switcher in Center, Sync [-][+] Pill on Right
-                    Row(
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 12.dp)
-                    ) {
-                        val subBtnShape = if (isEditorial) RoundedCornerShape(8.dp) else CircleShape
-                        val pillContainerShape = if (isEditorial) RoundedCornerShape(8.dp) else RoundedCornerShape(50)
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(subBtnShape)
-                                .background(fullLyricsFgColor.copy(alpha = 0.08f))
-                                .border(1.dp, fullLyricsFgColor.copy(alpha = 0.16f), subBtnShape)
-                                .clickable {
-                                    state.collapseSoft()
-                                    navController.navigate("equalizer")
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.graphic_eq),
-                                contentDescription = stringResource(R.string.equalizer),
-                                tint = fullLyricsFgColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        // Direct Lyrics Provider Switcher Pill
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            com.ikyvortex.vortexmusic.ui.component.LyricsProviderQuickPill(
-                                activeProviderName = currentLyrics?.provider,
-                                preferredProvider = preferredLyricsProvider,
-                                isSwitching = isSwitchingLyricsProvider,
-                                switchingToName = switchingLyricsProviderName,
-                                onClick = { showLyricsProviderDialog = true }
-                            )
-                        }
-
-                        // Sync [-][+] Pill
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .clip(pillContainerShape)
-                                .background(fullLyricsFgColor.copy(alpha = 0.05f))
-                                .border(1.dp, fullLyricsFgColor.copy(alpha = 0.16f), pillContainerShape)
-                                .padding(horizontal = 6.dp, vertical = 4.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(subBtnShape)
-                                    .background(fullLyricsFgColor.copy(alpha = 0.10f))
-                                    .clickable { stepLyricsByLine(-1) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.remove),
-                                    contentDescription = "Mundurkan 1 Baris Lirik",
-                                    tint = fullLyricsFgColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(subBtnShape)
-                                    .background(fullLyricsFgColor.copy(alpha = 0.10f))
-                                    .clickable { stepLyricsByLine(1) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.add),
-                                    contentDescription = "Majukan 1 Baris Lirik",
-                                    tint = fullLyricsFgColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-
                     // Full-height Synced Lyrics Body
                     Box(
                         modifier = Modifier
@@ -2104,6 +1982,32 @@ fun BottomSheetPlayer(
                                     .animateContentSize()
                                     .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
                             ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = PlayerHorizontalPadding)
+                                ) {
+                                    IconButton(
+                                        onClick = {
+                                            if (showInlineLyrics) {
+                                                openLyricsMenu()
+                                            } else {
+                                                mediaMetadata?.let { openPlayerMoreMenu(it) }
+                                            }
+                                        },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.more_vert),
+                                            contentDescription = stringResource(R.string.more_options),
+                                            tint = TextBackgroundColor,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+
                                 Spacer(Modifier.weight(1f))
 
                                 mediaMetadata?.let {
@@ -2216,138 +2120,27 @@ fun BottomSheetPlayer(
                                     }
                                 }
 
-                                // Right: Sleep Timer button + Circular Equalizer button + Top-right 3-dot Menu button (⋮)
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    val isSleepTimerActive = playerConnection.service.sleepTimer.isActive
-                                    val isSleepFading = playerConnection.service.sleepTimer.isFadingOut
-                                    val topBtnShape = if (isEditorial) RoundedCornerShape(8.dp) else CircleShape
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .crystalLiquidGlassPill(
-                                                isSelected = isSleepTimerActive,
-                                                shape = topBtnShape
-                                            )
-                                            .clickable { showSleepTimerDialog = true },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(
-                                                if (isSleepFading) R.drawable.volume_down else R.drawable.bedtime
-                                            ),
-                                            contentDescription = stringResource(R.string.sleep_timer),
-                                            tint = if (isSleepTimerActive) {
-                                                if (isEditorial) iconButtonColor else MaterialTheme.colorScheme.primary
-                                            } else {
-                                                TextBackgroundColor
-                                            },
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .crystalLiquidGlassPill(
-                                                isSelected = false,
-                                                shape = topBtnShape
-                                            )
-                                            .clickable {
-                                                state.collapseSoft()
-                                                navController.navigate("equalizer")
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.graphic_eq),
-                                            contentDescription = stringResource(R.string.equalizer),
-                                            tint = TextBackgroundColor,
-                                            modifier = Modifier.size(19.dp)
-                                        )
-                                    }
-
-                                    IconButton(
-                                        onClick = {
+                                // Right: Top-right 3-dot Menu button (⋮) ONLY
+                                IconButton(
+                                    onClick = {
+                                        if (showInlineLyrics) {
+                                            openLyricsMenu()
+                                        } else {
                                             mediaMetadata?.let { openPlayerMoreMenu(it) }
-                                        },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.more_vert),
-                                            contentDescription = stringResource(R.string.more_options),
-                                            tint = TextBackgroundColor,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            // 2. SEGMENTED PILL SWITCHER: Cover | Lirik
-                            val isLyricsTabSelected = showInlineLyrics
-                            val isCoverTabSelected = !isLyricsTabSelected
-                            val selectedTabFgColor = if (isEditorial) iconButtonColor else TextBackgroundColor
-                            val unselectedTabFgColor = TextBackgroundColor.copy(alpha = 0.68f)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .crystalLiquidGlassSurface(shape = RoundedCornerShape(50), isHighlighted = false)
-                                    .padding(4.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .then(
-                                            if (isCoverTabSelected) {
-                                                Modifier.crystalLiquidGlassPill(isSelected = true, shape = RoundedCornerShape(50))
-                                            } else {
-                                                Modifier.clip(RoundedCornerShape(50))
-                                            }
-                                        )
-                                        .clickable {
-                                            onShowInlineLyricsChange(false)
                                         }
-                                        .padding(horizontal = 22.dp, vertical = 7.dp),
-                                    contentAlignment = Alignment.Center
+                                    },
+                                    modifier = Modifier.size(40.dp)
                                 ) {
-                                    Text(
-                                        text = "Cover",
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isCoverTabSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isCoverTabSelected) selectedTabFgColor else unselectedTabFgColor
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .then(
-                                            if (isLyricsTabSelected) {
-                                                Modifier.crystalLiquidGlassPill(isSelected = true, shape = RoundedCornerShape(50))
-                                            } else {
-                                                Modifier.clip(RoundedCornerShape(50))
-                                            }
-                                        )
-                                        .clickable {
-                                            onShowInlineLyricsChange(true)
-                                        }
-                                        .padding(horizontal = 22.dp, vertical = 7.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Lirik",
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isLyricsTabSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isLyricsTabSelected) selectedTabFgColor else unselectedTabFgColor
+                                    Icon(
+                                        painter = painterResource(R.drawable.more_vert),
+                                        contentDescription = stringResource(R.string.more_options),
+                                        tint = TextBackgroundColor,
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            // 3. CENTER CONTENT AREA (Cover with [|] Lirik pill OR Inline Lyrics Card)
+                            // 2. CENTER CONTENT AREA (Full Cover OR Clean Inline Lyrics)
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
@@ -2356,143 +2149,23 @@ fun BottomSheetPlayer(
                             ) {
                                 val currentSliderPosition by rememberUpdatedState(sliderPosition)
                                 val sliderPositionProvider = remember { { currentSliderPosition } }
-                                val isExpandedProvider = remember(state) { { state.isExpanded } }
 
                                 AnimatedContent(
-                                    targetState = isLyricsTabSelected,
+                                    targetState = showInlineLyrics,
                                     label = "CenterCoverOrLyricsCard",
                                     transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) }
                                 ) { showLyricsCard ->
                                     if (showLyricsCard && mediaMetadata != null) {
-                                        val meta = mediaMetadata!!
-                                        val lyricsCardSoft = com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current
-                                        val cardFgColor = if (isEditorial) TextBackgroundColor else if (lyricsCardSoft) com.ikyvortex.vortexmusic.ui.theme.SoftPalette.Ink else Color.White
-                                        val cardPillShape = if (isEditorial) RoundedCornerShape(8.dp) else RoundedCornerShape(50)
-                                        val cardBtnShape = if (isEditorial) RoundedCornerShape(6.dp) else CircleShape
-                                        // INLINE LYRICS FULL (tanpa kotak sempit & tanpa header dobel)
-                                        Column(
-                                            modifier = Modifier.fillMaxSize()
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(horizontal = 8.dp)
                                         ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 8.dp)
-                                            ) {
-                                                InlineLyricsView(
-                                                    mediaMetadata = meta,
-                                                    showLyrics = true,
-                                                    sliderPositionProvider = { sliderPosition }
-                                                )
-                                            }
-
-                                            // Card Footer: Sync [-][+] Pill on Left | Provider Switcher in Center | "Lirik Penuh" Pill on Right
-                                            Row(
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(54.dp)
-                                                    .padding(horizontal = 10.dp)
-                                            ) {
-                                                // Sync [-][+] Pill (steps backward/forward by 1 lyric line)
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                    modifier = Modifier
-                                                        .clip(cardPillShape)
-                                                        .background(cardFgColor.copy(alpha = 0.06f))
-                                                        .border(1.dp, cardFgColor.copy(alpha = 0.16f), cardPillShape)
-                                                        .padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "Sync",
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = cardFgColor.copy(alpha = 0.75f),
-                                                        maxLines = 1,
-                                                        softWrap = false,
-                                                        modifier = Modifier.clickable {
-                                                            bottomSheetPageState.show {
-                                                                ShowOffsetDialog(
-                                                                    songProvider = { currentSong?.song }
-                                                                )
-                                                            }
-                                                        }
-                                                    )
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(22.dp)
-                                                            .clip(cardBtnShape)
-                                                            .background(cardFgColor.copy(alpha = 0.12f))
-                                                            .clickable { stepLyricsByLine(-1) },
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Text(
-                                                            text = "-",
-                                                            fontSize = 13.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = cardFgColor
-                                                        )
-                                                    }
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(22.dp)
-                                                            .clip(cardBtnShape)
-                                                            .background(cardFgColor.copy(alpha = 0.12f))
-                                                            .clickable { stepLyricsByLine(1) },
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Text(
-                                                            text = "+",
-                                                            fontSize = 13.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = cardFgColor
-                                                        )
-                                                    }
-                                                }
-
-                                                // Direct Lyrics Provider Switcher Pill (flexible center space, never overlaps neighbors)
-                                                Box(
-                                                    modifier = Modifier.weight(1f),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    com.ikyvortex.vortexmusic.ui.component.LyricsProviderQuickPill(
-                                                        activeProviderName = currentLyrics?.provider,
-                                                        preferredProvider = preferredLyricsProvider,
-                                                        isSwitching = isSwitchingLyricsProvider,
-                                                        switchingToName = switchingLyricsProviderName,
-                                                        onClick = { showLyricsProviderDialog = true }
-                                                    )
-                                                }
-
-                                                // "Lirik Penuh" Pill Button
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                    modifier = Modifier
-                                                        .clip(cardPillShape)
-                                                        .background(cardFgColor.copy(alpha = 0.08f))
-                                                        .border(1.dp, cardFgColor.copy(alpha = 0.18f), cardPillShape)
-                                                        .clickable { isFullScreen = true }
-                                                        .padding(horizontal = 9.dp, vertical = 6.dp)
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.fullscreen),
-                                                        contentDescription = "Lirik Penuh",
-                                                        tint = cardFgColor,
-                                                        modifier = Modifier.size(14.dp)
-                                                    )
-                                                    Text(
-                                                        text = "Lirik Penuh",
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = cardFgColor,
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
-                                                }
-                                            }
+                                            InlineLyricsView(
+                                                mediaMetadata = mediaMetadata,
+                                                showLyrics = true,
+                                                sliderPositionProvider = sliderPositionProvider
+                                            )
                                         }
                                     } else {
                                         Box(
@@ -2608,30 +2281,7 @@ fun InlineLyricsView(
         key = com.ikyvortex.vortexmusic.constants.PreferredLyricsProviderKey,
         defaultValue = com.ikyvortex.vortexmusic.constants.PreferredLyricsProvider.SIMPMUSIC
     )
-    var showInlineProviderDialog by rememberSaveable { mutableStateOf(false) }
     val resolvedProviderBySong = remember { androidx.compose.runtime.mutableStateMapOf<String, com.ikyvortex.vortexmusic.constants.PreferredLyricsProvider>() }
-
-    if (showInlineProviderDialog) {
-        com.ikyvortex.vortexmusic.ui.component.LyricsProviderSwitcherDialog(
-            currentPreferred = preferredLyricsProvider,
-            activeLoadedProviderName = currentLyrics?.provider,
-            onSelectProvider = { newProvider ->
-                showInlineProviderDialog = false
-                mediaMetadata?.id?.let { resolvedProviderBySong[it] = newProvider }
-                coroutineScope.launch {
-                    com.ikyvortex.vortexmusic.ui.component.LyricsProviderSwitchState.switchProviderImmediately(
-                        context = context,
-                        database = database,
-                        playerConnection = playerConnection,
-                        mediaMetadata = mediaMetadata,
-                        newProvider = newProvider,
-                        showToast = true
-                    )
-                }
-            },
-            onDismiss = { showInlineProviderDialog = false }
-        )
-    }
 
     LaunchedEffect(mediaMetadata?.id, currentLyrics?.provider, preferredLyricsProvider) {
         val meta = mediaMetadata ?: return@LaunchedEffect
@@ -2711,13 +2361,6 @@ fun InlineLyricsView(
                         style = MaterialTheme.typography.bodyMedium,
                         color = notFoundTextColor,
                         textAlign = TextAlign.Center
-                    )
-                    com.ikyvortex.vortexmusic.ui.component.LyricsProviderQuickPill(
-                        activeProviderName = null,
-                        preferredProvider = preferredLyricsProvider,
-                        isSwitching = false,
-                        switchingToName = null,
-                        onClick = { showInlineProviderDialog = true }
                     )
                 }
             }

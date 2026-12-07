@@ -1297,7 +1297,7 @@ fun OriginalLyrics(
                     val agentTextAlign = when {
                         item.isBackground -> TextAlign.Center
                         else -> when (lyricsTextPosition) {
-                            LyricsPosition.LEFT -> TextAlign.Left
+                            LyricsPosition.LEFT -> TextAlign.Center
                             LyricsPosition.CENTER -> TextAlign.Center
                             LyricsPosition.RIGHT -> TextAlign.Right
                         }
@@ -1882,7 +1882,7 @@ fun OriginalLyrics(
                                     fontSize = 18.sp,
                                     color = expressiveAccent.copy(alpha = 0.6f),
                                     textAlign = when (lyricsTextPosition) {
-                                        LyricsPosition.LEFT -> TextAlign.Left
+                                        LyricsPosition.LEFT -> TextAlign.Center
                                         LyricsPosition.CENTER -> TextAlign.Center
                                         LyricsPosition.RIGHT -> TextAlign.Right
                                     },
@@ -1900,7 +1900,7 @@ fun OriginalLyrics(
                                     fontSize = 16.sp,
                                     color = expressiveAccent.copy(alpha = 0.5f),
                                     textAlign = when (lyricsTextPosition) {
-                                        LyricsPosition.LEFT -> TextAlign.Left
+                                        LyricsPosition.LEFT -> TextAlign.Center
                                         LyricsPosition.CENTER -> TextAlign.Center
                                         LyricsPosition.RIGHT -> TextAlign.Right
                                     },
@@ -2237,7 +2237,7 @@ fun OriginalLyrics(
         val previewAvailableHeight = previewBoxHeight - headerFooterEstimate
 
         val lyricsTextAlign = when (lyricsTextPosition) {
-            LyricsPosition.LEFT -> TextAlign.Left
+            LyricsPosition.LEFT -> TextAlign.Center
             LyricsPosition.CENTER -> TextAlign.Center
             LyricsPosition.RIGHT -> TextAlign.Right
         }

@@ -55,14 +55,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -216,10 +208,6 @@ fun ProfileScreen(
     val streakState by StreakManager.state.collectAsState()
     val journeyState by MusicJourneyManager.state.collectAsState()
     val dbSongs by database.mostPlayedSongs(fromTimeStamp = 0L, limit = 10).collectAsState(initial = emptyList())
-    val profileLikedCount by remember(database) { database.likedSongsCount() }.collectAsState(initial = 0)
-    val profilePlaylists by remember(database) { database.playlistsByCreateDateAsc() }.collectAsState(initial = emptyList())
-    val profileHistoryCount by remember(database) { database.getUniqueSongCountInRange(0L, Long.MAX_VALUE) }.collectAsState(initial = 0)
-    val logoTheme = com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme.current
 
     var localName by rememberPreference(ProfileLocalNameV2Key, defaultValue = "User")
     var localHandle by rememberPreference(ProfileLocalHandleV2Key, defaultValue = "@user")
@@ -507,27 +495,18 @@ fun ProfileScreen(
             }
 
             item(key = "profile_identity_header") {
-                val heroShape = RoundedCornerShape(26.dp)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp)
-                        .clip(heroShape)
+                        .padding(top = 14.dp)
+                        .clip(RoundedCornerShape(22.dp))
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color(0xFF161A24), Color(0xFF0C0E14))
+                                colors = listOf(Color(0xFF151821), Color(0xFF0B0C10))
                             ),
-                            heroShape
+                            RoundedCornerShape(22.dp)
                         )
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    logoTheme.glowColor.copy(alpha = 0.14f),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                        .border(1.dp, cardBorderBrush, heroShape)
+                        .border(1.dp, cardBorderBrush, RoundedCornerShape(22.dp))
                         .testTag("profile_banner_container")
                 ) {
                     if (localBannerUri.isNotBlank()) {
@@ -536,7 +515,7 @@ fun ProfileScreen(
                                 videoUriString = localBannerUri,
                                 modifier = Modifier
                                     .matchParentSize()
-                                    .clip(heroShape)
+                                    .clip(RoundedCornerShape(22.dp))
                             )
                         } else {
                             AsyncImage(
@@ -545,7 +524,7 @@ fun ProfileScreen(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .matchParentSize()
-                                    .clip(heroShape)
+                                    .clip(RoundedCornerShape(22.dp))
                             )
                         }
                         Box(
@@ -554,27 +533,56 @@ fun ProfileScreen(
                                 .background(
                                     Brush.verticalGradient(
                                         colors = listOf(
-                                            Color.Black.copy(alpha = 0.28f),
+                                            Color.Black.copy(alpha = 0.30f),
                                             Color(0xB808090D),
-                                            Color(0xE808090D)
+                                            Color(0xE608090D)
                                         )
                                     )
                                 )
                         )
+                    } else {
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            val w = size.width
+                            val h = size.height
+                            val vinylCenter = Offset(w * 0.92f, h * 0.50f)
+                            val maxVinylRadius = w * 0.42f
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.08f),
+                                        Color.White.copy(alpha = 0.02f),
+                                        Color.Transparent
+                                    ),
+                                    center = vinylCenter,
+                                    radius = maxVinylRadius
+                                ),
+                                radius = maxVinylRadius,
+                                center = vinylCenter
+                            )
+                            for (ring in 1..6) {
+                                val r = maxVinylRadius * (0.30f + ring * 0.11f)
+                                drawCircle(
+                                    color = Color.White.copy(alpha = if (ring % 2 == 0) 0.08f else 0.04f),
+                                    radius = r,
+                                    center = vinylCenter,
+                                    style = Stroke(width = if (ring == 3) 2.dp.toPx() else 1.dp.toPx())
+                                )
+                            }
+                        }
                     }
 
                     Row(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(top = 12.dp, end = 12.dp),
+                            .padding(top = 10.dp, end = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(Color.Black.copy(alpha = 0.55f))
-                                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(50))
+                                .background(Color.Black.copy(alpha = 0.58f))
+                                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
                                 .clickable {
                                     bannerMediaPickerLauncher.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
@@ -603,31 +611,35 @@ fun ProfileScreen(
                         }
                     }
 
-                    // Avatar bulat besar di tengah + nama user + handle + bio
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .padding(top = 42.dp, bottom = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .padding(start = 16.dp, end = 16.dp, top = 62.dp, bottom = 38.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(114.dp)
+                                .size(106.dp)
                                 .clickable { showEditProfileDialog = true }
                                 .testTag("profile_avatar_box"),
                             contentAlignment = Alignment.Center
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(110.dp)
+                                    .size(104.dp)
                                     .clip(CircleShape)
                                     .border(
-                                        width = 2.4.dp,
-                                        brush = logoTheme.logoBrush(),
+                                        width = 2.2.dp,
+                                        brush = Brush.linearGradient(
+                                            colors = listOf(
+                                                Color.White,
+                                                Color(0xFFB8C0CC),
+                                                Color.White
+                                            )
+                                        ),
                                         shape = CircleShape
                                     )
-                                    .padding(4.dp)
+                                    .padding(3.dp)
                                     .clip(CircleShape)
                                     .background(Color(0xFF14161C)),
                                 contentAlignment = Alignment.Center
@@ -641,7 +653,7 @@ fun ProfileScreen(
                                     )
                                 } else {
                                     EmptyAvatarSilhouetteIcon(
-                                        modifier = Modifier.size(48.dp)
+                                        modifier = Modifier.size(46.dp)
                                     )
                                 }
                             }
@@ -649,8 +661,8 @@ fun ProfileScreen(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
-                                    .padding(end = 4.dp, bottom = 4.dp)
-                                    .size(30.dp)
+                                    .padding(end = 2.dp, bottom = 2.dp)
+                                    .size(28.dp)
                                     .clip(CircleShape)
                                     .background(Color(0xFF1A1C22), CircleShape)
                                     .border(1.2.dp, Color.White.copy(alpha = 0.35f), CircleShape)
@@ -667,190 +679,68 @@ fun ProfileScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.width(16.dp))
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.clickable { showEditProfileDialog = true }
-                        ) {
-                            Text(
-                                text = displayName,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            VerifiedSealBadgeIcon(modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(5.dp))
-                            LevelEmblemIcon(
-                                level = journeyState.levelSpec.level,
-                                staticResId = journeyState.levelSpec.drawableResId,
-                                contentDescription = "Badge Level ${journeyState.levelSpec.level}",
-                                modifier = Modifier
-                                    .size(23.dp)
-                                    .clickable { showLevelModal = true },
-                                contentScale = ContentScale.Fit
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(3.dp))
-
-                        Text(
-                            text = displayHandle,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFFB8C0D0),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        if (localBio.isNotBlank() && localBio != "Belum ada bio") {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = localBio,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = Color(0xFF94A3B8),
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 3 Kartu Statistik Kaca Sejajar (Favorit, Playlist, Riwayat)
-            item(key = "profile_glass_stats_row") {
-                val statShape = RoundedCornerShape(20.dp)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    val statItems = listOf(
-                        Triple("Favorit", formatDotNumber(profileLikedCount), Icons.Rounded.Favorite),
-                        Triple("Playlist", formatDotNumber(profilePlaylists.size), Icons.Rounded.QueueMusic),
-                        Triple("Riwayat", formatDotNumber(profileHistoryCount), Icons.Rounded.History)
-                    )
-                    statItems.forEachIndexed { idx, (label, countText, iconVec) ->
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(statShape)
-                                .background(Color(0xFF131722).copy(alpha = 0.86f), statShape)
-                                .border(0.9.dp, Color.White.copy(alpha = 0.14f), statShape)
-                                .clickable {
-                                    when (idx) {
-                                        0, 1 -> navController.navigate(Screens.Library.route)
-                                        2 -> navController.navigate("history")
-                                    }
-                                }
-                                .padding(vertical = 14.dp, horizontal = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(logoTheme.primaryColor.copy(alpha = 0.16f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = iconVec,
-                                    contentDescription = label,
-                                    tint = logoTheme.primaryColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Text(
-                                text = countText,
-                                color = Color(0xFFF8FAFC),
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = label,
-                                color = Color(0xFF94A3B8),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Daftar Menu Aksi Bergrup Rapi
-            item(key = "profile_grouped_actions") {
-                val menuShape = RoundedCornerShape(22.dp)
-                val actions = listOf(
-                    Triple("Tema & Warna Logo", Icons.Rounded.Palette, "settings/appearance/theme"),
-                    Triple("Statistik Mendengarkan", Icons.Rounded.BarChart, "stats"),
-                    Triple("Riwayat Pemutaran", Icons.Rounded.History, "history"),
-                    Triple("Pengaturan Aplikasi", Icons.Rounded.Settings, "settings")
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(menuShape)
-                        .background(Color(0xFF131722).copy(alpha = 0.86f), menuShape)
-                        .border(0.9.dp, Color.White.copy(alpha = 0.14f), menuShape)
-                ) {
-                    actions.forEachIndexed { idx, (title, iconVec, route) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { navController.navigate(route) }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .clickable { showEditProfileDialog = true }
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(Color.White.copy(alpha = 0.07f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = iconVec,
-                                        contentDescription = title,
-                                        tint = if (idx == 0) logoTheme.primaryColor else Color(0xFFE2E8F0),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
                                 Text(
-                                    text = title,
-                                    color = Color(0xFFF8FAFC),
+                                    text = displayName,
+                                    fontSize = 25.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                VerifiedSealBadgeIcon(modifier = Modifier.size(19.dp))
+                                LevelEmblemIcon(
+                                    level = journeyState.levelSpec.level,
+                                    staticResId = journeyState.levelSpec.drawableResId,
+                                    contentDescription = "Badge Level ${journeyState.levelSpec.level}",
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clickable { showLevelModal = true },
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(2.dp))
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = displayHandle,
                                     fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color(0xFFD0D5E0),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                Text(
+                                    text = "✦",
+                                    fontSize = 10.sp,
+                                    color = Color.White.copy(alpha = 0.65f)
+                                )
                             }
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
-                                contentDescription = null,
-                                tint = Color(0xFF64748B),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        if (idx < actions.lastIndex) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                                    .height(0.8.dp)
-                                    .background(Color.White.copy(alpha = 0.08f))
+
+                            Spacer(modifier = Modifier.height(5.dp))
+
+                            Text(
+                                text = if (localBio.isBlank() || localBio == "Belum ada bio") stringResource(R.string.profile_no_bio) else localBio,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Color(0xFFA0A6B4),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

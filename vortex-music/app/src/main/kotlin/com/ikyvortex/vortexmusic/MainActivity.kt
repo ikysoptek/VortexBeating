@@ -1530,6 +1530,43 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    // Host Studio Video Lirik (Video Kode JS) & Poster Bergerak di root MainActivity
+                    // agar tidak ikut keluar, reset, atau membatalkan export saat lagu berganti otomatis
+                    com.ikyvortex.vortexmusic.tools.MotionPosterSession.activeRequest.value?.let { req ->
+                        val isExporting = com.ikyvortex.vortexmusic.tools.MotionPosterSession.isExporting.value
+                        androidx.compose.runtime.key(req.sessionId) {
+                            Dialog(
+                                onDismissRequest = {
+                                    if (!isExporting) com.ikyvortex.vortexmusic.tools.MotionPosterSession.close()
+                                },
+                                properties = DialogProperties(
+                                    usePlatformDefaultWidth = false,
+                                    dismissOnBackPress = !isExporting,
+                                    dismissOnClickOutside = false,
+                                ),
+                            ) {
+                                Surface(
+                                    modifier = Modifier.fillMaxSize(),
+                                    color = MaterialTheme.colorScheme.background,
+                                ) {
+                                    com.ikyvortex.vortexmusic.tools.MotionPosterScreen(
+                                        initialTitle = req.title,
+                                        initialArtist = req.artist,
+                                        initialThumbnailUrl = req.thumbnailUrl,
+                                        initialLyrics = req.lyrics,
+                                        initialAudioUri = req.audioUri,
+                                        initialMediaId = req.mediaId,
+                                        initialDurationMs = req.durationMs,
+                                        initialStartSec = req.startSec,
+                                        initialDurSec = req.durSec,
+                                        codeOnly = req.codeOnly,
+                                        onDismiss = { com.ikyvortex.vortexmusic.tools.MotionPosterSession.close() },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     // Chat AI VMC (tombol mengambang kanan, bisa digeser)
                     androidx.compose.foundation.layout.Box(
                         modifier = Modifier

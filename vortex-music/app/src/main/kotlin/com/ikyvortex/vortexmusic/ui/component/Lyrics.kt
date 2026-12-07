@@ -774,8 +774,6 @@ fun OriginalLyrics(
 
     var showColorPickerDialog by remember { mutableStateOf(false) }
     var showSelectedLyricVideoDialog by remember { mutableStateOf(false) }
-    var showSelectedMotionPosterDialog by remember { mutableStateOf(false) }
-    var showSelectedCodeVideoDialog by remember { mutableStateOf(false) }
     var selectedClipRangeSec by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     var previewBackgroundColor by remember { mutableStateOf(Color(0xFF242424)) }
     var previewTextColor by remember { mutableStateOf(Color.White) }
@@ -2019,17 +2017,30 @@ fun OriginalLyrics(
                 }
                 FilledTonalButton(
                     onClick = {
+                        val meta = mediaMetadata
                         val sorted = selectedIndices.sorted()
                         val firstEntry = sorted.firstOrNull()?.let { displayLines.getOrNull(it) }
                         val lastIdx = sorted.lastOrNull()
                         val lastEntry = lastIdx?.let { displayLines.getOrNull(it) }
-                        if (firstEntry != null && lastEntry != null) {
+                        if (meta != null && firstEntry != null && lastEntry != null) {
                             val nextEntry = displayLines.getOrNull(lastIdx + 1)
                             val startS = (firstEntry.time / 1000f).coerceAtLeast(0f)
                             val rawEndS = ((nextEntry?.time ?: (lastEntry.time + 4500L)) / 1000f)
                             val durS = (rawEndS - startS).coerceAtLeast(3f)
-                            selectedClipRangeSec = startS to (startS + durS)
-                            showSelectedMotionPosterDialog = true
+                            val parsedLyr = lines.filter { it.text.isNotBlank() && !it.isInstrumental }.map { it.time to it.text }
+                            com.ikyvortex.vortexmusic.tools.MotionPosterSession.open(
+                                com.ikyvortex.vortexmusic.tools.MotionPosterSession.EditorRequest(
+                                    title = meta.title,
+                                    artist = meta.artists.joinToString { it.name },
+                                    thumbnailUrl = meta.thumbnailUrl,
+                                    lyrics = parsedLyr,
+                                    mediaId = meta.id,
+                                    durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
+                                    startSec = startS,
+                                    durSec = durS,
+                                    codeOnly = false,
+                                )
+                            )
                             isSelectionModeActive = false
                             selectedIndices.clear()
                         }
@@ -2040,10 +2051,11 @@ fun OriginalLyrics(
                 }
                 androidx.compose.material3.FilledTonalButton(
                     onClick = {
+                        val meta = mediaMetadata
                         val sorted = selectedIndices.sorted()
                         val firstIdx = sorted.firstOrNull()
                         val lastIdx = sorted.lastOrNull()
-                        if (firstIdx != null && lastIdx != null) {
+                        if (meta != null && firstIdx != null && lastIdx != null) {
                             val firstEntry = displayLines.getOrNull(firstIdx)
                             val lastEntry = displayLines.getOrNull(lastIdx)
                             if (firstEntry != null && lastEntry != null) {
@@ -2051,8 +2063,20 @@ fun OriginalLyrics(
                                 val startS = (firstEntry.time / 1000f).coerceAtLeast(0f)
                                 val rawEndS = ((nextEntry?.time ?: (lastEntry.time + 4500L)) / 1000f)
                                 val durS = (rawEndS - startS).coerceAtLeast(3f)
-                                selectedClipRangeSec = startS to (startS + durS)
-                                showSelectedCodeVideoDialog = true
+                                val parsedLyr = lines.filter { it.text.isNotBlank() && !it.isInstrumental }.map { it.time to it.text }
+                                com.ikyvortex.vortexmusic.tools.MotionPosterSession.open(
+                                    com.ikyvortex.vortexmusic.tools.MotionPosterSession.EditorRequest(
+                                        title = meta.title,
+                                        artist = meta.artists.joinToString { it.name },
+                                        thumbnailUrl = meta.thumbnailUrl,
+                                        lyrics = parsedLyr,
+                                        mediaId = meta.id,
+                                        durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
+                                        startSec = startS,
+                                        durSec = durS,
+                                        codeOnly = true,
+                                    )
+                                )
                                 isSelectionModeActive = false
                                 selectedIndices.clear()
                             }
@@ -2076,67 +2100,6 @@ fun OriginalLyrics(
             initialEndTimeSec = range?.second,
             onDismiss = { showSelectedLyricVideoDialog = false }
         )
-    }
-
-    if (showSelectedMotionPosterDialog && mediaMetadata != null) {
-        val range = selectedClipRangeSec
-        val startS = range?.first ?: 0f
-        val durS = if (range != null) (range.second - range.first).coerceAtLeast(3f) else 10f
-        val parsedLyr = remember(lines) {
-            lines.filter { it.text.isNotBlank() && !it.isInstrumental }.map { it.time to it.text }
-        }
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showSelectedMotionPosterDialog = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            androidx.compose.material3.Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.background,
-            ) {
-                com.ikyvortex.vortexmusic.tools.MotionPosterScreen(
-                    initialTitle = mediaMetadata!!.title,
-                    initialArtist = mediaMetadata!!.artists.joinToString { it.name },
-                    initialThumbnailUrl = mediaMetadata!!.thumbnailUrl,
-                    initialLyrics = parsedLyr,
-                    initialMediaId = mediaMetadata!!.id,
-                    initialDurationMs = (mediaMetadata!!.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
-                    initialStartSec = startS,
-                    initialDurSec = durS,
-                    onDismiss = { showSelectedMotionPosterDialog = false },
-                )
-            }
-        }
-    }
-
-    if (showSelectedCodeVideoDialog && mediaMetadata != null) {
-        val range = selectedClipRangeSec
-        val startS = range?.first ?: 0f
-        val durS = if (range != null) (range.second - range.first).coerceAtLeast(3f) else 10f
-        val parsedLyr = remember(lines) {
-            lines.filter { it.text.isNotBlank() && !it.isInstrumental }.map { it.time to it.text }
-        }
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showSelectedCodeVideoDialog = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            androidx.compose.material3.Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.background,
-            ) {
-                com.ikyvortex.vortexmusic.tools.MotionPosterScreen(
-                    initialTitle = mediaMetadata!!.title,
-                    initialArtist = mediaMetadata!!.artists.joinToString { it.name },
-                    initialThumbnailUrl = mediaMetadata!!.thumbnailUrl,
-                    initialLyrics = parsedLyr,
-                    initialMediaId = mediaMetadata!!.id,
-                    initialDurationMs = (mediaMetadata!!.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
-                    initialStartSec = startS,
-                    initialDurSec = durS,
-                    codeOnly = true,
-                onDismiss = { showSelectedCodeVideoDialog = false },
-                )
-            }
-        }
     }
 
     if (showProgressDialog) {

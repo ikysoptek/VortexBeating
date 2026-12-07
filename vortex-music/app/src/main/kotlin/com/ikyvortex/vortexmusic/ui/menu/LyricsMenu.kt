@@ -175,67 +175,6 @@ fun LyricsMenu(
     var showLyricVideoDialog by rememberSaveable {
         mutableStateOf(false)
     }
-    var showCodeVideoDialog by remember { mutableStateOf(false) }
-    var showMotionPosterDialog by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    if (showMotionPosterDialog) {
-        val meta = mediaMetadataProvider()
-        val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
-        val posterLyrics = remember(rawLyrics) {
-            if (rawLyrics.isNotBlank()) LyricsUtils.parseLyrics(rawLyrics).map { it.time to it.text } else emptyList()
-        }
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showMotionPosterDialog = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            androidx.compose.material3.Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.background,
-            ) {
-                com.ikyvortex.vortexmusic.tools.MotionPosterScreen(
-                    initialTitle = meta.title,
-                    initialArtist = meta.artists.joinToString(", ") { it.name },
-                    initialThumbnailUrl = meta.thumbnailUrl,
-                    initialLyrics = posterLyrics,
-                    initialAudioUri = null,
-                    initialMediaId = meta.id,
-                    initialDurationMs = (meta.duration.toLong() * 1000L),
-                    onDismiss = { showMotionPosterDialog = false },
-                )
-            }
-        }
-    }
-
-    if (showCodeVideoDialog) {
-        val meta = mediaMetadataProvider()
-        val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
-        val posterLyrics = remember(rawLyrics) {
-            if (rawLyrics.isNotBlank()) LyricsUtils.parseLyrics(rawLyrics).map { it.time to it.text } else emptyList()
-        }
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showCodeVideoDialog = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            androidx.compose.material3.Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.background,
-            ) {
-                com.ikyvortex.vortexmusic.tools.MotionPosterScreen(
-                    initialTitle = meta.title,
-                    initialArtist = meta.artists.joinToString(", ") { it.name },
-                    initialThumbnailUrl = meta.thumbnailUrl,
-                    initialLyrics = posterLyrics,
-                    initialAudioUri = null,
-                    initialMediaId = meta.id,
-                    initialDurationMs = (meta.duration.toLong() * 1000L),
-                    codeOnly = true,
-                onDismiss = { showCodeVideoDialog = false },
-                )
-            }
-        }
-    }
 
     if (showLyricVideoDialog) {
         val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
@@ -732,7 +671,26 @@ fun LyricsMenu(
                                 )
                             },
                             onClick = {
-                                showMotionPosterDialog = true
+                                val meta = mediaMetadataProvider()
+                                val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
+                                val posterLyrics = if (rawLyrics.isNotBlank()) {
+                                    LyricsUtils.parseLyrics(rawLyrics)
+                                        .filter { it.text.isNotBlank() && !it.isInstrumental }
+                                        .map { it.time to it.text }
+                                } else emptyList()
+                                com.ikyvortex.vortexmusic.tools.MotionPosterSession.open(
+                                    com.ikyvortex.vortexmusic.tools.MotionPosterSession.EditorRequest(
+                                        title = meta.title,
+                                        artist = meta.artists.joinToString(", ") { it.name },
+                                        thumbnailUrl = meta.thumbnailUrl,
+                                        lyrics = posterLyrics,
+                                        audioUri = null,
+                                        mediaId = meta.id,
+                                        durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
+                                        codeOnly = false,
+                                    )
+                                )
+                                onDismiss()
                             }
                         )
                     )
@@ -747,7 +705,26 @@ fun LyricsMenu(
                                 )
                             },
                             onClick = {
-                                showCodeVideoDialog = true
+                                val meta = mediaMetadataProvider()
+                                val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
+                                val posterLyrics = if (rawLyrics.isNotBlank()) {
+                                    LyricsUtils.parseLyrics(rawLyrics)
+                                        .filter { it.text.isNotBlank() && !it.isInstrumental }
+                                        .map { it.time to it.text }
+                                } else emptyList()
+                                com.ikyvortex.vortexmusic.tools.MotionPosterSession.open(
+                                    com.ikyvortex.vortexmusic.tools.MotionPosterSession.EditorRequest(
+                                        title = meta.title,
+                                        artist = meta.artists.joinToString(", ") { it.name },
+                                        thumbnailUrl = meta.thumbnailUrl,
+                                        lyrics = posterLyrics,
+                                        audioUri = null,
+                                        mediaId = meta.id,
+                                        durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
+                                        codeOnly = true,
+                                    )
+                                )
+                                onDismiss()
                             }
                         )
                     )

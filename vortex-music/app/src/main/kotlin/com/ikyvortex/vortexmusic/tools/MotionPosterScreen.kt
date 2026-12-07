@@ -98,12 +98,25 @@ fun MotionPosterScreen(
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    // Scope khusus export yang terisolasi (SupervisorJob) agar aman dari perubahan mediaMetadata player
     val exportScope = remember { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate) }
     val painter = remember { MotionPainter(ctx) }
-    val params = remember { MotionParams(lyrics = initialLyrics) }
 
-    var title by remember { mutableStateOf(initialTitle?.takeIf { it.isNotBlank() } ?: params.title) }
-    var artist by remember { mutableStateOf(initialArtist?.takeIf { it.isNotBlank() } ?: params.artist) }
+    // Kunci (snapshot/freeze) data lagu, audio source, dan lirik saat pertama masuk layar editor
+    val frozenTitle = remember { initialTitle?.takeIf { it.isNotBlank() } }
+    val frozenArtist = remember { initialArtist?.takeIf { it.isNotBlank() } }
+    val frozenThumbnailUrl = remember { initialThumbnailUrl }
+    val frozenLyrics = remember { initialLyrics.toList() }
+    val frozenAudioUri = remember { initialAudioUri }
+    val frozenMediaId = remember { initialMediaId }
+    val frozenDurationMs = remember { initialDurationMs.takeIf { it > 0 } ?: 180_000L }
+    val frozenStartSec = remember { initialStartSec.coerceAtLeast(0f) }
+    val frozenDurSec = remember { initialDurSec.coerceAtLeast(3f) }
+
+    val params = remember { MotionParams(lyrics = frozenLyrics) }
+
+    var title by remember { mutableStateOf(frozenTitle ?: params.title) }
+    var artist by remember { mutableStateOf(frozenArtist ?: params.artist) }
     var style by remember { mutableStateOf(if (codeOnly) MotionStyle.CODE else MotionStyle.GLASS) }
     var wideRatio by remember { mutableStateOf(codeOnly) }
     var keySound by remember { mutableStateOf(codeOnly) }
@@ -116,27 +129,35 @@ fun MotionPosterScreen(
     var bpm by remember { mutableFloatStateOf(params.bpm) }
     var cover by remember { mutableStateOf<Bitmap?>(null) }
     var background by remember { mutableStateOf<Bitmap?>(null) }
-    var audioUri by remember { mutableStateOf<Uri?>(initialAudioUri) }
-    var selectedMediaId by remember { mutableStateOf<String?>(initialMediaId) }
-    var lyricsList by remember { mutableStateOf(initialLyrics) }
+    var audioUri by remember { mutableStateOf<Uri?>(frozenAudioUri) }
+    var selectedMediaId by remember { mutableStateOf<String?>(frozenMediaId) }
+    var lyricsList by remember { mutableStateOf(frozenLyrics) }
     var showSongSearch by remember { mutableStateOf(false) }
     var songQuery by remember { mutableStateOf("") }
     var songSearching by remember { mutableStateOf(false) }
     var songResults by remember { mutableStateOf<List<com.ikyvortex.innertube.models.SongItem>>(emptyList()) }
-    var totalMs by remember { mutableLongStateOf(initialDurationMs.takeIf { it > 0 } ?: 180_000L) }
+    var totalMs by remember { mutableLongStateOf(frozenDurationMs) }
     val playerConnection = com.ikyvortex.vortexmusic.LocalPlayerConnection.current
-    var startSec by remember { mutableFloatStateOf(initialStartSec.coerceAtLeast(0f)) }
-    var durSec by remember { mutableFloatStateOf(initialDurSec.coerceAtLeast(3f)) }
+    var startSec by remember { mutableFloatStateOf(frozenStartSec) }
+    var durSec by remember { mutableFloatStateOf(frozenDurSec) }
     var exporting by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var hd by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(initialThumbnailUrl) {
-        if (!initialThumbnailUrl.isNullOrBlank() && cover == null) {
+    androidx.activity.compose.BackHandler(enabled = exporting) {
+        Toast.makeText(ctx, "Sedang merender video, tunggu hingga selesai…", Toast.LENGTH_SHORT).show()
+    }
+
+    LaunchedEffect(exporting) {
+        MotionPosterSession.isExporting.value = exporting
+    }
+
+    LaunchedEffect(Unit) {
+        if (!frozenThumbnailUrl.isNullOrBlank() && cover == null) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
-                    java.net.URL(initialThumbnailUrl).openStream().use { BitmapFactory.decodeStream(it) }
+                    java.net.URL(frozenThumbnailUrl).openStream().use { BitmapFactory.decodeStream(it) }
                 }.getOrNull()
             }?.let { cover = it }
         }
@@ -169,7 +190,8 @@ fun MotionPosterScreen(
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { cover = decodeBitmap(ctx, uri, 1000) } }
     val bgPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { background = decodeBitmap(ctx, uri, 1600) } }
 
-    params.title = title.ifBlank { "Judul Lagu" }; params.artist = artist.ifBlank { "Artis" }; params.style = style; params.lyrics = lyricsList; params.codeTheme = codeTheme; params.keySound = codeOnly && keySound
+    val isTypingTheme = codeTheme <= MotionParams.JS_LIVE_TYPING
+    params.title = title.ifBlank { "Judul Lagu" }; params.artist = artist.ifBlank { "Artis" }; params.style = style; params.lyrics = lyricsList; params.codeTheme = codeTheme; params.keySound = codeOnly && keySound && isTypingTheme
     params.cardWidth = cardW; params.corner = corner; params.glow = glow; params.blur = blur; params.dim = dim; params.bpm = bpm
 
     val durMs = (durSec * 1000).toLong()
@@ -281,8 +303,8 @@ fun MotionPosterScreen(
 
 
     var lastTickStep by remember { mutableStateOf(-1) }
-    LaunchedEffect(codeOnly, keySound, t, lyricsList, startMs) {
-        if (!codeOnly || !keySound || lyricsList.isEmpty()) return@LaunchedEffect
+    LaunchedEffect(codeOnly, keySound, isTypingTheme, t, lyricsList, startMs) {
+        if (!codeOnly || !keySound || !isTypingTheme || lyricsList.isEmpty()) return@LaunchedEffect
         val curSongMs = startMs + minOf(t * previewMs, durMs - 1f).toLong() + LyricTiming.LEAD_MS
         val typeable = lyricsList.filter { LyricTiming.isTypeable(it.second) }
         val activeIdx = typeable.indexOfLast { it.first <= curSongMs }
@@ -304,7 +326,19 @@ fun MotionPosterScreen(
     }
 
     VxScreen {
-        VxHeader(if (codeOnly) "Video Kode JS" else "Poster Bergerak", if (codeOnly) "Lirik ketik kode JS + audio asli" else "Video 8–15 dtk + audio lagu", onBack = { if (onDismiss != null) onDismiss() else navController?.popBackStack() })
+        VxHeader(
+            if (codeOnly) "Video Kode JS" else "Poster Bergerak",
+            if (codeOnly) "Lirik ketik kode JS + audio asli" else "Video 8–15 dtk + audio lagu",
+            onBack = {
+                if (exporting) {
+                    Toast.makeText(ctx, "Sedang merender video, tunggu hingga selesai…", Toast.LENGTH_SHORT).show()
+                } else if (onDismiss != null) {
+                    onDismiss()
+                } else {
+                    navController?.popBackStack()
+                }
+            }
+        )
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -323,6 +357,9 @@ fun MotionPosterScreen(
                 }
             }
             item {
+                val isCode3D = codeTheme == MotionParams.AMBER_CODE_3D ||
+                    codeTheme == MotionParams.VORTEX_CYAN_3D ||
+                    codeTheme == MotionParams.SAKURA_SYNTH_3D
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (codeOnly) {
                         VxChip("16:9 Layar Lebar", wideRatio) { wideRatio = true }
@@ -330,10 +367,38 @@ fun MotionPosterScreen(
                         VxChip("Neon Code", codeTheme <= 1) { if (codeTheme > 1) codeTheme = 0 }
                         VxChip("Pastel Light", codeTheme == 2) { codeTheme = 2 }
                         VxChip("Dark Neon Glow", codeTheme == 3) { codeTheme = 3 }
-                        VxChip("Amber Code 3D", codeTheme == MotionParams.AMBER_CODE_3D) { codeTheme = MotionParams.AMBER_CODE_3D }
-                        VxChip("Vortex Cyan 3D", codeTheme == MotionParams.VORTEX_CYAN_3D) { codeTheme = MotionParams.VORTEX_CYAN_3D }
-                        VxChip("Sakura Synth 3D", codeTheme == MotionParams.SAKURA_SYNTH_3D) { codeTheme = MotionParams.SAKURA_SYNTH_3D }
-                        VxChip(if (keySound) "Suara Ketik: ON" else "Suara Ketik: OFF", keySound) { keySound = !keySound }
+                        VxChip("Code 3D", isCode3D) { if (!isCode3D) codeTheme = MotionParams.AMBER_CODE_3D }
+                        VxChip("JS Live Typing", codeTheme == MotionParams.JS_LIVE_TYPING) {
+                            codeTheme = MotionParams.JS_LIVE_TYPING
+                            wideRatio = false
+                        }
+                        VxChip("3D Moon Orbit", codeTheme == MotionParams.MOON_ORBIT_3D) {
+                            codeTheme = MotionParams.MOON_ORBIT_3D
+                            wideRatio = false
+                        }
+                        VxChip("Y2K Duotone", codeTheme == MotionParams.Y2K_DUOTONE) {
+                            codeTheme = MotionParams.Y2K_DUOTONE
+                            wideRatio = false
+                        }
+                        VxChip("Kinetic Mograph", codeTheme == MotionParams.KINETIC_MOGRAPH) {
+                            codeTheme = MotionParams.KINETIC_MOGRAPH
+                            wideRatio = false
+                        }
+                        VxChip("CRT Repeat", codeTheme == MotionParams.CRT_REPEAT) {
+                            codeTheme = MotionParams.CRT_REPEAT
+                            wideRatio = false
+                        }
+                        VxChip("Poster Type", codeTheme == MotionParams.POSTER_TYPE) {
+                            codeTheme = MotionParams.POSTER_TYPE
+                            wideRatio = false
+                        }
+                        VxChip("Concert Caption", codeTheme == MotionParams.CONCERT_CAPTION) {
+                            codeTheme = MotionParams.CONCERT_CAPTION
+                            wideRatio = false
+                        }
+                        if (isTypingTheme) {
+                            VxChip(if (keySound) "Suara Ketik: ON" else "Suara Ketik: OFF", keySound) { keySound = !keySound }
+                        }
                     } else {
                         MotionStyle.values().filter { it != MotionStyle.CODE }.forEach { s ->
                             VxChip(s.label, s == style) { style = s }
@@ -346,6 +411,15 @@ fun MotionPosterScreen(
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         VxChip("Varian: Cyber", codeTheme == 0) { codeTheme = 0 }
                         VxChip("Varian: Warm", codeTheme == 1) { codeTheme = 1 }
+                    }
+                }
+            }
+            if (codeOnly && (codeTheme == MotionParams.AMBER_CODE_3D || codeTheme == MotionParams.VORTEX_CYAN_3D || codeTheme == MotionParams.SAKURA_SYNTH_3D)) {
+                item {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        VxChip("Amber Gold", codeTheme == MotionParams.AMBER_CODE_3D) { codeTheme = MotionParams.AMBER_CODE_3D }
+                        VxChip("Vortex Cyan", codeTheme == MotionParams.VORTEX_CYAN_3D) { codeTheme = MotionParams.VORTEX_CYAN_3D }
+                        VxChip("Sakura Synth", codeTheme == MotionParams.SAKURA_SYNTH_3D) { codeTheme = MotionParams.SAKURA_SYNTH_3D }
                     }
                 }
             }
@@ -426,24 +500,51 @@ fun MotionPosterScreen(
                     Modifier.fillMaxWidth().crystalLiquidGlassPill(isSelected = !exporting, shape = RoundedCornerShape(50))
                         .clickable(enabled = !exporting) {
                             exporting = true; progress = 0f; status = null
-                            scope.launch {
+                            // Snapshot semua parameter export agar 100% terisolasi selama proses render
+                            val exportAudioUri = audioUri
+                            val exportMediaId = selectedMediaId
+                            val exportStartMs = startMs
+                            val exportDurMs = durMs
+                            val exportTotalMs = totalMs
+                            val exportAssets = MotionAssets(cover, background)
+                            val exportParams = MotionParams(
+                                title = title.ifBlank { "Judul Lagu" },
+                                artist = artist.ifBlank { "Artis" },
+                                style = style,
+                                cardWidth = cardW,
+                                corner = corner,
+                                glow = glow,
+                                blur = blur,
+                                dim = dim,
+                                bpm = bpm,
+                                watermark = params.watermark,
+                                keySound = codeOnly && keySound && isTypingTheme,
+                                codeTheme = codeTheme,
+                                lyrics = lyricsList.toList(),
+                            )
+                            val exportW = if (codeOnly && wideRatio) (if (hd) 1920 else 1280) else (if (hd) 1080 else 720)
+                            val exportH = if (codeOnly && wideRatio) (if (hd) 1080 else 720) else (if (hd) 1920 else 1280)
+                            val downloadCache = playerConnection?.service?.downloadCache
+                            val playerCache = playerConnection?.service?.playerCache
+
+                            exportScope.launch {
                                 try {
                                     // Lagu dari pemutar (streaming) -> klip audio lewat resolver yang sama dengan Video Lirik
-                                    val clip = if (audioUri == null && selectedMediaId != null) {
+                                    val clip = if (exportAudioUri == null && exportMediaId != null) {
                                         status = "Menyiapkan audio lagu… (bisa 10–60 dtk kalau lagu belum tersimpan)"
                                         runCatching {
                                             com.ikyvortex.vortexmusic.lyricvideo.LyricVideoShareUtils.resolveAudioClip(
-                                                context = ctx, mediaId = selectedMediaId!!, startTimeMs = startMs, durationMs = durMs + (if (codeOnly) LyricTiming.EXTRA_MS else 0L),
-                                                downloadCache = playerConnection?.service?.downloadCache,
-                                                playerCache = playerConnection?.service?.playerCache,
+                                                context = ctx, mediaId = exportMediaId, startTimeMs = exportStartMs, durationMs = exportDurMs + (if (codeOnly) LyricTiming.EXTRA_MS else 0L),
+                                                downloadCache = downloadCache,
+                                                playerCache = playerCache,
                                             )
                                         }.getOrElse { throw ToolException("Audio lagu belum bisa diambil (${it.message ?: "cek koneksi"}). Putar lagunya sebentar lalu coba lagi, atau pilih file lagu.") }
                                     } else null
                                     status = null
                                     val t0 = System.currentTimeMillis()
                                     val uri = MotionExporter.export(
-                                        ctx, MotionPainter(ctx), assets, params, audioUri, startMs, durMs, totalMs,
-                                        w = if (codeOnly && wideRatio) (if (hd) 1920 else 1280) else (if (hd) 1080 else 720), h = if (codeOnly && wideRatio) (if (hd) 1080 else 720) else (if (hd) 1920 else 1280), audioClip = clip,
+                                        ctx, MotionPainter(ctx), exportAssets, exportParams, exportAudioUri, exportStartMs, exportDurMs, exportTotalMs,
+                                        w = exportW, h = exportH, audioClip = clip,
                                     ) { p ->
                                         progress = p
                                         if (p > 0.06f && p < 0.99f) {

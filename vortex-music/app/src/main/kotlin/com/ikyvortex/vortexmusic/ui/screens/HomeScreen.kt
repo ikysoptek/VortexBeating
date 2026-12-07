@@ -197,6 +197,7 @@ private const val SpeedDialLoadingMinDurationMillis = 650L
 private data class CompactQuickPlayCardItem(
     val id: String,
     val title: String,
+    val subtitle: String = "",
     val thumbnailUrl: String?,
     val isActive: Boolean,
     val onClick: () -> Unit,
@@ -670,6 +671,7 @@ fun HomeScreen(
                         CompactQuickPlayCardItem(
                             id = localItem.id,
                             title = localItem.title,
+                            subtitle = localItem.artists.joinToString { it.name },
                             thumbnailUrl = localItem.thumbnailUrl,
                             isActive = localItem.id == mediaMetadata?.id,
                             onClick = {
@@ -695,6 +697,7 @@ fun HomeScreen(
                         CompactQuickPlayCardItem(
                             id = localItem.id,
                             title = localItem.title,
+                            subtitle = localItem.artists.joinToString { it.name },
                             thumbnailUrl = localItem.thumbnailUrl,
                             isActive = localItem.id == mediaMetadata?.album?.id,
                             onClick = { navController.navigate("album/${localItem.id}") },
@@ -764,6 +767,12 @@ fun HomeScreen(
                     CompactQuickPlayCardItem(
                         id = ytItem.id,
                         title = ytItem.title,
+                        subtitle = when (ytItem) {
+                            is SongItem -> ytItem.artists.joinToString { it.name }
+                            is AlbumItem -> ytItem.artists?.joinToString { it.name }.orEmpty()
+                            is PlaylistItem -> ytItem.author?.name.orEmpty()
+                            else -> ""
+                        },
                         thumbnailUrl = ytItem.thumbnail,
                         isActive = ytItem.id in listOf(mediaMetadata?.album?.id, mediaMetadata?.id),
                         onClick = {
@@ -859,62 +868,131 @@ fun HomeScreen(
             }
 
             if (selectedChip == null) {
-                // 1. Time-based Greeting ("Selamat malam" / "Selamat pagi" / "Selamat siang" / "Selamat sore")
+                // 1. Header Sapaan Besar & Bersih + Baris Filter Pill Kapsul Kaca Horizontal
                 item(key = "home_greeting_header") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 4.dp, bottom = 12.dp)
-                            .animateItem()
-                    ) {
-                        if (isEditorial && !com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current) {
-                            Row(
+                    val logoTheme = com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme.current
+                    StaggeredAnimatedVisibility(visible = true, index = 0) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 10.dp)
+                                .animateItem(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    .padding(horizontal = 18.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
-                                    text = "EDITORIAL EDITION",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.6.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(1.dp)
-                                        .background(
-                                            if (isDark) Color(0xFFF5F2EB).copy(alpha = 0.22f)
-                                            else Color(0xFF111111).copy(alpha = 0.20f)
-                                        )
-                                )
-                                Text(
-                                    text = "VOL. 26",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.2.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = greetingText,
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontSize = 28.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = (-0.8).sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
+
+                            // Baris filter pill horizontal tipis ("Discover", "Albums", "Artists", "Playlists", + mood chips)
+                            val quickFilters = remember {
+                                listOf("Discover", "Albums", "Artists", "Playlists")
+                            }
+                            val ytChips = homePage?.chips.orEmpty()
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 18.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(quickFilters.size, key = { "quick_filter_$it" }) { idx ->
+                                    val label = quickFilters[idx]
+                                    val isSelected = (fallbackMoodChip == null && idx == 0) || fallbackMoodChip == label
+                                    Box(
+                                        modifier = Modifier
+                                            .height(34.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected) {
+                                                    if (isDark) Color.White else Color(0xFF0A0C10)
+                                                } else {
+                                                    if (isDark) Color(0xFF141822).copy(alpha = 0.78f) else Color.Black.copy(alpha = 0.06f)
+                                                },
+                                                CircleShape
+                                            )
+                                            .border(
+                                                width = 0.85.dp,
+                                                color = if (isSelected) {
+                                                    Color.Transparent
+                                                } else {
+                                                    if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
+                                                },
+                                                shape = CircleShape
+                                            )
+                                            .clickable {
+                                                fallbackMoodChip = if (idx == 0) null else label
+                                                when (label) {
+                                                    "Albums" -> navController.navigate("explore")
+                                                    "Artists" -> navController.navigate(Screens.Library.route)
+                                                    "Playlists" -> navController.navigate(Screens.Library.route)
+                                                    else -> Unit
+                                                }
+                                            }
+                                            .padding(horizontal = 15.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) {
+                                                if (isDark) Color(0xFF0A0C10) else Color.White
+                                            } else {
+                                                if (isDark) Color(0xFFD5DCE8) else Color(0xFF334155)
+                                            },
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+
+                                items(ytChips.take(6), key = { "yt_chip_${it.title}" }) { chip ->
+                                    Box(
+                                        modifier = Modifier
+                                            .height(34.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isDark) Color(0xFF141822).copy(alpha = 0.78f) else Color.Black.copy(alpha = 0.06f),
+                                                CircleShape
+                                            )
+                                            .border(
+                                                width = 0.85.dp,
+                                                color = if (isDark) logoTheme.primaryColor.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.10f),
+                                                shape = CircleShape
+                                            )
+                                            .clickable { viewModel.toggleChip(chip) }
+                                            .padding(horizontal = 14.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = chip.title,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (isDark) Color(0xFFD5DCE8) else Color(0xFF334155),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        Text(
-                            text = greetingText,
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontSize = if (isEditorial) 25.sp else 22.sp,
-                                fontWeight = if (isEditorial) FontWeight.ExtraBold else FontWeight.Bold,
-                                letterSpacing = if (isEditorial) (-0.6).sp else (-0.3).sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
                     }
                 }
 
-                // 2b. Swipeable Hero Card Besar (Lagu Sedang Diputar + Riwayat Terbaru)
+                // 2b. Kartu Hero Besar di Tengah (rounded 28.dp, cover kotak besar membulat, judul bold, artis, tombol Putar & Explore)
                 item(key = "home_editorial_hero_pager") {
+                    val logoTheme = com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme.current
                     val heroItems = remember(mediaMetadata?.id, mediaMetadata?.title, mediaMetadata?.thumbnailUrl, keepListening, compactGridItems) {
                         val list = mutableListOf<CompactQuickPlayCardItem>()
                         val seen = mutableSetOf<String>()
@@ -924,6 +1002,7 @@ fun HomeScreen(
                                     CompactQuickPlayCardItem(
                                         id = meta.id,
                                         title = meta.title,
+                                        subtitle = meta.artists.joinToString { it.name },
                                         thumbnailUrl = meta.thumbnailUrl,
                                         isActive = true,
                                         onClick = { playerConnection.togglePlayPause() },
@@ -942,75 +1021,242 @@ fun HomeScreen(
                         LaunchedEffect(mediaMetadata?.id) {
                             if (mediaMetadata != null && pagerState.currentPage != 0) pagerState.animateScrollToPage(0)
                         }
-                        val heroShape = RoundedCornerShape(24.dp)
-                        HorizontalPager(
-                            state = pagerState,
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            pageSpacing = 12.dp,
-                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp).animateItem()
-                        ) { page ->
-                            val item = heroItems[page]
-                            Box(
+                        val heroShape = RoundedCornerShape(28.dp)
+                        StaggeredAnimatedVisibility(visible = true, index = 1) {
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(268.dp)
-                                    .clip(heroShape)
-                                    .background(if (isDark) Color(0xFF14161D) else Color(0xFFE7EAF2))
-                                    .border(1.dp, if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f), heroShape)
-                                    .clickable { item.onClick() }
+                                    .padding(top = 4.dp, bottom = 14.dp)
+                                    .animateItem(),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                if (!item.thumbnailUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = item.thumbnailUrl,
-                                        contentDescription = item.title,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier.fillMaxSize().background(
-                                        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.05f), Color.Black.copy(alpha = 0.18f), Color.Black.copy(alpha = 0.76f)))
-                                    )
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .fillMaxWidth()
-                                        .padding(12.dp)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(Color(0xB810131C))
-                                        .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(18.dp))
-                                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                        Text(
-                                            text = if (item.isActive) stringResource(R.string.now_playing) else stringResource(R.string.recently_played),
-                                            color = Color.White.copy(alpha = 0.76f),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1
-                                        )
-                                        Text(
-                                            text = item.title,
-                                            color = Color.White,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                                HorizontalPager(
+                                    state = pagerState,
+                                    contentPadding = PaddingValues(horizontal = 18.dp),
+                                    pageSpacing = 14.dp,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { page ->
+                                    val item = heroItems[page]
+                                    val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                                    val scale = (1f - kotlin.math.abs(pageOffset).coerceIn(0f, 1f) * 0.04f)
+
                                     Box(
-                                        modifier = Modifier.size(38.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f), CircleShape),
-                                        contentAlignment = Alignment.Center
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .graphicsLayer {
+                                                scaleX = scale
+                                                scaleY = scale
+                                            }
+                                            .clip(heroShape)
+                                            .background(
+                                                brush = Brush.verticalGradient(
+                                                    colors = if (isDark) {
+                                                        listOf(
+                                                            Color(0xFF171B26),
+                                                            Color(0xFF0E1118),
+                                                            Color(0xFF090B10)
+                                                        )
+                                                    } else {
+                                                        listOf(
+                                                            Color(0xFFF6F8FC),
+                                                            Color(0xFFEBEFF7)
+                                                        )
+                                                    }
+                                                ),
+                                                shape = heroShape
+                                            )
+                                            .background(
+                                                brush = Brush.radialGradient(
+                                                    colors = listOf(
+                                                        logoTheme.glowColor.copy(alpha = if (isDark) 0.16f else 0.10f),
+                                                        Color.Transparent
+                                                    )
+                                                )
+                                            )
+                                            .border(
+                                                width = 1.dp,
+                                                brush = Brush.linearGradient(
+                                                    colors = if (isDark) {
+                                                        listOf(
+                                                            Color.White.copy(alpha = 0.22f),
+                                                            logoTheme.primaryColor.copy(alpha = 0.24f),
+                                                            Color.White.copy(alpha = 0.06f)
+                                                        )
+                                                    } else {
+                                                        listOf(
+                                                            Color.Black.copy(alpha = 0.10f),
+                                                            Color.Black.copy(alpha = 0.04f)
+                                                        )
+                                                    }
+                                                ),
+                                                shape = heroShape
+                                            )
+                                            .padding(horizontal = 22.dp, vertical = 22.dp)
                                     ) {
-                                        Icon(
-                                            painter = painterResource(if (item.isActive && isPlaying) R.drawable.pause else R.drawable.play),
-                                            contentDescription = stringResource(R.string.play),
-                                            tint = Color.White,
-                                            modifier = Modifier.size(19.dp)
-                                        )
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            // Cover album kotak besar membulat di tengah
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(182.dp)
+                                                    .clip(RoundedCornerShape(22.dp))
+                                                    .background(if (isDark) Color(0xFF1E2433) else Color(0xFFDCE2EE))
+                                                    .border(
+                                                        width = 1.dp,
+                                                        color = Color.White.copy(alpha = if (isDark) 0.18f else 0.50f),
+                                                        shape = RoundedCornerShape(22.dp)
+                                                    )
+                                                    .clickable { item.onClick() },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (!item.thumbnailUrl.isNullOrBlank()) {
+                                                    AsyncImage(
+                                                        model = item.thumbnailUrl,
+                                                        contentDescription = item.title,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxSize()
+                                                    )
+                                                } else {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.music_note),
+                                                        contentDescription = null,
+                                                        tint = logoTheme.primaryColor,
+                                                        modifier = Modifier.size(52.dp)
+                                                    )
+                                                }
+                                            }
+
+                                            Spacer(modifier = Modifier.height(16.dp))
+
+                                            // Judul lagu bold besar
+                                            Text(
+                                                text = item.title,
+                                                color = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0A0C10),
+                                                fontSize = 20.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                letterSpacing = (-0.4).sp,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+
+                                            Spacer(modifier = Modifier.height(4.dp))
+
+                                            // Nama artis / status
+                                            Text(
+                                                text = item.subtitle.ifBlank {
+                                                    if (item.isActive) stringResource(R.string.now_playing)
+                                                    else stringResource(R.string.recently_played)
+                                                },
+                                                color = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569),
+                                                fontSize = 13.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+
+                                            Spacer(modifier = Modifier.height(18.dp))
+
+                                            // 2 tombol kapsul berdampingan: Putih Solid ("Putar") & Kaca Gelap ("Explore")
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                // Tombol Putih Solid ("Putar")
+                                                Row(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(44.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (isDark) Color.White else Color(0xFF0A0C10), CircleShape)
+                                                        .clickable { item.onClick() },
+                                                    horizontalArrangement = Arrangement.Center,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Icon(
+                                                        painter = painterResource(
+                                                            if (item.isActive && isPlaying) R.drawable.pause else R.drawable.play
+                                                        ),
+                                                        contentDescription = "Putar",
+                                                        tint = if (isDark) Color(0xFF0A0C10) else Color.White,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text(
+                                                        text = if (item.isActive && isPlaying) "Jeda" else "Putar",
+                                                        color = if (isDark) Color(0xFF0A0C10) else Color.White,
+                                                        fontSize = 14.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1
+                                                    )
+                                                }
+
+                                                // Tombol Kaca Gelap ("Explore")
+                                                Row(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(44.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.07f),
+                                                            CircleShape
+                                                        )
+                                                        .border(
+                                                            width = 0.9.dp,
+                                                            color = if (isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.12f),
+                                                            shape = CircleShape
+                                                        )
+                                                        .clickable { navController.navigate("explore") },
+                                                    horizontalArrangement = Arrangement.Center,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Icon(
+                                                        imageVector = androidx.compose.material.icons.Icons.Rounded.Explore,
+                                                        contentDescription = "Explore",
+                                                        tint = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0A0C10),
+                                                        modifier = Modifier.size(17.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text(
+                                                        text = "Explore",
+                                                        color = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0A0C10),
+                                                        fontSize = 14.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Subtle Pager Indicator Dots
+                                if (heroItems.size > 1) {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        repeat(heroItems.size) { idx ->
+                                            val active = pagerState.currentPage == idx
+                                            Box(
+                                                modifier = Modifier
+                                                    .height(5.dp)
+                                                    .width(if (active) 18.dp else 5.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (active) logoTheme.primaryColor
+                                                        else if (isDark) Color.White.copy(alpha = 0.22f)
+                                                        else Color.Black.copy(alpha = 0.18f)
+                                                    )
+                                            )
+                                        }
                                     }
                                 }
                             }

@@ -1,8 +1,12 @@
 package com.ikyvortex.vortexmusic.ui.screens.search
 
 import android.os.Build
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -152,7 +156,8 @@ fun SearchScreen(
     val accentColor = MaterialTheme.colorScheme.primary
     val isSoftSearch = com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current
     val softInk = com.ikyvortex.vortexmusic.ui.theme.SoftPalette.ink(isDark)
-    val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+    val logoTheme = com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme.current
+    val cyanAccent = if (isDark) logoTheme.primaryColor else androidx.compose.ui.graphics.lerp(logoTheme.primaryColor, Color.Black, 0.25f)
     val searchTextColor = if (isSoftSearch) softInk else if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
     val searchMutedColor = if (isSoftSearch) softInk.copy(alpha = 0.65f) else if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF64748B)
     var isSearchFocused by remember { mutableStateOf(false) }
@@ -526,22 +531,30 @@ fun SearchScreen(
                 .padding(bottom = bottomPadding)
                 .fillMaxSize()
         ) {
-            when (searchSource) {
-                SearchSource.LOCAL -> LocalSearchScreen(
-                    query = query.text,
-                    navController = navController,
-                    onDismiss = { navController.navigateUp() },
-                    pureBlack = pureBlack,
-                    onQueryChange = { query = it }
-                )
-                SearchSource.ONLINE -> OnlineSearchScreen(
-                    query = query.text,
-                    onQueryChange = { query = it },
-                    navController = navController,
-                    onSearch = onSearchFromSuggestion,
-                    onDismiss = { /* Don't dismiss when searching from suggestions */ },
-                    pureBlack = pureBlack
-                )
+            AnimatedContent(
+                targetState = searchSource,
+                transitionSpec = {
+                    fadeIn(tween(220)) togetherWith fadeOut(tween(150))
+                },
+                label = "searchSourceTransition"
+            ) { activeSource ->
+                when (activeSource) {
+                    SearchSource.LOCAL -> LocalSearchScreen(
+                        query = query.text,
+                        navController = navController,
+                        onDismiss = { navController.navigateUp() },
+                        pureBlack = pureBlack,
+                        onQueryChange = { query = it }
+                    )
+                    SearchSource.ONLINE -> OnlineSearchScreen(
+                        query = query.text,
+                        onQueryChange = { query = it },
+                        navController = navController,
+                        onSearch = onSearchFromSuggestion,
+                        onDismiss = { /* Don't dismiss when searching from suggestions */ },
+                        pureBlack = pureBlack
+                    )
+                }
             }
         }
     }

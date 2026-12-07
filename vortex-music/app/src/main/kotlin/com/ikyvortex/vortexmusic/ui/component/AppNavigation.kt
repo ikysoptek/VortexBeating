@@ -182,6 +182,8 @@ fun AppNavigationRail(
     pureBlack: Boolean = false,
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val logoTheme = com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme.current
+    val railAccent = if (isDark) logoTheme.primaryColor else androidx.compose.ui.graphics.lerp(logoTheme.primaryColor, Color.Black, 0.25f)
 
     NavigationRail(
         modifier = modifier
@@ -204,17 +206,17 @@ fun AppNavigationRail(
                 selected = isSelected,
                 onClick = { onItemClick(screen, currentRoute == screen.route) },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep,
-                    selectedTextColor = if (isDark) Color(0xFFF0F9FF) else VortexObsidianGlass.CyanNeonDeep,
+                    selectedIconColor = railAccent,
+                    selectedTextColor = if (isDark) Color(0xFFF0F9FF) else railAccent,
                     unselectedIconColor = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF5A5E6B),
                     unselectedTextColor = if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF5A5E6B),
-                    indicatorColor = VortexObsidianGlass.CyanNeon.copy(alpha = if (isDark) 0.16f else 0.12f)
+                    indicatorColor = logoTheme.primaryColor.copy(alpha = if (isDark) 0.16f else 0.12f)
                 ),
                 icon = {
                     if (screen == Screens.Library) {
                         LibraryBookshelfIcon(
                             tint = if (isSelected) {
-                                if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
+                                railAccent
                             } else {
                                 if (isDark) VortexObsidianGlass.MutedSlate else Color(0xFF5A5E6B)
                             }
@@ -262,6 +264,8 @@ fun AppNavigationBar(
     pureBlack: Boolean = false,
     slimNav: Boolean = false,
     dragTransitionState: NavDragTransitionState? = null,
+    collapseProgress: Float = 0f,
+    onExpandCollapsedNav: () -> Unit = {},
 ) {
     val liquidGlassEnabled by rememberPreference(LiquidGlassEffectKey, defaultValue = true)
     val liquidGlassApplyNavBar by rememberPreference(LiquidGlassApplyNavBarKey, defaultValue = true)
@@ -283,6 +287,8 @@ fun AppNavigationBar(
     val onItemClickState by rememberUpdatedState(onItemClick)
     val navItemsState by rememberUpdatedState(navigationItems)
     val dragStateUpdated by rememberUpdatedState(dragTransitionState)
+    val collapseProgressState by rememberUpdatedState(collapseProgress)
+    val onExpandCollapsedNavState by rememberUpdatedState(onExpandCollapsedNav)
 
     var isInteracting by remember { mutableStateOf(false) }
     var isTapMorphing by remember { mutableStateOf(false) }
@@ -359,19 +365,35 @@ fun AppNavigationBar(
         label = "lensExpansionProgress"
     )
 
-    val barHeight = if (slimNav) 48.dp else 56.dp
+    val barHeight = if (slimNav) 50.dp else 58.dp
+    val logoTheme = com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme.current
 
-    val cyanNeon = VortexObsidianGlass.CyanNeon
-    val cyanBright = VortexObsidianGlass.CyanNeonBright
-    val cyanDeep = VortexObsidianGlass.CyanNeonDeep
+    val cyanNeon by animateColorAsState(
+        targetValue = logoTheme.primaryColor,
+        animationSpec = tween(320),
+        label = "navAccentPrimary"
+    )
+    val cyanBright by animateColorAsState(
+        targetValue = logoTheme.secondaryColor,
+        animationSpec = tween(320),
+        label = "navAccentSecondary"
+    )
+    val cyanDeep = remember(cyanNeon) {
+        lerp(cyanNeon, Color.Black, 0.28f)
+    }
     val silverSpecular = VortexObsidianGlass.SilverSpecular
+
+    val clampedCollapse = collapseProgress.coerceIn(0f, 1f)
+    val fullTabsAlpha = (1f - clampedCollapse * 1.85f).coerceIn(0f, 1f)
+    val compactIconAlpha = ((clampedCollapse - 0.32f) / 0.68f).coerceIn(0f, 1f)
+    val activeScreen = navigationItems.getOrElse(selectedIndex) { Screens.Home }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
             .graphicsLayer { clip = false }
-            .padding(horizontal = 18.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         BoxWithConstraints(
@@ -379,25 +401,53 @@ fun AppNavigationBar(
                 .fillMaxWidth()
                 .widthIn(max = 460.dp)
                 .height(barHeight)
-                .graphicsLayer {
-                    compositingStrategy = CompositingStrategy.Offscreen
-                    clip = false
-                }
-                .pointerInput(itemCount) {
-                    val touchSlop = viewConfiguration.touchSlop
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val widthPx = size.width.toFloat().coerceAtLeast(1f)
-                        val slotWidthPx = widthPx / itemCount
+                .graphicsLayer { clip = false },
+            contentAlignment = Alignment.CenterStart
+        ) {
+            val fullBarWidth = maxWidth
+            val compactCapsuleWidth = barHeight
+            val currentDockWidth = lerp(fullBarWidth, compactCapsuleWidth, clampedCollapse)
 
-                        val downX = down.position.x
-                        val tappedSlot = (downX / slotWidthPx).toInt().coerceIn(0, itemCount - 1)
+            Box(
+                modifier = Modifier
+                    .size(width = currentDockWidth, height = barHeight)
+                    .graphicsLayer {
+                        compositingStrategy = CompositingStrategy.Offscreen
+                        clip = false
+                    }
+                    .pointerInput(itemCount) {
+                        val touchSlop = viewConfiguration.touchSlop
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            if (collapseProgressState > 0.55f) {
+                                // Saat sedang menyusut jadi kapsul kiri: ketuk untuk melebar kembali
+                                var pointerId = down.id
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == pointerId }
+                                        ?: event.changes.firstOrNull()
+                                    if (change == null || !change.pressed) {
+                                        break
+                                    }
+                                    pointerId = change.id
+                                    change.consume()
+                                }
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onExpandCollapsedNavState()
+                                return@awaitEachGesture
+                            }
 
-                        isInteracting = true
-                        morphTriggerToken++
-                        rawVelocityNorm = 0f
-                        // Snap cleanly to the tapped slot center until horizontal drag exceeds touchSlop
-                        dragFractionalIndex = tappedSlot.toFloat()
+                            val widthPx = size.width.toFloat().coerceAtLeast(1f)
+                            val slotWidthPx = widthPx / itemCount
+
+                            val downX = down.position.x
+                            val tappedSlot = (downX / slotWidthPx).toInt().coerceIn(0, itemCount - 1)
+
+                            isInteracting = true
+                            morphTriggerToken++
+                            rawVelocityNorm = 0f
+                            // Snap cleanly to the tapped slot center until horizontal drag exceeds touchSlop
+                            dragFractionalIndex = tappedSlot.toFloat()
                         var lastHapticSlot = tappedSlot
                         var lastNavigatedSlot = navItemsState.indexOfFirst { screen ->
                             isRouteSelected(currentRouteState, screen.route, navItemsState)
@@ -586,16 +636,16 @@ fun AppNavigationBar(
                         drawContent()
                     } else {
                         // =========================================================================
-                        // VORTEX OBSIDIAN GLASS FLOATING DOCK (Slim + Thin Cyan Pill + Neon Glow Bar)
+                        // iOS LIQUID GLASS FLOATING CAPSULE DOCK
                         // =========================================================================
-                        val dockRadius = 22.dp.toPx()
+                        val dockRadius = barH / 2f
                         val barCorner = CornerRadius(dockRadius, dockRadius)
                         val exp = lensExpansionProgress.coerceIn(0f, 1f)
                         val speedMag = abs(animatedVelocityNorm).coerceIn(0f, 1f)
 
-                        // 1. Floating Obsidian Glass Dock Body (#0D1117 alpha 0.72..0.82)
+                        // 1. Translucent Frosted Glass Capsule Body
                         val dockBg = if (isDark) {
-                            VortexObsidianGlass.ObsidianSurface.copy(alpha = if (isGlass) 0.76f else 0.92f)
+                            Color(0xFF0E121B).copy(alpha = if (isGlass) 0.72f else 0.92f)
                         } else {
                             Color.White.copy(alpha = if (isGlass) 0.80f else 0.94f)
                         }
@@ -674,7 +724,8 @@ fun AppNavigationBar(
                             )
                         }
 
-                        // 2. Active Indicator: Thin Cyan Glass Pill (not a giant circle)
+                        // 2. Active Indicator: Thin Accent Glass Pill (fades out cleanly when collapsed to 1 capsule)
+                        val pillVisibility = (1f - clampedCollapse * 1.65f).coerceIn(0f, 1f)
                         val slotCenterX = horizontalPadPx + slotW * (animatedIndex + 0.5f)
                         val basePillW = (slotW - 10.dp.toPx()).coerceAtLeast(24.dp.toPx())
                         val pillW = (basePillW + 10.dp.toPx() * speedMag * exp)
@@ -686,103 +737,109 @@ fun AppNavigationBar(
                         val pillTop = (barH - pillH) / 2f
                         val pillCorner = CornerRadius(pillH / 2f, pillH / 2f)
 
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                colors = if (isDark) {
-                                    listOf(
-                                        cyanNeon.copy(alpha = 0.34f + 0.12f * exp),
-                                        cyanNeon.copy(alpha = 0.18f + 0.08f * exp)
-                                    )
-                                } else {
-                                    listOf(
-                                        cyanNeon.copy(alpha = 0.30f + 0.10f * exp),
-                                        cyanNeon.copy(alpha = 0.16f + 0.06f * exp)
-                                    )
-                                },
-                                startY = pillTop,
-                                endY = pillTop + pillH
-                            ),
-                            topLeft = Offset(pillLeft, pillTop),
-                            size = Size(pillW, pillH),
-                            cornerRadius = pillCorner
-                        )
-
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0.00f to cyanBright.copy(alpha = if (isDark) (0.48f + 0.14f * exp) else 0.45f),
-                                    0.45f to cyanNeon.copy(alpha = if (isDark) 0.22f else 0.24f),
-                                    1.00f to cyanNeon.copy(alpha = 0.08f)
+                        if (pillVisibility > 0.01f) {
+                            drawRoundRect(
+                                brush = Brush.verticalGradient(
+                                    colors = if (isDark) {
+                                        listOf(
+                                            cyanNeon.copy(alpha = (0.34f + 0.12f * exp) * pillVisibility),
+                                            cyanNeon.copy(alpha = (0.18f + 0.08f * exp) * pillVisibility)
+                                        )
+                                    } else {
+                                        listOf(
+                                            cyanNeon.copy(alpha = (0.30f + 0.10f * exp) * pillVisibility),
+                                            cyanNeon.copy(alpha = (0.16f + 0.06f * exp) * pillVisibility)
+                                        )
+                                    },
+                                    startY = pillTop,
+                                    endY = pillTop + pillH
                                 ),
-                                startY = pillTop,
-                                endY = pillTop + pillH
-                            ),
-                            topLeft = Offset(pillLeft, pillTop),
-                            size = Size(pillW, pillH),
-                            cornerRadius = pillCorner,
-                            style = Stroke(width = 1.4.dp.toPx())
-                        )
+                                topLeft = Offset(pillLeft, pillTop),
+                                size = Size(pillW, pillH),
+                                cornerRadius = pillCorner
+                            )
+
+                            drawRoundRect(
+                                brush = Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to cyanBright.copy(alpha = (if (isDark) (0.48f + 0.14f * exp) else 0.45f) * pillVisibility),
+                                        0.45f to cyanNeon.copy(alpha = (if (isDark) 0.22f else 0.24f) * pillVisibility),
+                                        1.00f to cyanNeon.copy(alpha = 0.08f * pillVisibility)
+                                    ),
+                                    startY = pillTop,
+                                    endY = pillTop + pillH
+                                ),
+                                topLeft = Offset(pillLeft, pillTop),
+                                size = Size(pillW, pillH),
+                                cornerRadius = pillCorner,
+                                style = Stroke(width = 1.4.dp.toPx())
+                            )
+                        }
 
                         // 3. Foreground Tab Icons & Labels
                         drawContent()
 
-                        // 4. Small Cyan Neon Glow Bar beneath the active icon
-                        val glowBarW = (18.dp.toPx() + 6.dp.toPx() * exp)
-                            .coerceAtMost((pillW * 0.46f).coerceAtLeast(4.dp.toPx()))
-                            .coerceAtLeast(4.dp.toPx())
-                        val glowBarY = barH - 3.6.dp.toPx()
-                        val minGlowX = pillLeft + 4.dp.toPx()
-                        val maxGlowX = (pillLeft + pillW - glowBarW - 4.dp.toPx()).coerceAtLeast(minGlowX)
-                        val glowStartX = (slotCenterX - glowBarW / 2f).coerceIn(minGlowX, maxGlowX)
-                        val glowEndX = glowStartX + glowBarW
-                        val glowCenterX = (glowStartX + glowEndX) / 2f
-                        val haloRadius = (glowBarW * 0.95f).coerceAtLeast(1f)
+                        // 4. Small Accent Neon Glow Bar beneath the active icon (fades out when collapsed)
+                        if (pillVisibility > 0.01f) {
+                            val glowBarW = (18.dp.toPx() + 6.dp.toPx() * exp)
+                                .coerceAtMost((pillW * 0.46f).coerceAtLeast(4.dp.toPx()))
+                                .coerceAtLeast(4.dp.toPx())
+                            val glowBarY = barH - 3.6.dp.toPx()
+                            val minGlowX = pillLeft + 4.dp.toPx()
+                            val maxGlowX = (pillLeft + pillW - glowBarW - 4.dp.toPx()).coerceAtLeast(minGlowX)
+                            val glowStartX = (slotCenterX - glowBarW / 2f).coerceIn(minGlowX, maxGlowX)
+                            val glowEndX = glowStartX + glowBarW
+                            val glowCenterX = (glowStartX + glowEndX) / 2f
+                            val haloRadius = (glowBarW * 0.95f).coerceAtLeast(1f)
 
-                        // Soft cyan halo behind neon bar
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    cyanNeon.copy(alpha = if (isDark) (0.44f + 0.16f * exp) else 0.28f),
-                                    cyanNeon.copy(alpha = if (isDark) 0.14f else 0.08f),
-                                    Color.Transparent
+                            // Soft accent halo behind neon bar
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        cyanNeon.copy(alpha = (if (isDark) (0.44f + 0.16f * exp) else 0.28f) * pillVisibility),
+                                        cyanNeon.copy(alpha = (if (isDark) 0.14f else 0.08f) * pillVisibility),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(glowCenterX, glowBarY),
+                                    radius = haloRadius
                                 ),
-                                center = Offset(glowCenterX, glowBarY),
-                                radius = haloRadius
-                            ),
-                            radius = haloRadius,
-                            center = Offset(glowCenterX, glowBarY)
-                        )
+                                radius = haloRadius,
+                                center = Offset(glowCenterX, glowBarY)
+                            )
 
-                        // Crisp neon glow line
-                        drawLine(
-                            brush = Brush.horizontalGradient(
-                                colorStops = arrayOf(
-                                    0.00f to cyanNeon.copy(alpha = 0.72f),
-                                    0.50f to if (isDark) Color(0xFFE0F2FE) else cyanDeep,
-                                    1.00f to cyanNeon.copy(alpha = 0.72f)
+                            // Crisp neon glow line
+                            drawLine(
+                                brush = Brush.horizontalGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to cyanNeon.copy(alpha = 0.72f * pillVisibility),
+                                        0.50f to (if (isDark) Color(0xFFE0F2FE) else cyanDeep).copy(alpha = pillVisibility),
+                                        1.00f to cyanNeon.copy(alpha = 0.72f * pillVisibility)
+                                    ),
+                                    startX = glowStartX,
+                                    endX = glowEndX
                                 ),
-                                startX = glowStartX,
-                                endX = glowEndX
-                            ),
-                            start = Offset(glowStartX, glowBarY),
-                            end = Offset(glowEndX, glowBarY),
-                            strokeWidth = 2.4.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
+                                start = Offset(glowStartX, glowBarY),
+                                end = Offset(glowEndX, glowBarY),
+                                strokeWidth = 2.4.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
                     }
                 },
             contentAlignment = Alignment.Center
         ) {
             val horizontalInnerPad = 5.dp
 
-            // Foreground Tab Items Row (Icon on top + Label text below)
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = horizontalInnerPad),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            // Foreground Tab Items Row (fades out cleanly as bar collapses into 1 left capsule)
+            if (fullTabsAlpha > 0.01f) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = fullTabsAlpha }
+                        .padding(horizontal = horizontalInnerPad),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                 navigationItems.forEachIndexed { index, screen ->
                     val distanceFromBubble = abs(animatedIndex - index.toFloat())
                     val isHoveredOrSelected = distanceFromBubble < 0.5f
@@ -871,10 +928,48 @@ fun AppNavigationBar(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            }
                         }
                     }
                 }
             }
+
+            // Compact Left Capsule Icon (muncul halus saat navigasi menyusut ke 1 tombol kiri)
+            if (compactIconAlpha > 0.01f) {
+                val compactTint = if (isSoftNav) {
+                    com.ikyvortex.vortexmusic.ui.theme.SoftPalette.ink(isDark)
+                } else if (isEditorial) {
+                    if (isDark) Color(0xFFF5F2EB) else Color(0xFF111111)
+                } else {
+                    if (isDark) cyanNeon else cyanDeep
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = compactIconAlpha
+                            val iconScale = 0.72f + 0.28f * compactIconAlpha
+                            scaleX = iconScale
+                            scaleY = iconScale
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (activeScreen == Screens.Library) {
+                        LibraryBookshelfIcon(
+                            tint = compactTint,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(id = activeScreen.iconIdActive),
+                            contentDescription = stringResource(activeScreen.titleId),
+                            tint = compactTint,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        }
         }
     }
 }

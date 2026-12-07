@@ -275,139 +275,208 @@ fun LibraryScreen(
                 .fillMaxSize()
                 .padding(top = windowInsetsPadding.calculateTopPadding())
         ) {
-            // Segmented Frosted Glass Pill Tab Bar (Playlists | Disukai | Offline | Artis)
-            FrostedSegmentedTabBar(
-                selectedTab = selectedTab,
-                onTabSelect = { selectedTab = it },
-                isDark = isDark,
-                isGlass = liquidGlassEnabled,
+            // Header bersih: Judul besar "Your Library" + subteks singkat
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            )
+                    .padding(horizontal = 18.dp)
+                    .padding(top = 6.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Your Library",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.75).sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+                Text(
+                    text = "${playlists.size} playlist • ${likedSongs.size} disukai • ${downloadedSongs.size} offline",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
-            HorizontalDivider(
-                thickness = 0.8.dp,
-                color = if (isDark) VortexObsidianGlass.CyanNeon.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f),
-                modifier = Modifier.padding(top = 4.dp)
-            )
+            // Baris chip filter kapsul (aktif: putih solid teks hitam; non-aktif: gelap border tipis)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PustakaTab.entries.forEach { tab ->
+                    val isSelected = tab == selectedTab
+                    Box(
+                        modifier = Modifier
+                            .height(36.dp)
+                            .clip(CircleShape)
+                            .background(
+                                color = if (isSelected) {
+                                    if (isDark) Color.White else Color(0xFF0A0C10)
+                                } else {
+                                    if (isDark) Color(0xFF141822).copy(alpha = 0.80f) else Color.Black.copy(alpha = 0.06f)
+                                },
+                                shape = CircleShape
+                            )
+                            .border(
+                                width = 0.85.dp,
+                                color = if (isSelected) {
+                                    Color.Transparent
+                                } else {
+                                    if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
+                                },
+                                shape = CircleShape
+                            )
+                            .clickable { selectedTab = tab }
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(tab.labelRes),
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) {
+                                if (isDark) Color(0xFF0A0C10) else Color.White
+                            } else {
+                                if (isDark) Color(0xFFD5DCE8) else Color(0xFF334155)
+                            },
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
 
             AnimatedContent(
                 targetState = selectedTab,
                 transitionSpec = {
-                    fadeIn(tween(200)) togetherWith fadeOut(tween(150))
+                    fadeIn(tween(220)) togetherWith fadeOut(tween(150))
                 },
                 label = "pustakaTabContent",
                 modifier = Modifier.weight(1f)
             ) { tab ->
                 when (tab) {
                     PustakaTab.PLAYLISTS -> {
-                        if (isExpandedScreen && playlists.isNotEmpty()) {
-                            LazyVerticalGrid(
-                                columns = GridCells.Adaptive(minSize = 160.dp),
-                                contentPadding = PaddingValues(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    top = 20.dp,
-                                    bottom = windowInsetsPadding.calculateBottomPadding() + 24.dp
-                                ),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                item(span = { GridItemSpan(maxLineSpan) }) {
+                        LazyVerticalGrid(
+                            columns = if (isExpandedScreen) GridCells.Adaptive(minSize = 168.dp) else GridCells.Fixed(2),
+                            contentPadding = PaddingValues(
+                                start = 18.dp,
+                                end = 18.dp,
+                                top = 12.dp,
+                                bottom = windowInsetsPadding.calculateBottomPadding() + 28.dp
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            // Tombol kapsul putih "+ Buat playlist" + pintasan impor Spotify
+                            item(span = { GridItemSpan(maxLineSpan) }, key = "library_playlist_cta") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(44.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isDark) Color.White else Color(0xFF0A0C10), CircleShape)
+                                            .clickable { showCreatePlaylistDialog = true }
+                                            .padding(horizontal = 18.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        CreateNewPlaylistGlassButton(
-                                            onClick = { showCreatePlaylistDialog = true },
-                                            isDark = isDark,
-                                            isGlass = liquidGlassEnabled,
-                                            modifier = Modifier.weight(1f)
+                                        Text(
+                                            text = "+ Buat playlist",
+                                            color = if (isDark) Color(0xFF0A0C10) else Color.White,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
                                         )
-                                        ImportSpotifyPlaylistGlassButton(
-                                            onClick = { showSpotifyImportDialog = true },
-                                            isDark = isDark,
-                                            isGlass = liquidGlassEnabled,
-                                            modifier = Modifier.weight(1f)
+                                    }
+
+                                    Row(
+                                        modifier = Modifier
+                                            .height(44.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isDark) Color(0xFF141822).copy(alpha = 0.85f) else Color.Black.copy(alpha = 0.06f),
+                                                CircleShape
+                                            )
+                                            .border(
+                                                width = 0.85.dp,
+                                                color = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f),
+                                                shape = CircleShape
+                                            )
+                                            .clickable { showSpotifyImportDialog = true }
+                                            .padding(horizontal = 14.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        SpotifyLogoIcon(modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Import",
+                                            color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF0F172A),
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
                                         )
                                     }
                                 }
+                            }
 
+                            if (playlists.isEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }, key = "empty_playlists_card") {
+                                    FrostedEmptyStateCard(
+                                        title = stringResource(R.string.empty_playlists_title),
+                                        subtitle = stringResource(R.string.empty_playlists_subtitle),
+                                        isDark = isDark,
+                                        isGlass = liquidGlassEnabled,
+                                        iconContent = {
+                                            PlaylistNoteEmptyIcon(
+                                                tint = if (isDark) Color(0xFF6E6E73) else Color(0xFF8E8E93),
+                                                modifier = Modifier.size(64.dp)
+                                            )
+                                        }
+                                    )
+                                }
+                            } else {
                                 items(
                                     items = playlists.distinctBy { it.id },
                                     key = { it.id }
                                 ) { playlist ->
-                                    FrostedItemSurface(isDark = isDark, isGlass = liquidGlassEnabled) {
+                                    val cardShape = RoundedCornerShape(22.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(cardShape)
+                                            .background(
+                                                if (isDark) Color(0xFF131722).copy(alpha = 0.82f) else Color(0xFFF4F6FA),
+                                                cardShape
+                                            )
+                                            .border(
+                                                width = 0.9.dp,
+                                                color = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f),
+                                                shape = cardShape
+                                            )
+                                            .padding(8.dp)
+                                    ) {
                                         LibraryPlaylistGridItem(
                                             navController = navController,
                                             menuState = menuState,
                                             coroutineScope = coroutineScope,
                                             playlist = playlist
                                         )
-                                    }
-                                }
-                            }
-                        } else {
-                            LazyColumn(
-                                contentPadding = PaddingValues(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    top = 20.dp,
-                                    bottom = windowInsetsPadding.calculateBottomPadding() + 24.dp
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(14.dp),
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                item(key = "playlist_quick_actions_grid") {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        CreateNewPlaylistGlassButton(
-                                            onClick = { showCreatePlaylistDialog = true },
-                                            isDark = isDark,
-                                            isGlass = liquidGlassEnabled,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        ImportSpotifyPlaylistGlassButton(
-                                            onClick = { showSpotifyImportDialog = true },
-                                            isDark = isDark,
-                                            isGlass = liquidGlassEnabled,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-
-                                if (playlists.isEmpty()) {
-                                    item(key = "empty_playlists_card") {
-                                        FrostedEmptyStateCard(
-                                            title = stringResource(R.string.empty_playlists_title),
-                                            subtitle = stringResource(R.string.empty_playlists_subtitle),
-                                            isDark = isDark,
-                                            isGlass = liquidGlassEnabled,
-                                            iconContent = {
-                                                PlaylistNoteEmptyIcon(
-                                                    tint = if (isDark) Color(0xFF6E6E73) else Color(0xFF8E8E93),
-                                                    modifier = Modifier.size(64.dp)
-                                                )
-                                            }
-                                        )
-                                    }
-                                } else {
-                                    items(
-                                        items = playlists.distinctBy { it.id },
-                                        key = { it.id }
-                                    ) { playlist ->
-                                        FrostedItemSurface(isDark = isDark, isGlass = liquidGlassEnabled) {
-                                            LibraryPlaylistListItem(
-                                                navController = navController,
-                                                menuState = menuState,
-                                                coroutineScope = coroutineScope,
-                                                playlist = playlist
-                                            )
-                                        }
                                     }
                                 }
                             }

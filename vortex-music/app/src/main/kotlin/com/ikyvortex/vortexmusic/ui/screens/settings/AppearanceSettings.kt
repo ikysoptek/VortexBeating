@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -277,6 +278,34 @@ fun AppearanceSettings(
     val (miniPlayerShowPlayPause, onMiniPlayerShowPlayPauseChange) = rememberPreference(
         MiniPlayerShowPlayPauseKey,
         defaultValue = true
+    )
+    val (miniPlayerSpinArt, onMiniPlayerSpinArtChange) = rememberPreference(
+        com.ikyvortex.vortexmusic.constants.MiniPlayerSpinArtKey,
+        defaultValue = true
+    )
+    val (appLogoTheme, onAppLogoThemeChange) = rememberEnumPreference(
+        com.ikyvortex.vortexmusic.constants.AppLogoThemeKey,
+        defaultValue = com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.ELECTRIC_CYAN
+    )
+    val (reduceMotion, onReduceMotionChange) = rememberPreference(
+        com.ikyvortex.vortexmusic.constants.ReduceMotionKey,
+        defaultValue = false
+    )
+    val (hideSystemNavBar, onHideSystemNavBarChange) = rememberPreference(
+        com.ikyvortex.vortexmusic.constants.HideSystemNavBarKey,
+        defaultValue = false
+    )
+    val (preferredRefreshRate, onPreferredRefreshRateChange) = rememberPreference(
+        com.ikyvortex.vortexmusic.constants.PreferredRefreshRateKey,
+        defaultValue = "AUTO"
+    )
+    val (hapticFeedbackEnabled, onHapticFeedbackEnabledChange) = rememberPreference(
+        com.ikyvortex.vortexmusic.constants.HapticFeedbackEnabledKey,
+        defaultValue = true
+    )
+    val (openingSoundEnabled, onOpeningSoundEnabledChange) = rememberPreference(
+        com.ikyvortex.vortexmusic.constants.OpeningSoundEnabledKey,
+        defaultValue = false
     )
     val (lyricsTextSize, onLyricsTextSizeChange) = rememberPreference(LyricsTextSizeKey, defaultValue = 20f)
     val (lyricsLineSpacing, onLyricsLineSpacingChange) = rememberPreference(LyricsLineSpacingKey, defaultValue = 1.3f)
@@ -1269,6 +1298,202 @@ fun AppearanceSettings(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
+        // 1. Bagian "Tema & Warna Logo" dengan Preview Langsung + Carousel 28 Warna Logo
+        com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
+            val cardShape = RoundedCornerShape(22.dp)
+            val presets = remember { com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.entries }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 14.dp)
+                    .clip(cardShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f), cardShape)
+                    .border(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), cardShape)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Tema & Warna Logo",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${appLogoTheme.displayName} • ${presets.size} preset tersedia",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    com.ikyvortex.vortexmusic.ui.component.VortexTopBarBrand(
+                        logoTheme = appLogoTheme,
+                        compact = true
+                    )
+                }
+
+                androidx.compose.foundation.lazy.LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(presets.size) { idx ->
+                        val preset = presets[idx]
+                        val selected = preset == appLogoTheme
+                        val itemShape = RoundedCornerShape(16.dp)
+                        Column(
+                            modifier = Modifier
+                                .width(78.dp)
+                                .clip(itemShape)
+                                .background(
+                                    if (selected) preset.primaryColor.copy(alpha = 0.18f)
+                                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
+                                    itemShape
+                                )
+                                .border(
+                                    width = if (selected) 1.5.dp else 0.8.dp,
+                                    color = if (selected) preset.primaryColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                    shape = itemShape
+                                )
+                                .clickable { onAppLogoThemeChange(preset) }
+                                .padding(vertical = 10.dp, horizontal = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(preset.logoBrush())
+                                    .border(
+                                        1.dp,
+                                        androidx.compose.ui.graphics.Color.White.copy(alpha = if (selected) 0.9f else 0.25f),
+                                        androidx.compose.foundation.shape.CircleShape
+                                    )
+                            )
+                            Text(
+                                text = preset.displayName,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Pengaturan Animasi, Cover Berputar, Layar & Refresh Rate (Gaya Toggle Modern)
+        com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 1) {
+            val cardShape = RoundedCornerShape(22.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp)
+                    .clip(cardShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f), cardShape)
+                    .border(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), cardShape)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Animasi & Pengalaman Layar",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                AppearanceModernToggleRow(
+                    title = "Kurangi gerakan",
+                    subtitle = "Matikan animasi berat agar navigasi lebih hemat & instan",
+                    checked = reduceMotion,
+                    onCheckedChange = onReduceMotionChange
+                )
+                AppearanceModernToggleRow(
+                    title = "Cover berputar",
+                    subtitle = "Putar cover bulat di Mini Player & 2 piringan di layar lirik",
+                    checked = miniPlayerSpinArt,
+                    onCheckedChange = onMiniPlayerSpinArtChange
+                )
+                AppearanceModernToggleRow(
+                    title = "Sembunyikan bilah navigasi HP",
+                    subtitle = "Aktifkan mode imersif layar penuh",
+                    checked = hideSystemNavBar,
+                    onCheckedChange = onHideSystemNavBarChange
+                )
+                AppearanceModernToggleRow(
+                    title = "Getaran halus",
+                    subtitle = "Haptic feedback lembut saat mengetuk kontrol",
+                    checked = hapticFeedbackEnabled,
+                    onCheckedChange = onHapticFeedbackEnabledChange
+                )
+                AppearanceModernToggleRow(
+                    title = "Suara pembuka",
+                    subtitle = "Efek audio ringan saat splash screen Vortex Music muncul",
+                    checked = openingSoundEnabled,
+                    onCheckedChange = onOpeningSoundEnabledChange
+                )
+
+                // Pemilih Refresh Rate bergaya tombol pill: Otomatis, 60 Hz, 90 Hz, 120 Hz
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Refresh Rate",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val rates = listOf(
+                            "AUTO" to "Otomatis",
+                            "60" to "60 Hz",
+                            "90" to "90 Hz",
+                            "120" to "120 Hz"
+                        )
+                        rates.forEach { (key, label) ->
+                            val active = preferredRefreshRate == key
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(
+                                        if (active) MaterialTheme.colorScheme.onSurface
+                                        else MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                                        androidx.compose.foundation.shape.CircleShape
+                                    )
+                                    .border(
+                                        0.85.dp,
+                                        if (active) androidx.compose.ui.graphics.Color.Transparent
+                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                        androidx.compose.foundation.shape.CircleShape
+                                    )
+                                    .clickable {
+                                        onPreferredRefreshRateChange(key)
+                                        onEnableHighRefreshRateChange(key != "60")
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium,
+                                    color = if (active) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         Material3SettingsGroup(
             title = stringResource(R.string.theme),
             items = buildList {
@@ -1566,6 +1791,27 @@ fun AppearanceSettings(
                         )
                     },
                     onClick = { onUseNewPlayerDesignChange(!useNewPlayerDesign) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.play),
+                    title = { Text("Putar Cover Mini Player") },
+                    description = { Text("Animasi putaran halus pada cover bulat saat musik diputar") },
+                    trailingContent = {
+                        Switch(
+                            checked = miniPlayerSpinArt,
+                            onCheckedChange = onMiniPlayerSpinArtChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (miniPlayerSpinArt) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onMiniPlayerSpinArtChange(!miniPlayerSpinArt) }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.gradient),
@@ -2257,6 +2503,47 @@ fun AppearanceSettings(
             }
         }
     )
+}
+
+@Composable
+private fun AppearanceModernToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
+    }
 }
 
 enum class DarkMode {

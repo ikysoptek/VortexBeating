@@ -35,6 +35,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -293,146 +308,470 @@ fun SettingsScreen(
             }
         }
 
-        // Obsidian Glass Category Tab Pills
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SettingsTab.entries.forEach { tab ->
-                val isSelected = selectedTab == tab
-                val contentColor by animateColorAsState(
-                    targetValue = when {
-                        isSelected && isDark -> Color(0xFFE0F2FE)
-                        isSelected && !isDark -> VortexObsidianGlass.CyanNeonDeep
-                        isDark -> VortexObsidianGlass.MutedSlate
-                        else -> Color(0xFF475569)
-                    },
-                    animationSpec = tween(180),
-                    label = "settingsTabContent"
-                )
-                Row(
-                    modifier = Modifier
-                        .liquidGlassPill(isSelected = isSelected, shape = CircleShape)
-                        .clickable { selectedTab = tab }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(tab.iconRes),
-                        contentDescription = null,
-                        tint = contentColor,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = stringResource(tab.titleRes),
-                        color = contentColor,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
+        // Bento-Grid + Grouped Menu dengan Staggered Slide-Up + Fade-In
+        val logoTheme = com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme.current
+        val bentoShape = RoundedCornerShape(22.dp)
+        val cardBg = if (isDark) Color(0xFF131722).copy(alpha = 0.88f) else Color(0xFFF3F5FA)
+        val cardBorder = if (isDark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.08f)
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(contentScrollState)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
-            when (selectedTab) {
-                SettingsTab.GENERAL -> {
-                    GeneralSettingsContent(
-                        navController = navController,
-                        context = context,
-                        isLoggedIn = isLoggedIn,
-                        accountName = accountName.ifEmpty { accountNamePref },
-                        accountImageUrl = accountImageUrl,
-                        accountEmail = accountEmail,
-                        accountChannelHandle = accountChannelHandle,
-                        useLoginForBrowse = useLoginForBrowse,
-                        onUseLoginForBrowseChange = onUseLoginForBrowseChange,
-                        ytmSync = ytmSync,
-                        onYtmSyncChange = onYtmSyncChange,
-                        newReleaseNotifications = newReleaseNotifications,
-                        onNewReleaseNotificationsChange = onNewReleaseNotificationsChange,
-                        onShowTokenEditor = { showTokenEditor = true },
-                        onShowLogoutDialog = { showLogoutDialog = true }
-                    )
+            // BENTO 1: Kartu Panjang Paling Atas — Logo Vortex Music + Nama Aplikasi + Versi
+            com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(bentoShape)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = if (isDark) {
+                                    listOf(Color(0xFF171C29), Color(0xFF0E121B))
+                                } else {
+                                    listOf(Color(0xFFF6F8FC), Color(0xFFECEFF6))
+                                }
+                            ),
+                            bentoShape
+                        )
+                        .border(1.dp, cardBorder, bentoShape)
+                        .clickable { navController.navigate("settings/about") }
+                        .padding(horizontal = 16.dp, vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        com.ikyvortex.vortexmusic.ui.component.VortexGlassLogoBadge(
+                            logoTheme = logoTheme,
+                            badgeSize = 46.dp,
+                            cornerRadius = 14.dp,
+                            isDarkSurface = isDark
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Vortex Music",
+                                color = fgPrimary,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.2).sp
+                            )
+                            Text(
+                                text = "v${BuildConfig.VERSION_NAME} • ${BuildConfig.ARCHITECTURE}",
+                                color = fgMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(logoTheme.primaryColor.copy(alpha = 0.16f), CircleShape)
+                            .border(0.8.dp, logoTheme.primaryColor.copy(alpha = 0.35f), CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = if (latestVersionName != BuildConfig.VERSION_NAME) "Update" else "Terbaru",
+                            color = if (isDark) logoTheme.secondaryColor else logoTheme.primaryColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
+            }
 
-                SettingsTab.APPEARANCE -> {
-                    AppearanceSettingsContent(navController = navController)
-                }
-
-                SettingsTab.PLAYER_CONTENT -> {
-                    PlayerContentSettingsContent(navController = navController)
-                }
-
-                SettingsTab.PRIVACY_STORAGE -> {
-                    PrivacyStorageSettingsContent(navController = navController)
-                }
-
-                SettingsTab.SYSTEM -> {
-                    SystemSettingsContent(
-                        navController = navController,
-                        context = context,
-                        uriHandler = uriHandler,
-                        isAndroid12OrLater = isAndroid12OrLater
-                    )
-                }
-
-                SettingsTab.ALL -> {
-                    GeneralSettingsContent(
-                        navController = navController,
-                        context = context,
-                        isLoggedIn = isLoggedIn,
-                        accountName = accountName.ifEmpty { accountNamePref },
-                        accountImageUrl = accountImageUrl,
-                        accountEmail = accountEmail,
-                        accountChannelHandle = accountChannelHandle,
-                        useLoginForBrowse = useLoginForBrowse,
-                        onUseLoginForBrowseChange = onUseLoginForBrowseChange,
-                        ytmSync = ytmSync,
-                        onYtmSyncChange = onYtmSyncChange,
-                        newReleaseNotifications = newReleaseNotifications,
-                        onNewReleaseNotificationsChange = onNewReleaseNotificationsChange,
-                        onShowTokenEditor = { showTokenEditor = true },
-                        onShowLogoutDialog = { showLogoutDialog = true }
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    AppearanceSettingsContent(navController = navController)
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    PlayerContentSettingsContent(navController = navController)
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    PrivacyStorageSettingsContent(navController = navController)
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    SystemSettingsContent(
-                        navController = navController,
-                        context = context,
-                        uriHandler = uriHandler,
-                        isAndroid12OrLater = isAndroid12OrLater
+            // BENTO 2: Kartu Lebar Penuh — "Tampilan" (Animasi, warna logo, cover berputar, getaran)
+            com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(bentoShape)
+                        .background(cardBg, bentoShape)
+                        .border(1.dp, cardBorder, bentoShape)
+                        .clickable { navController.navigate("settings/appearance") }
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(logoTheme.primaryColor.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Palette,
+                                contentDescription = "Tampilan",
+                                tint = logoTheme.primaryColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Tampilan",
+                                color = fgPrimary,
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Animasi, warna logo, cover berputar, getaran",
+                                color = fgMuted,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = fgMuted,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            // BENTO 3: 2 Kartu Sejajar (2 Kolom) — "Pemutaran" di kiri & "Ekualiser" di kanan
+            com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 2) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Kiri: Pemutaran
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(bentoShape)
+                            .background(cardBg, bentoShape)
+                            .border(1.dp, cardBorder, bentoShape)
+                            .clickable { navController.navigate("settings/player") }
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(logoTheme.primaryColor.copy(alpha = 0.15f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayCircleOutline,
+                                contentDescription = "Pemutaran",
+                                tint = logoTheme.primaryColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Pemutaran",
+                                color = fgPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "Audio, crossfade & lirik",
+                                color = fgMuted,
+                                fontSize = 11.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    // Kanan: Ekualiser
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(bentoShape)
+                            .background(cardBg, bentoShape)
+                            .border(1.dp, cardBorder, bentoShape)
+                            .clickable { navController.navigate("equalizer") }
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(logoTheme.secondaryColor.copy(alpha = 0.15f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Equalizer,
+                                contentDescription = "Ekualiser",
+                                tint = logoTheme.secondaryColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Ekualiser",
+                                color = fgPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "Preset, bass & frekuensi",
+                                color = fgMuted,
+                                fontSize = 11.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            // BENTO 4: Kartu Lebar Penuh — "Akun & keamanan"
+            com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 3) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(bentoShape)
+                        .background(cardBg, bentoShape)
+                        .border(1.dp, cardBorder, bentoShape)
+                        .clickable {
+                            if (isLoggedIn) navController.navigate("account")
+                            else navController.navigate("login")
+                        }
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = if (isDark) 0.08f else 0.06f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!accountImageUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = accountImageUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.AccountCircle,
+                                    contentDescription = "Akun & keamanan",
+                                    tint = fgPrimary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Akun & keamanan",
+                                color = fgPrimary,
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isLoggedIn) {
+                                    accountName.ifEmpty { accountNamePref }.ifEmpty { accountEmail.ifEmpty { "Terhubung" } }
+                                } else {
+                                    "Masuk, sinkronisasi & keamanan akun"
+                                },
+                                color = fgMuted,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = fgMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // GRUP 1: Tampilan & Pemutaran
+            com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 4) {
+                BentoSettingsGroup(
+                    title = "Tampilan & Pemutaran",
+                    cardBg = cardBg,
+                    cardBorder = cardBorder,
+                    fgPrimary = fgPrimary,
+                    fgMuted = fgMuted,
+                    items = listOf(
+                        Triple("Tema & Warna Logo", Icons.Rounded.Tune, { navController.navigate("settings/appearance/theme") }),
+                        Triple("Konten & Bahasa", Icons.Rounded.Language, { navController.navigate("settings/content") }),
+                        Triple("Alarm Musik", Icons.Rounded.Alarm, { navController.navigate("settings/alarm") }),
+                        Triple("Integrasi (Discord / Last.fm)", Icons.Rounded.Extension, { navController.navigate("settings/integrations") })
+                    )
+                )
+            }
+
+            // GRUP 2: Akun & Data
+            com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 5) {
+                BentoSettingsGroup(
+                    title = "Akun & Data",
+                    cardBg = cardBg,
+                    cardBorder = cardBorder,
+                    fgPrimary = fgPrimary,
+                    fgMuted = fgMuted,
+                    items = listOf(
+                        Triple("Cadangkan & Pulihkan", Icons.Rounded.Backup, { navController.navigate("settings/backup_restore") }),
+                        Triple(
+                            if (isLoggedIn) "Keluar dari Akun" else "Masuk dengan Token",
+                            Icons.Rounded.AccountCircle,
+                            {
+                                if (isLoggedIn) showLogoutDialog = true else showTokenEditor = true
+                            }
+                        )
+                    )
+                )
+            }
+
+            // GRUP 3: Privasi & Penyimpanan
+            com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 6) {
+                BentoSettingsGroup(
+                    title = "Privasi & Penyimpanan",
+                    cardBg = cardBg,
+                    cardBorder = cardBorder,
+                    fgPrimary = fgPrimary,
+                    fgMuted = fgMuted,
+                    items = listOf(
+                        Triple("Privasi", Icons.Rounded.Security, { navController.navigate("settings/privacy") }),
+                        Triple("Penyimpanan & Cache", Icons.Rounded.Storage, { navController.navigate("settings/storage") })
+                    )
+                )
+            }
+
+            // GRUP 4: Sistem & Tentang
+            com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 7) {
+                BentoSettingsGroup(
+                    title = "Sistem & Tentang",
+                    cardBg = cardBg,
+                    cardBorder = cardBorder,
+                    fgPrimary = fgPrimary,
+                    fgMuted = fgMuted,
+                    items = listOf(
+                        Triple("Pembaruan Aplikasi", Icons.Rounded.SystemUpdate, { navController.navigate("settings/updater") }),
+                        Triple("Tentang Vortex Music", Icons.Rounded.Info, { navController.navigate("settings/about") })
+                    )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun BentoSettingsGroup(
+    title: String,
+    cardBg: Color,
+    cardBorder: Color,
+    fgPrimary: Color,
+    fgMuted: Color,
+    items: List<Triple<String, androidx.compose.ui.graphics.vector.ImageVector, () -> Unit>>,
+) {
+    val groupShape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = title,
+            color = fgMuted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.4.sp,
+            modifier = Modifier.padding(horizontal = 6.dp)
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(groupShape)
+                .background(cardBg, groupShape)
+                .border(1.dp, cardBorder, groupShape)
+        ) {
+            items.forEachIndexed { idx, (label, iconVec, onClick) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onClick)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(alpha = 0.07f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = iconVec,
+                                contentDescription = label,
+                                tint = fgPrimary.copy(alpha = 0.90f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Text(
+                            text = label,
+                            color = fgPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = fgMuted,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                if (idx < items.lastIndex) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .height(0.8.dp)
+                            .background(cardBorder)
+                    )
+                }
+            }
         }
     }
 }

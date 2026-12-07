@@ -485,30 +485,48 @@ class MainActivity : ComponentActivity() {
 
         val enableDynamicTheme by rememberPreference(DynamicThemeKey, defaultValue = false)
         val enableHighRefreshRate by rememberPreference(EnableHighRefreshRateKey, defaultValue = true)
+        val preferredRefreshRate by rememberPreference(
+            com.ikyvortex.vortexmusic.constants.PreferredRefreshRateKey,
+            defaultValue = "AUTO"
+        )
+        val hideSystemNavBar by rememberPreference(
+            com.ikyvortex.vortexmusic.constants.HideSystemNavBarKey,
+            defaultValue = false
+        )
 
-        LaunchedEffect(enableHighRefreshRate) {
+        LaunchedEffect(hideSystemNavBar) {
+            val controller = WindowCompat.getInsetsController(this@MainActivity.window, this@MainActivity.window.decorView)
+            if (hideSystemNavBar) {
+                controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(androidx.core.view.WindowInsetsCompat.Type.navigationBars())
+            } else {
+                controller.show(androidx.core.view.WindowInsetsCompat.Type.navigationBars())
+            }
+        }
+
+        LaunchedEffect(enableHighRefreshRate, preferredRefreshRate) {
             val window = this@MainActivity.window
+            val targetHz: Float? = when (preferredRefreshRate) {
+                "60" -> 60f
+                "90" -> 90f
+                "120" -> 120f
+                else -> if (enableHighRefreshRate) null else 60f
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val layoutParams = window.attributes
-                if (enableHighRefreshRate) {
+                if (targetHz == null) {
                     layoutParams.preferredDisplayModeId = 0
                 } else {
                     val modes = window.windowManager.defaultDisplay.supportedModes
-                    val mode60 = modes.firstOrNull { kotlin.math.abs(it.refreshRate - 60f) < 1f }
-                        ?: modes.minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
-
-                    if (mode60 != null) {
-                        layoutParams.preferredDisplayModeId = mode60.modeId
+                    val matchedMode = modes.minByOrNull { kotlin.math.abs(it.refreshRate - targetHz) }
+                    if (matchedMode != null) {
+                        layoutParams.preferredDisplayModeId = matchedMode.modeId
                     }
                 }
                 window.attributes = layoutParams
             } else {
                 val params = window.attributes
-                if (enableHighRefreshRate) {
-                    params.preferredRefreshRate = 0f
-                } else {
-                    params.preferredRefreshRate = 60f
-                }
+                params.preferredRefreshRate = targetHz ?: 0f
                 window.attributes = params
             }
         }
@@ -527,21 +545,25 @@ class MainActivity : ComponentActivity() {
         val selectedFont by rememberPreference(SelectedFontKey, defaultValue = "DEFAULT")
         val fontScale by rememberPreference(FontScaleKey, defaultValue = 1f)
         val fontBoldness by rememberPreference(FontBoldnessKey, defaultValue = 0f)
+        val (appLogoTheme, _) = rememberEnumPreference(
+            com.ikyvortex.vortexmusic.constants.AppLogoThemeKey,
+            defaultValue = com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.ELECTRIC_CYAN
+        )
 
         var themeColor by rememberSaveable(stateSaver = ColorSaver) {
-            mutableStateOf(DefaultThemeColor)
+            mutableStateOf(appLogoTheme.accentColor)
         }
 
-        LaunchedEffect(enableDynamicTheme) {
+        LaunchedEffect(enableDynamicTheme, appLogoTheme) {
             if (!enableDynamicTheme) {
-                themeColor = DefaultThemeColor
+                themeColor = appLogoTheme.accentColor
             }
         }
 
-        LaunchedEffect(playerConnection, enableDynamicTheme) {
+        LaunchedEffect(playerConnection, enableDynamicTheme, appLogoTheme) {
             val playerConnection = playerConnection
             if (!enableDynamicTheme || playerConnection == null) {
-                themeColor = DefaultThemeColor
+                themeColor = appLogoTheme.accentColor
                 return@LaunchedEffect
             }
 
@@ -559,13 +581,13 @@ class MainActivity : ComponentActivity() {
                                     .crossfade(false)
                                     .build()
                             )
-                            themeColor = result.image?.toBitmap()?.extractThemeColor() ?: DefaultThemeColor
+                            themeColor = result.image?.toBitmap()?.extractThemeColor() ?: appLogoTheme.accentColor
                         } catch (e: Exception) {
-                            themeColor = DefaultThemeColor
+                            themeColor = appLogoTheme.accentColor
                         }
                     }
                 } else {
-                    themeColor = DefaultThemeColor
+                    themeColor = appLogoTheme.accentColor
                 }
             }
         }
@@ -952,6 +974,39 @@ class MainActivity : ComponentActivity() {
                 }
 
                 var showAccountDialog by remember { mutableStateOf(false) }
+                var showProfilePopover by remember { mutableStateOf(false) }
+                var showSplashOverlay by rememberSaveable { mutableStateOf(true) }
+                var isBottomChromeCollapsed by remember { mutableStateOf(false) }
+
+                LaunchedEffect(currentRoute, playerBottomSheetState.isExpanded) {
+                    isBottomChromeCollapsed = false
+                }
+
+                val bottomChromeCollapseProgress by animateFloatAsState(
+                    targetValue = if (isBottomChromeCollapsed && !playerBottomSheetState.isExpanded) 1f else 0f,
+                    animationSpec = spring(
+                        dampingRatio = 0.84f,
+                        stiffness = 340f
+                    ),
+                    label = "bottomChromeCollapseProgress"
+                )
+
+                val bottomChromeNestedScroll = remember {
+                    object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                        override fun onPreScroll(
+                            available: androidx.compose.ui.geometry.Offset,
+                            source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
+                        ): androidx.compose.ui.geometry.Offset {
+                            val dy = available.y
+                            if (dy < -10f && !isBottomChromeCollapsed) {
+                                isBottomChromeCollapsed = true
+                            } else if (dy > 10f && isBottomChromeCollapsed) {
+                                isBottomChromeCollapsed = false
+                            }
+                            return androidx.compose.ui.geometry.Offset.Zero
+                        }
+                    }
+                }
                 var showDynamicIslandDialog by rememberSaveable { mutableStateOf(false) }
                 val (dynamicIslandAutoMode, _) = rememberPreference(
                     com.ikyvortex.vortexmusic.constants.DynamicIslandAutoEnableOnStartKey,
@@ -969,6 +1024,7 @@ class MainActivity : ComponentActivity() {
                 val baseBg = if (useDarkTheme) VortexObsidianGlass.ObsidianBg else Color.White
 
                 CompositionLocalProvider(
+                    com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme provides appLogoTheme,
                     LocalDatabase provides database,
                     LocalContentColor provides if (useDarkTheme) Color.White else Color(0xFF0A0C10),
                     LocalPlayerConnection provides playerConnection,
@@ -1018,122 +1074,75 @@ class MainActivity : ComponentActivity() {
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text(
-                                            text = currentTitleRes?.let { stringResource(it) } ?: "",
-                                            style = MaterialTheme.typography.headlineSmall.copy(
-                                                fontSize = 22.sp,
-                                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                                letterSpacing = (-0.45).sp
-                                            ),
-                                            color = if (useDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0A0C10),
-                                            maxLines = 1
+                                        // Kiri: Logo vektor modern Vortex + "VORTEX Music"
+                                        com.ikyvortex.vortexmusic.ui.component.VortexTopBarBrand(
+                                            logoTheme = appLogoTheme,
+                                            modifier = Modifier.clickable(
+                                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                                indication = null
+                                            ) {
+                                                if (currentRoute == Screens.Home.route) {
+                                                    navController.currentBackStackEntry?.savedStateHandle?.set("scrollToTop", true)
+                                                    coroutineScope.launch {
+                                                        topAppBarScrollBehavior.state.resetHeightOffset()
+                                                    }
+                                                } else {
+                                                    val startDestId = navController.graph.startDestinationId
+                                                    navController.navigate(Screens.Home.route) {
+                                                        popUpTo(startDestId) { saveState = true }
+                                                        launchSingleTop = true
+                                                        restoreState = true
+                                                    }
+                                                }
+                                            }
                                         )
 
+                                        // Kanan: HANYA 2 tombol lingkaran kaca gelap (Search & Avatar Profil)
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             val iconTint = if (useDarkTheme) Color(0xFFE2E8F0) else Color(0xFF0A0C10)
-                                            val isLibraryRoute = currentRoute == Screens.Library.route
                                             val (localProfileAvatarUri, _) = rememberPreference(
                                                 com.ikyvortex.vortexmusic.constants.ProfileLocalAvatarUriV2Key,
                                                 defaultValue = ""
                                             )
-                                            if (!isLibraryRoute) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(34.dp)
-                                                        .obsidianGlassSurface(shape = CircleShape)
-                                                        .clickable { navController.navigate("history") },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.history),
-                                                        contentDescription = stringResource(R.string.history),
-                                                        tint = iconTint,
-                                                        modifier = Modifier.size(17.dp)
-                                                    )
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(34.dp)
-                                                        .obsidianGlassSurface(shape = CircleShape)
-                                                        .clickable { navController.navigate("stats") },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.stats),
-                                                        contentDescription = stringResource(R.string.stats),
-                                                        tint = iconTint,
-                                                        modifier = Modifier.size(17.dp)
-                                                    )
-                                                }
-                                            }
+
+                                            // 1. Tombol Lingkaran Kaca Gelap: Cari (Search)
                                             Box(
                                                 modifier = Modifier
-                                                    .size(34.dp)
-                                                    .obsidianGlassSurface(shape = CircleShape)
-                                                    .clickable {
-                                                        navController.navigate("settings/appearance/theme") {
-                                                            launchSingleTop = true
-                                                        }
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.contrast),
-                                                    contentDescription = stringResource(R.string.monochrome_theme_desc),
-                                                    tint = iconTint,
-                                                    modifier = Modifier.size(17.dp)
-                                                )
-                                            }
-                                            val isIslandActive = (dynamicIslandAutoMode || dynamicIslandEnabled) && !dynamicIslandDismissed
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(34.dp)
-                                                    .obsidianGlassSurface(
-                                                        shape = CircleShape,
-                                                        isHighlighted = isIslandActive,
-                                                        accentCyan = isIslandActive,
-                                                        baseTint = if (isIslandActive) {
-                                                            VortexObsidianGlass.CyanNeon.copy(alpha = if (useDarkTheme) 0.22f else 0.16f)
-                                                        } else {
-                                                            null
-                                                        }
-                                                    )
-                                                    .clickable {
-                                                        if ((dynamicIslandAutoMode || dynamicIslandEnabled) && dynamicIslandDismissed) {
-                                                            onDynamicIslandDismissedChange(false)
-                                                        } else {
-                                                            showDynamicIslandDialog = true
-                                                        }
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.equalizer),
-                                                    contentDescription = "Dynamic Island",
-                                                    tint = if (isIslandActive) {
-                                                        if (useDarkTheme) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
-                                                    } else {
-                                                        iconTint
-                                                    },
-                                                    modifier = Modifier.size(17.dp)
-                                                )
-                                            }
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(34.dp)
+                                                    .size(38.dp)
                                                     .obsidianGlassSurface(shape = CircleShape)
                                                     .clickable {
                                                         val startDestId = navController.graph.startDestinationId
-                                                        navController.navigate(Screens.Profile.route) {
+                                                        navController.navigate(Screens.Search.route) {
                                                             popUpTo(startDestId) {
                                                                 saveState = true
                                                             }
                                                             launchSingleTop = true
                                                             restoreState = true
                                                         }
+                                                    },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.search),
+                                                    contentDescription = stringResource(R.string.search),
+                                                    tint = iconTint,
+                                                    modifier = Modifier.size(19.dp)
+                                                )
+                                            }
+
+                                            // 2. Tombol Lingkaran Kaca Gelap: Avatar Profil (Buka Floating Profile Popover)
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(38.dp)
+                                                    .obsidianGlassSurface(
+                                                        shape = CircleShape,
+                                                        isHighlighted = showProfilePopover
+                                                    )
+                                                    .clickable {
+                                                        showProfilePopover = !showProfilePopover
                                                     },
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -1147,8 +1156,9 @@ class MainActivity : ComponentActivity() {
                                                         AsyncImage(
                                                             model = avatarModel,
                                                             contentDescription = stringResource(R.string.account),
+                                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                                             modifier = Modifier
-                                                                .size(22.dp)
+                                                                .size(26.dp)
                                                                 .clip(CircleShape)
                                                         )
                                                     } else {
@@ -1156,7 +1166,7 @@ class MainActivity : ComponentActivity() {
                                                             painter = painterResource(R.drawable.account),
                                                             contentDescription = stringResource(R.string.account),
                                                             tint = iconTint,
-                                                            modifier = Modifier.size(18.dp)
+                                                            modifier = Modifier.size(19.dp)
                                                         )
                                                     }
                                                 }
@@ -1195,11 +1205,27 @@ class MainActivity : ComponentActivity() {
                             val navBarTotalHeight = bottomInset + NavigationBarHeight
 
                             if (!showRail && currentRoute != "wrapped") {
+                                val sheetProgress = playerBottomSheetState.progress.coerceIn(0f, 1f)
+                                val effectiveNavCollapse = if (shouldShowNavigationBar) {
+                                    (bottomChromeCollapseProgress * (1f - sheetProgress)).coerceIn(0f, 1f)
+                                } else {
+                                    0f
+                                }
+                                val miniDropTarget = navPadding + (if (useNewMiniPlayerDesign) MiniPlayerBottomSpacing else 0.dp)
+
                                 Box(modifier = Modifier.graphicsLayer { clip = false }) {
                                     BottomSheetPlayer(
                                         state = playerBottomSheetState,
                                         navController = navController,
-                                        pureBlack = pureBlack
+                                        pureBlack = pureBlack,
+                                        bottomBarCollapseProgress = effectiveNavCollapse,
+                                        slimNav = slimNav,
+                                        modifier = Modifier.graphicsLayer {
+                                            if (effectiveNavCollapse > 0.001f) {
+                                                // Turun sejajar di sebelah kanan tombol kapsul navigasi kiri
+                                                translationY = (miniDropTarget.toPx() - 3.dp.toPx()).coerceAtLeast(0f) * effectiveNavCollapse
+                                            }
+                                        }
                                     )
 
                                     AppNavigationBar(
@@ -1209,6 +1235,8 @@ class MainActivity : ComponentActivity() {
                                         pureBlack = pureBlack,
                                         slimNav = slimNav,
                                         dragTransitionState = navDragTransitionState,
+                                        collapseProgress = effectiveNavCollapse,
+                                        onExpandCollapsedNav = { isBottomChromeCollapsed = false },
                                         modifier = Modifier
                                             .align(Alignment.BottomCenter)
                                             .height(bottomInset + navPadding)
@@ -1217,13 +1245,15 @@ class MainActivity : ComponentActivity() {
                                                 val navBarHeightPx = navigationBarHeight.toPx()
                                                 val totalHeightPx = navBarTotalHeight.toPx()
 
-                                                translationY = if (navBarHeightPx == 0f) {
-                                                    totalHeightPx
+                                                if (navBarHeightPx == 0f) {
+                                                    translationY = totalHeightPx
+                                                    alpha = 0f
                                                 } else {
                                                     val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
                                                     val slideOffset = totalHeightPx * progress
                                                     val hideOffset = totalHeightPx * (1 - navBarHeightPx / NavigationBarHeight.toPx())
-                                                    slideOffset + hideOffset
+                                                    translationY = slideOffset + hideOffset
+                                                    alpha = 1f
                                                 }
                                             }
                                     )
@@ -1252,6 +1282,7 @@ class MainActivity : ComponentActivity() {
                         },
                         modifier = Modifier
                             .fillMaxSize()
+                            .nestedScroll(bottomChromeNestedScroll)
                             .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                     ) {
                         Row(Modifier.fillMaxSize()) {
@@ -1586,6 +1617,41 @@ class MainActivity : ComponentActivity() {
                             .align(Alignment.TopCenter)
                             .zIndex(100f)
                     )
+
+                    // Floating Glass Profile Popover (muncul saat avatar pojok kanan atas diketuk)
+                    com.ikyvortex.vortexmusic.ui.component.FloatingProfilePopover(
+                        visible = showProfilePopover,
+                        accountImageUrl = accountImageUrl,
+                        onDismiss = { showProfilePopover = false },
+                        onOpenProfile = {
+                            val startDestId = navController.graph.startDestinationId
+                            navController.navigate(Screens.Profile.route) {
+                                popUpTo(startDestId) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        onOpenSettings = {
+                            navController.navigate("settings") {
+                                launchSingleTop = true
+                            }
+                        },
+                        onOpenLogoThemes = {
+                            navController.navigate("settings/appearance/theme") {
+                                launchSingleTop = true
+                            }
+                        },
+                        modifier = Modifier.zIndex(150f)
+                    )
+
+                    // Splash / Opening Animation Overlay saat aplikasi pertama kali dibuka
+                    if (showSplashOverlay) {
+                        com.ikyvortex.vortexmusic.ui.component.VortexSplashOverlay(
+                            logoTheme = appLogoTheme,
+                            onFinished = { showSplashOverlay = false },
+                            modifier = Modifier.zIndex(200f)
+                        )
+                    }
                 }
             }
         }

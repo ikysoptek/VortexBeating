@@ -137,7 +137,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import com.ikyvortex.vortexmusic.constants.MiniPlayerBallModeKey
+import com.ikyvortex.vortexmusic.constants.MiniPlayerSpinArtKey
 
 /**
  * Stable wrapper for progress state - reads values only during draw phase
@@ -163,6 +168,8 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     onHardwareIntegrationClick: (() -> Unit)? = null,
     onExpandPlayer: (() -> Unit)? = null,
+    bottomBarCollapseProgress: Float = 0f,
+    slimNav: Boolean = false,
 ) {
     val useNewMiniPlayerDesign by rememberPreference(UseNewMiniPlayerDesignKey, true)
     val (isBallMode, onBallModeChange) = rememberPreference(MiniPlayerBallModeKey, defaultValue = false)
@@ -236,7 +243,9 @@ fun MiniPlayer(
                 modifier = modifier,
                 onHardwareIntegrationClick = onHardwareIntegrationClick,
                 onExpandPlayer = onExpandPlayer,
-                onCollapseToBall = { onBallModeChange(true) }
+                onCollapseToBall = { onBallModeChange(true) },
+                bottomBarCollapseProgress = bottomBarCollapseProgress,
+                slimNav = slimNav
             )
         } else {
             Box(modifier = modifier.fillMaxWidth()) {
@@ -597,6 +606,8 @@ private fun NewMiniPlayer(
     onHardwareIntegrationClick: (() -> Unit)? = null,
     onExpandPlayer: (() -> Unit)? = null,
     onCollapseToBall: () -> Unit = {},
+    bottomBarCollapseProgress: Float = 0f,
+    slimNav: Boolean = false,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     
@@ -662,12 +673,14 @@ private fun NewMiniPlayer(
     // Mini player customization
     val miniPlayerHeight by rememberPreference(MiniPlayerHeightKey, defaultValue = 64f)
     val miniPlayerCornerPref by rememberPreference(MiniPlayerCornerRadiusKey, defaultValue = 32f)
+    val spinAlbumArt by rememberPreference(MiniPlayerSpinArtKey, defaultValue = true)
     val isSoftMini = com.ikyvortex.vortexmusic.ui.theme.LocalSoftTheme.current
     val softInkMini = com.ikyvortex.vortexmusic.ui.theme.SoftPalette.ink(useDarkTheme)
     val miniPlayerCornerRadius = if (isSoftMini) 30f else if (isEditorial) 10f else miniPlayerCornerPref
     val showFavorite by rememberPreference(MiniPlayerShowFavoriteKey, defaultValue = true)
     val showSubscribe by rememberPreference(MiniPlayerShowSubscribeKey, defaultValue = true)
     val showPlayPause by rememberPreference(MiniPlayerShowPlayPauseKey, defaultValue = true)
+    val logoTheme = com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme.current
 
     val primaryColor = if (isSoftMini) softInkMini else if (isEditorial) {
         if (useDarkTheme) Color(0xFFF5F2EB) else Color(0xFF111111)
@@ -686,12 +699,27 @@ private fun NewMiniPlayer(
     }
     val errorColor = MaterialTheme.colorScheme.error
 
+    val clampedNavCollapse = bottomBarCollapseProgress.coerceIn(0f, 1f)
+    val compactNavCapsuleSize = if (slimNav) 50.dp else 58.dp
+    // Saat navbar menyusut ke kiri (16.dp margin + compactNavCapsuleSize + 10.dp celah), MiniPlayer sejajar di kanannya
+    val dynamicStartPadding = androidx.compose.ui.unit.lerp(
+        12.dp,
+        16.dp + compactNavCapsuleSize + 10.dp,
+        clampedNavCollapse
+    )
+    val dynamicEndPadding = androidx.compose.ui.unit.lerp(12.dp, 16.dp, clampedNavCollapse)
+    val targetMiniHeight = androidx.compose.ui.unit.lerp(
+        miniPlayerHeight.dp,
+        compactNavCapsuleSize,
+        clampedNavCollapse
+    )
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(MiniPlayerHeight)
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = 12.dp)
+            .padding(start = dynamicStartPadding, end = dynamicEndPadding)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -754,14 +782,14 @@ private fun NewMiniPlayer(
                 )
             }
     ) {
-        val accentColor = MaterialTheme.colorScheme.primary
-        val cyanTint = Color(0xFF64E9FF)
+        val accentColor = logoTheme.primaryColor
+        val cyanTint = logoTheme.secondaryColor
         val topGlintColor = if (useDarkTheme) Color.White.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.98f)
         val bottomGlintColor = if (useDarkTheme) cyanTint.copy(alpha = 0.38f) else accentColor.copy(alpha = 0.28f)
         Box(
             modifier = Modifier
-                .then(if (isTabletLandscape) Modifier.width(500.dp).align(Alignment.Center) else Modifier.fillMaxWidth())
-                .height(miniPlayerHeight.dp)
+                .then(if (isTabletLandscape) Modifier.width(500.dp).align(Alignment.Center) else Modifier.fillMaxWidth().align(Alignment.Center))
+                .height(targetMiniHeight)
                 .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
                 .clip(RoundedCornerShape(miniPlayerCornerRadius.dp))
                 .let { base ->
@@ -925,9 +953,9 @@ private fun NewMiniPlayer(
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
-                // Play button with progress - isolated composable
+                // Cover bulat berputar halus + progress ring
                 NewMiniPlayerPlayButton(
                     progressState = progressState,
                     playbackState = playbackState,
@@ -935,14 +963,15 @@ private fun NewMiniPlayer(
                     castHandler = castHandler,
                     playerConnection = playerConnection,
                     mediaMetadata = mediaMetadata,
-                    primaryColor = primaryColor,
+                    primaryColor = if (isEditorial || isSoftMini) primaryColor else logoTheme.primaryColor,
                     outlineColor = outlineColor,
-                    listenTogetherManager = listenTogetherManager
+                    listenTogetherManager = listenTogetherManager,
+                    spinAlbumArt = spinAlbumArt
                 )
 
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
-                // Song info - isolated composable
+                // Song info - judul & artis
                 NewMiniPlayerSongInfo(
                     mediaMetadata = mediaMetadata,
                     onSurfaceColor = onSurfaceColor,
@@ -950,36 +979,20 @@ private fun NewMiniPlayer(
                     modifier = Modifier.weight(1f)
                 )
 
-                Spacer(modifier = Modifier.width(12.dp))
-                
+                Spacer(modifier = Modifier.width(10.dp))
+
                 // Cast indicator
                 if (isCasting) {
                     Icon(
                         painter = painterResource(R.drawable.cast_connected),
                         contentDescription = "Casting",
                         tint = primaryColor,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
-
-                // Subscribe button - isolated composable
-                if (showSubscribe) {
-                    mediaMetadata?.artists?.firstOrNull()?.id?.let { artistId ->
-                        SubscribeButton(artistId = artistId, metadata = mediaMetadata!!)
-                    }
                     Spacer(modifier = Modifier.width(8.dp))
                 }
 
-                // Favorite button - isolated composable
-                if (showFavorite) {
-                    mediaMetadata?.let { FavoriteButton(songId = it.id) }
-                    if (showPlayPause) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                }
-
-                // Dedicated Play/Pause button
+                // Play/Pause button
                 if (showPlayPause) {
                     NewMiniPlayerPlayPauseButton(
                         playbackState = playbackState,
@@ -991,7 +1004,16 @@ private fun NewMiniPlayer(
                         outlineColor = outlineColor,
                         onSurfaceColor = onSurfaceColor
                     )
+                    Spacer(modifier = Modifier.width(6.dp))
                 }
+
+                // Next track button
+                NewMiniPlayerNextButton(
+                    canSkipNext = canSkipNext,
+                    isListenTogetherGuest = isListenTogetherGuest,
+                    onNextClick = { playerConnection.seekToNext() },
+                    onSurfaceColor = onSurfaceColor
+                )
             }
         }
     }
@@ -1011,22 +1033,38 @@ private fun NewMiniPlayerPlayButton(
     mediaMetadata: MediaMetadata?,
     primaryColor: Color,
     outlineColor: Color,
-    listenTogetherManager: ListenTogetherManager?
+    listenTogetherManager: ListenTogetherManager?,
+    spinAlbumArt: Boolean = true,
 ) {
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val castIsPlaying by castHandler?.castIsPlaying?.collectAsState() ?: remember { mutableStateOf(false) }
     val effectiveIsPlaying = if (isCasting) castIsPlaying else isPlaying
     val isListenTogetherGuest = listenTogetherManager?.let { it.isInRoom && !it.isHost } ?: false
-    val isMuted by playerConnection.isMuted.collectAsState()
 
-    
+    // Putaran cover bulat halus yang berhenti tepat di sudut terakhir saat pause
+    var discAngle by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(effectiveIsPlaying, spinAlbumArt) {
+        if (effectiveIsPlaying && spinAlbumArt) {
+            var lastTimeNanos = 0L
+            while (true) {
+                withFrameNanos { frameNanos ->
+                    if (lastTimeNanos != 0L) {
+                        val dtSec = (frameNanos - lastTimeNanos) / 1_000_000_000f
+                        discAngle = (discAngle + dtSec * 28f) % 360f
+                    }
+                    lastTimeNanos = frameNanos
+                }
+            }
+        }
+    }
+
     val trackColor = outlineColor.copy(alpha = 0.2f)
-    val strokeWidth = 3.dp
+    val strokeWidth = 2.6.dp
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(48.dp)
+            .size(46.dp)
             .drawWithContent {
                 drawContent()
                 // Draw progress arc - this reads progressState.progress during draw phase only
@@ -1036,7 +1074,7 @@ private fun NewMiniPlayerPlayButton(
                 val sweepAngle = 360f * progress
                 val diameter = size.minDimension
                 val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
-                
+
                 // Draw track
                 drawArc(
                     color = trackColor,
@@ -1059,11 +1097,11 @@ private fun NewMiniPlayerPlayButton(
                 )
             }
     ) {
-        // Thumbnail with play/pause overlay
+        // Cover bulat yang berputar halus saat lagu diputar
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(40.dp)
+                .size(39.dp)
                 .clip(CircleShape)
                 .border(1.dp, outlineColor.copy(alpha = 0.3f), CircleShape)
                 .clickable {
@@ -1089,7 +1127,12 @@ private fun NewMiniPlayerPlayButton(
                     model = thumbnailUrl,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                        .graphicsLayer {
+                            rotationZ = if (spinAlbumArt) discAngle else 0f
+                        }
                 )
             }
         }
@@ -1660,6 +1703,37 @@ private fun NewMiniPlayerPlayPauseButton(
             contentDescription = contentDesc,
             tint = iconTint,
             modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun NewMiniPlayerNextButton(
+    canSkipNext: Boolean,
+    isListenTogetherGuest: Boolean,
+    onNextClick: () -> Unit,
+    onSurfaceColor: Color,
+) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val enabled = canSkipNext && !isListenTogetherGuest
+    val iconTint = com.ikyvortex.vortexmusic.ui.utils.editorialPillContentColor(
+        isSelected = false,
+        defaultColor = onSurfaceColor.copy(alpha = if (enabled) 0.92f else 0.35f),
+        isDark = isDark
+    )
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(38.dp)
+            .crystalLiquidGlassPill(isSelected = false, shape = CircleShape)
+            .clickable(enabled = enabled, onClick = onNextClick)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.SkipNext,
+            contentDescription = "Berikutnya",
+            tint = iconTint,
+            modifier = Modifier.size(21.dp)
         )
     }
 }

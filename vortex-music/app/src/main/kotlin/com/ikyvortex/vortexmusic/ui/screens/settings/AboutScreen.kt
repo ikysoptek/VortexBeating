@@ -120,6 +120,9 @@ fun AboutScreen(
     val configuration = LocalConfiguration.current
     val isTablet = configuration.screenWidthDp >= 600
 
+    val logoTheme = com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme.current
+    val cardShape = RoundedCornerShape(22.dp)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -129,226 +132,221 @@ fun AboutScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Spacer(Modifier.height(92.dp))
+        Spacer(Modifier.height(88.dp))
 
-        // 1. App Header (Logo + Styled Title "Vortex Music" + Version)
-        val infiniteTransition = rememberInfiniteTransition(label = "icon_anim")
-        val scale by infiniteTransition.animateFloat(
-            initialValue = 1f,
-            targetValue = 1.04f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(1500, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "icon_pulse"
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Start
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(if (isTablet) 76.dp else 64.dp)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                    }
-                    .clip(CircleShape)
-                    .background(Color.Black),
-                contentAlignment = Alignment.Center
+        // 1. Logo Vortex Music di atas + Nama + Badge Versi
+        com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Image(
-                    painter = painterResource(R.drawable.vortex_icon),
-                    contentDescription = "Vortex Music Logo",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(if (isTablet) 68.dp else 56.dp)
-                        .clip(CircleShape)
+                com.ikyvortex.vortexmusic.ui.component.VortexGlassLogoBadge(
+                    logoTheme = logoTheme,
+                    badgeSize = if (isTablet) 96.dp else 84.dp,
+                    cornerRadius = 24.dp,
+                    isDarkSurface = true
                 )
-            }
 
-            Spacer(Modifier.width(16.dp))
-
-            Column {
                 Text(
-                    text = "Vortex Music",
-                    fontFamily = FontFamily.Serif,
-                    fontStyle = FontStyle.Italic,
-                    fontSize = 27.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
+                    text = "VORTEX Music",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.6.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "V4.2.2 • ${BuildConfig.ARCHITECTURE}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(logoTheme.primaryColor.copy(alpha = 0.16f), CircleShape)
+                        .border(0.9.dp, logoTheme.primaryColor.copy(alpha = 0.36f), CircleShape)
+                        .padding(horizontal = 14.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME} • ${BuildConfig.ARCHITECTURE}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = logoTheme.secondaryColor
+                    )
+                }
             }
         }
 
-        // 2. Check for updates row
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .clickable { navController.navigate("settings/updater") },
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
-            ),
-            shape = RoundedCornerShape(18.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.update),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(14.dp))
-                Text(
-                    text = stringResource(R.string.check_for_updates),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                Icon(
-                    painter = painterResource(R.drawable.arrow_forward),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-
-        // 3. Hero Developer Video Card: centang biru + Level 10 + Streak/Rekor 999
+        // 2. Kartu Profil Developer (ɪᴋʏ ᴠᴏʀᴛᴇx | 技術者) + Tombol Tautan Kapsul Putih Solid
         val devProfile by DeveloperProfileRepository.state.collectAsState()
         LaunchedEffect(Unit) { DeveloperProfileRepository.pollWhileActive() }
 
-        DeveloperHeroVideoCard(profile = devProfile)
-
-        // 4. Social Section (WhatsApp Only)
-        Text(
-            text = "Social",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .align(Alignment.Start)
-                .padding(top = 4.dp)
-        )
-
-        // TikTok (di atas WhatsApp)
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-            ),
-            shape = RoundedCornerShape(18.dp)
-        ) {
-            Row(
+        com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 1) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable {
-                        uriHandler.openUri("https://www.tiktok.com/@ikysoptek_")
-                    }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .clip(cardShape)
+                    .background(
+                        Brush.verticalGradient(listOf(Color(0xFF161A25), Color(0xFF0D1018))),
+                        cardShape
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), cardShape)
+                    .padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                    modifier = Modifier.size(40.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .border(1.8.dp, logoTheme.logoBrush(), CircleShape)
+                            .padding(3.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF181C27)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (!devProfile.avatarUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = devProfile.avatarUrl,
+                                contentDescription = "Developer",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape)
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(R.drawable.vortex_icon),
+                                contentDescription = "Developer",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape)
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "ɪᴋʏ ᴠᴏʀᴛᴇx | 技術者",
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Lead Developer • Vortex Music Corporation",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Tombol Tautan Kapsul Putih Solid
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp)
+                            .clip(CircleShape)
+                            .background(Color.White, CircleShape)
+                            .clickable { uriHandler.openUri("https://www.tiktok.com/@ikysoptek_") },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
                         Icon(
                             painter = painterResource(R.drawable.tiktok),
                             contentDescription = "TikTok",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp)
+                            tint = Color(0xFF080A0F),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "TikTok",
+                            color = Color(0xFF080A0F),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                }
 
-                Spacer(Modifier.width(14.dp))
-
-                Text(
-                    text = "TikTok",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-
-                Text(
-                    text = "ikysoptek_",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-            ),
-            shape = RoundedCornerShape(18.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable {
-                        uriHandler.openUri("https://wa.me/6285835356933")
-                    }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFF25D366).copy(alpha = 0.16f),
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp)
+                            .clip(CircleShape)
+                            .background(Color.White, CircleShape)
+                            .clickable { uriHandler.openUri("https://wa.me/6285835356933") },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
                         Icon(
                             painter = painterResource(R.drawable.whatsapp),
                             contentDescription = "WhatsApp",
-                            tint = Color(0xFF25D366),
-                            modifier = Modifier.size(22.dp)
+                            tint = Color(0xFF080A0F),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "WhatsApp",
+                            color = Color(0xFF080A0F),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
+            }
+        }
 
-                Spacer(Modifier.width(14.dp))
-
-                Text(
-                    text = "WhatsApp",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
+        // 3. Daftar Lisensi & Info Rapi
+        com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 2) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f), cardShape)
+                    .border(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), cardShape)
+            ) {
+                val infoRows = listOf(
+                    Triple(stringResource(R.string.check_for_updates), "Cek versi terbaru", { navController.navigate("settings/updater") }),
+                    Triple("Mesin Audio", "AndroidX Media3 / ExoPlayer", {}),
+                    Triple("Sistem Desain", "Vortex Liquid Glass & Compose", {}),
+                    Triple("Lisensi", "GPLv3 Open Source License", {})
                 )
-
-                Text(
-                    text = "085835356933",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                infoRows.forEachIndexed { idx, (label, value, onClick) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onClick)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = value,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (idx < infoRows.lastIndex) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .height(0.8.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        )
+                    }
+                }
             }
         }
 

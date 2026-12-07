@@ -298,7 +298,7 @@ fun ThemeScreen(
                     AppLogoThemeSelectorCard(
                         selectedTheme = appLogoTheme,
                         onSelectTheme = { chosen ->
-                            onAppLogoThemeChange(chosen); com.ikyvortex.vortexmusic.utils.LauncherIconManager.applyLauncherIcon(context, chosen)
+                            onAppLogoThemeChange(chosen)
                             onSelectedThemeColorChange(chosen.accentColor.toArgb())
                         }
                     )
@@ -374,7 +374,7 @@ fun ThemeScreen(
                 AppLogoThemeSelectorCard(
                     selectedTheme = appLogoTheme,
                     onSelectTheme = { chosen ->
-                        onAppLogoThemeChange(chosen); com.ikyvortex.vortexmusic.utils.LauncherIconManager.applyLauncherIcon(context, chosen)
+                        onAppLogoThemeChange(chosen)
                         onSelectedThemeColorChange(chosen.accentColor.toArgb())
                     }
                 )

@@ -1091,12 +1091,18 @@ internal class MotionCinemaThemes(
     private fun drawCyberOrbitHud(
         c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams
     ) {
-        val state = resolveLyricState(tMs, durMs, startMs, m)
         val pulse = beatPulse(tMs, m)
         val prog = (tMs / durMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
-        val line = state.current.ifBlank { m.title }.uppercase()
+        val absMs = startMs + tMs.toLong()
+        val sortedLyrics = m.lyrics.filter { it.second.isNotBlank() }
+        val curIdx = sortedLyrics.indexOfLast { it.first <= absMs }.coerceAtLeast(0)
+        val curText = sortedLyrics.getOrNull(curIdx)?.second ?: m.title
+        val curStart = sortedLyrics.getOrNull(curIdx)?.first ?: startMs
+        val nextStart = sortedLyrics.getOrNull(curIdx + 1)?.first ?: (startMs + durMs)
+        val lineProg = ((absMs - curStart).toFloat() / (nextStart - curStart).coerceAtLeast(400L).toFloat()).coerceIn(0f, 1f)
+        val line = curText.ifBlank { m.title }.uppercase()
         val words = line.split(" ").filter { it.isNotBlank() }
-        val wordIdx = ((state.lineProgress * words.size).toInt()).coerceIn(0, (words.size - 1).coerceAtLeast(0))
+        val wordIdx = ((lineProg * words.size).toInt()).coerceIn(0, (words.size - 1).coerceAtLeast(0))
         val activeWord = words.getOrElse(wordIdx) { line }
 
         val phase = when {
@@ -1217,7 +1223,7 @@ internal class MotionCinemaThemes(
             c.drawText(activeWord, w * 0.5f, horizonY + txtPaint.textSize * 0.35f, txtPaint)
         }
 
-        drawWatermark(c, w, h, m)
+        drawWatermark(c, w, h, u, m.watermark, Color.argb(195, 225, 236, 255), bottomY = h - 32f * u)
     }
 
 }

@@ -1217,7 +1217,7 @@ fun HomeScreen(
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
                                                     Icon(
-                                                        imageVector = androidx.compose.material.icons.Icons.Rounded.Search,
+                                                        painter = androidx.compose.ui.res.painterResource(id = com.ikyvortex.vortexmusic.R.drawable.explore_outlined),
                                                         contentDescription = "Explore",
                                                         tint = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0A0C10),
                                                         modifier = Modifier.size(17.dp)

@@ -59,7 +59,13 @@ fun VortexSplashOverlay(
     val exitAlpha = remember { Animatable(1f) }
     val exitScale = remember { Animatable(1f) }
 
+    val splashContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
+        try {
+            val mp = android.media.MediaPlayer.create(splashContext, com.ikyvortex.vortexmusic.R.raw.vortex_splash_sound)
+            mp?.setOnCompletionListener { it.release() }
+            mp?.start()
+        } catch (_: Exception) {}
         // 1. Kilau diagonal tipis menyapu latar belakang secara halus
         launch {
             sheenProgress.animateTo(

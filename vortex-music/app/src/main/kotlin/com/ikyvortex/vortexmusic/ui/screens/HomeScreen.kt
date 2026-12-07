@@ -903,7 +903,7 @@ fun HomeScreen(
                                 listOf("Discover", "Albums", "Artists", "Playlists")
                             }
                             val ytChips = homePage?.chips.orEmpty()
-                            LazyRow(
+                            /* REMOVED_TOP_CHIPS */ if (false) { LazyRow(
                                 contentPadding = PaddingValues(horizontal = 18.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.fillMaxWidth()
@@ -935,7 +935,7 @@ fun HomeScreen(
                                             .clickable {
                                                 fallbackMoodChip = if (idx == 0) null else label
                                                 when (label) {
-                                                    "Albums" -> navController.navigate("explore")
+                                                    "Albums" -> navController.navigate("search")
                                                     "Artists" -> navController.navigate(Screens.Library.route)
                                                     "Playlists" -> navController.navigate(Screens.Library.route)
                                                     else -> Unit
@@ -985,7 +985,7 @@ fun HomeScreen(
                                         )
                                     }
                                 }
-                            }
+                            } }
                         }
                     }
                 }
@@ -1212,7 +1212,7 @@ fun HomeScreen(
                                                             color = if (isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.12f),
                                                             shape = CircleShape
                                                         )
-                                                        .clickable { navController.navigate("explore") },
+                                                        .clickable { navController.navigate("search") },
                                                     horizontalArrangement = Arrangement.Center,
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {

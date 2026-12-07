@@ -147,7 +147,7 @@ fun ThemeScreen(
     )
     val (appLogoTheme, onAppLogoThemeChange) = rememberEnumPreference(
         com.ikyvortex.vortexmusic.constants.AppLogoThemeKey,
-        com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.ELECTRIC_CYAN
+        com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.MONOCHROME_WHITE
     )
     val (dynamicTheme, onDynamicThemeChange) = rememberPreference(DynamicThemeKey, defaultValue = false)
 
@@ -298,7 +298,7 @@ fun ThemeScreen(
                     AppLogoThemeSelectorCard(
                         selectedTheme = appLogoTheme,
                         onSelectTheme = { chosen ->
-                            onAppLogoThemeChange(chosen)
+                            onAppLogoThemeChange(chosen); com.ikyvortex.vortexmusic.utils.LauncherIconManager.applyLauncherIcon(context, chosen)
                             onSelectedThemeColorChange(chosen.accentColor.toArgb())
                         }
                     )
@@ -374,7 +374,7 @@ fun ThemeScreen(
                 AppLogoThemeSelectorCard(
                     selectedTheme = appLogoTheme,
                     onSelectTheme = { chosen ->
-                        onAppLogoThemeChange(chosen)
+                        onAppLogoThemeChange(chosen); com.ikyvortex.vortexmusic.utils.LauncherIconManager.applyLauncherIcon(context, chosen)
                         onSelectedThemeColorChange(chosen.accentColor.toArgb())
                     }
                 )

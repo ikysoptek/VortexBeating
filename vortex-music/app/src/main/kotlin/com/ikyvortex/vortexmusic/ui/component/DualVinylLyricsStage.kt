@@ -25,33 +25,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.ikyvortex.vortexmusic.constants.MiniPlayerSpinArtKey
-import com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme
 import com.ikyvortex.vortexmusic.utils.rememberPreference
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun DualVinylLyricsStage(
     artworkModel: Any?,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
-    discDiameter: Dp = 188.dp,
+    discDiameter: Dp = 176.dp,
     lyricsContent: @Composable () -> Unit,
 ) {
     val spinEnabled by rememberPreference(MiniPlayerSpinArtKey, defaultValue = true)
-    val logoTheme = LocalAppLogoTheme.current
 
     var discAngle by remember { mutableFloatStateOf(0f) }
-    var orbitAngle by remember { mutableFloatStateOf(0f) }
+    var pulsePhase by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(isPlaying, spinEnabled) {
         if (isPlaying && spinEnabled) {
@@ -60,8 +58,8 @@ fun DualVinylLyricsStage(
                 withFrameNanos { frameNanos ->
                     if (lastTimeNanos != 0L) {
                         val dtSec = (frameNanos - lastTimeNanos) / 1_000_000_000f
-                        discAngle = (discAngle + dtSec * 22f) % 360f
-                        orbitAngle = (orbitAngle + dtSec * 48f) % 360f
+                        discAngle = (discAngle + dtSec * 20f) % 360f
+                        pulsePhase = (pulsePhase + dtSec * 5.2f) % (2f * PI.toFloat())
                     }
                     lastTimeNanos = frameNanos
                 }
@@ -76,35 +74,35 @@ fun DualVinylLyricsStage(
             .fillMaxSize()
             .clipToBounds()
     ) {
-        // Piringan CD Kiri (full cover + ring cahaya mengitari piringan)
-        SpinningCdDisc(
+        // Piringan CD Kiri + Ring Equalizer Radial
+        SpinningCdWithSpectrum(
             artworkModel = artworkModel,
             rotationDegrees = if (spinEnabled) discAngle else 0f,
-            orbitDegrees = if (spinEnabled) orbitAngle else 0f,
-            accentGlow = logoTheme.primaryColor,
+            pulsePhase = pulsePhase,
+            isPlaying = isPlaying,
             diameter = discDiameter,
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .offset(x = -halfDisc - 20.dp)
+                .offset(x = -halfDisc - 28.dp)
         )
 
-        // Piringan CD Kanan (simetris persis)
-        SpinningCdDisc(
+        // Piringan CD Kanan + Ring Equalizer Radial (Simetris)
+        SpinningCdWithSpectrum(
             artworkModel = artworkModel,
             rotationDegrees = if (spinEnabled) (discAngle + 180f) % 360f else 0f,
-            orbitDegrees = if (spinEnabled) (360f - orbitAngle) % 360f else 0f,
-            accentGlow = logoTheme.secondaryColor,
+            pulsePhase = pulsePhase + 1.4f,
+            isPlaying = isPlaying,
             diameter = discDiameter,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .offset(x = halfDisc + 20.dp)
+                .offset(x = halfDisc + 28.dp)
         )
 
-        // Area lirik tepat di tengah-tengah antara 2 piringan
+        // Teks lirik terkunci pas di tengah-tengah antara 2 piringan (anti-nabrak)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 66.dp),
+                .padding(horizontal = 86.dp),
             contentAlignment = Alignment.Center
         ) {
             lyricsContent()
@@ -113,48 +111,48 @@ fun DualVinylLyricsStage(
 }
 
 @Composable
-private fun SpinningCdDisc(
+private fun SpinningCdWithSpectrum(
     artworkModel: Any?,
     rotationDegrees: Float,
-    orbitDegrees: Float,
-    accentGlow: Color,
+    pulsePhase: Float,
+    isPlaying: Boolean,
     diameter: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val totalSize = diameter + 44.dp
     Box(
-        modifier = modifier.size(diameter + 14.dp),
+        modifier = modifier.size(totalSize),
         contentAlignment = Alignment.Center
     ) {
-        // Ring animasi cahaya yang mengitari piringan
+        // Ring Equalizer / Spectrum garis radial mengitari piringan CD (persis referensi)
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val stroke = 2.dp.toPx()
-            val pad = stroke / 2f
-            val arcSize = Size(size.width - stroke, size.height - stroke)
-            drawArc(
-                color = Color.White.copy(alpha = 0.10f),
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(pad, pad),
-                size = arcSize,
-                style = Stroke(width = 1.dp.toPx())
-            )
-            drawArc(
-                brush = Brush.sweepGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        Color.White.copy(alpha = 0.55f),
-                        accentGlow.copy(alpha = 0.75f),
-                        Color.Transparent
-                    )
-                ),
-                startAngle = orbitDegrees,
-                sweepAngle = 110f,
-                useCenter = false,
-                topLeft = Offset(pad, pad),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
-            )
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val baseRadius = (diameter.toPx() / 2f) + 4.dp.toPx()
+            val barCount = 72
+            val strokeW = 1.6.dp.toPx()
+            for (i in 0 until barCount) {
+                val angleRad = (i * (360f / barCount)) * (PI.toFloat() / 180f)
+                val wave1 = sin(pulsePhase + i * 0.45f)
+                val wave2 = cos(pulsePhase * 1.3f - i * 0.25f)
+                val amp = if (isPlaying) {
+                    (0.35f + 0.65f * ((wave1 * wave2 + 1f) * 0.5f))
+                } else {
+                    0.22f
+                }
+                val barLen = (4.dp.toPx() + 14.dp.toPx() * amp)
+                val startX = cx + cos(angleRad) * baseRadius
+                val startY = cy + sin(angleRad) * baseRadius
+                val endX = cx + cos(angleRad) * (baseRadius + barLen)
+                val endY = cy + sin(angleRad) * (baseRadius + barLen)
+                drawLine(
+                    color = Color.White.copy(alpha = if (isPlaying) 0.45f + 0.35f * amp else 0.22f),
+                    start = Offset(startX, startY),
+                    end = Offset(endX, endY),
+                    strokeWidth = strokeW,
+                    cap = StrokeCap.Round
+                )
+            }
         }
 
         // Piringan CD Full-Cover berputar
@@ -163,7 +161,7 @@ private fun SpinningCdDisc(
                 .size(diameter)
                 .clip(CircleShape)
                 .background(Color(0xFF0D0F14), CircleShape)
-                .border(1.2.dp, Color.White.copy(alpha = 0.28f), CircleShape),
+                .border(1.2.dp, Color.White.copy(alpha = 0.32f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Box(
@@ -185,18 +183,18 @@ private fun SpinningCdDisc(
                 // Cincin transparan tengah CD + lubang spindle
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.18f), CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                        .background(Color.White.copy(alpha = 0.22f), CircleShape)
+                        .border(1.dp, Color.White.copy(alpha = 0.40f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(20.dp)
+                            .size(18.dp)
                             .clip(CircleShape)
                             .background(Color(0xFF08090D), CircleShape)
-                            .border(1.2.dp, Color.White.copy(alpha = 0.40f), CircleShape)
+                            .border(1.2.dp, Color.White.copy(alpha = 0.45f), CircleShape)
                     )
                 }
             }

@@ -295,12 +295,7 @@ fun ThemeScreen(
                         .padding(bottom = 120.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    AppLogoThemeSelectorCard(
-                        selectedTheme = appLogoTheme,
-                        onSelectTheme = { chosen ->
-                            onAppLogoThemeChange(chosen); com.ikyvortex.vortexmusic.utils.LauncherIconManager.applyLauncherIcon(context, chosen)
-                            onSelectedThemeColorChange(chosen.accentColor.toArgb())
-                        }
+                    if (false) { /* moved to LogoThemeScreen */ }
                     )
 
                     VisualStyleSelectorCard(
@@ -371,12 +366,7 @@ fun ThemeScreen(
                 }
 
                 // 0. TEMA WARNA LOGO & AKSEN (28 PRESET)
-                AppLogoThemeSelectorCard(
-                    selectedTheme = appLogoTheme,
-                    onSelectTheme = { chosen ->
-                        onAppLogoThemeChange(chosen); com.ikyvortex.vortexmusic.utils.LauncherIconManager.applyLauncherIcon(context, chosen)
-                        onSelectedThemeColorChange(chosen.accentColor.toArgb())
-                    }
+                if (false) { /* moved to LogoThemeScreen */ }
                 )
 
                 // 1. GAYA TEMA VISUAL: 1. LIQUID GLASS / 2. EDITORIAL
@@ -404,42 +394,7 @@ fun ThemeScreen(
 }
 
 @Composable
-private fun AppLogoThemeSelectorCard(
-    selectedTheme: com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme,
-    onSelectTheme: (com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme) -> Unit,
-) {
-    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val presets = remember { com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.entries }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .frostedGlassSurface(shape = RoundedCornerShape(24.dp))
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "Tema Warna Logo (${presets.size} Preset)",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Aktif: ${selectedTheme.displayName} • Mengubah logo, splash & aksen realtime",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+private fun if (false) { /* moved to LogoThemeScreen */ }
             Spacer(modifier = Modifier.width(10.dp))
             com.ikyvortex.vortexmusic.ui.component.VortexGlassLogoBadge(
                 logoTheme = selectedTheme,

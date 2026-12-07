@@ -489,13 +489,12 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
-
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_MONOCHROME_WHITE"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_MONOCHROME"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_monochrome_white"
-            android:roundIcon="@mipmap/ic_launcher_theme_monochrome_white"
+            android:icon="@mipmap/ic_launcher_style_monochrome"
+            android:roundIcon="@mipmap/ic_launcher_style_monochrome"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -503,11 +502,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_ELECTRIC_CYAN"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_GLASSMORPHISM"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_electric_cyan"
-            android:roundIcon="@mipmap/ic_launcher_theme_electric_cyan"
+            android:icon="@mipmap/ic_launcher_style_glassmorphism"
+            android:roundIcon="@mipmap/ic_launcher_style_glassmorphism"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -515,11 +514,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_NEON_VIOLET"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_CYBERPUNK"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_neon_violet"
-            android:roundIcon="@mipmap/ic_launcher_theme_neon_violet"
+            android:icon="@mipmap/ic_launcher_style_cyberpunk"
+            android:roundIcon="@mipmap/ic_launcher_style_cyberpunk"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -527,11 +526,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_CRIMSON_RED"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_CLAY_3D"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_crimson_red"
-            android:roundIcon="@mipmap/ic_launcher_theme_crimson_red"
+            android:icon="@mipmap/ic_launcher_style_clay_3d"
+            android:roundIcon="@mipmap/ic_launcher_style_clay_3d"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -539,11 +538,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_AMBER_GOLD"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_NEON_GLOW"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_amber_gold"
-            android:roundIcon="@mipmap/ic_launcher_theme_amber_gold"
+            android:icon="@mipmap/ic_launcher_style_neon_glow"
+            android:roundIcon="@mipmap/ic_launcher_style_neon_glow"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -551,11 +550,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_EMERALD"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_VINTAGE_RETRO"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_emerald"
-            android:roundIcon="@mipmap/ic_launcher_theme_emerald"
+            android:icon="@mipmap/ic_launcher_style_vintage_retro"
+            android:roundIcon="@mipmap/ic_launcher_style_vintage_retro"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -563,11 +562,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_SAKURA_PINK"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_CHROME_METALLIC"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_sakura_pink"
-            android:roundIcon="@mipmap/ic_launcher_theme_sakura_pink"
+            android:icon="@mipmap/ic_launcher_style_chrome_metallic"
+            android:roundIcon="@mipmap/ic_launcher_style_chrome_metallic"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -575,11 +574,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_MIDNIGHT_BLUE"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_PLAYFUL_2D"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_midnight_blue"
-            android:roundIcon="@mipmap/ic_launcher_theme_midnight_blue"
+            android:icon="@mipmap/ic_launcher_style_playful_2d"
+            android:roundIcon="@mipmap/ic_launcher_style_playful_2d"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -587,11 +586,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_SUNSET_ORANGE"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_NEUMORPHISM"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_sunset_orange"
-            android:roundIcon="@mipmap/ic_launcher_theme_sunset_orange"
+            android:icon="@mipmap/ic_launcher_style_neumorphism"
+            android:roundIcon="@mipmap/ic_launcher_style_neumorphism"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -599,11 +598,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_MINT"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_GOLDEN_LUXURY"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_mint"
-            android:roundIcon="@mipmap/ic_launcher_theme_mint"
+            android:icon="@mipmap/ic_launcher_style_golden_luxury"
+            android:roundIcon="@mipmap/ic_launcher_style_golden_luxury"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -611,11 +610,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_OBSIDIAN_SILVER"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_CORPORATE_BLUE"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_obsidian_silver"
-            android:roundIcon="@mipmap/ic_launcher_theme_obsidian_silver"
+            android:icon="@mipmap/ic_launcher_style_corporate_blue"
+            android:roundIcon="@mipmap/ic_launcher_style_corporate_blue"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -623,11 +622,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_AURORA_GRADIENT"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_MATERIAL_DESIGN"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_aurora_gradient"
-            android:roundIcon="@mipmap/ic_launcher_theme_aurora_gradient"
+            android:icon="@mipmap/ic_launcher_style_material_design"
+            android:roundIcon="@mipmap/ic_launcher_style_material_design"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -635,11 +634,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_CYBER_LIME"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_EXECUTIVE_SILVER"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_cyber_lime"
-            android:roundIcon="@mipmap/ic_launcher_theme_cyber_lime"
+            android:icon="@mipmap/ic_launcher_style_executive_silver"
+            android:roundIcon="@mipmap/ic_launcher_style_executive_silver"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -647,11 +646,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_ROSE_GOLD"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_SLATE_GOLD"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_rose_gold"
-            android:roundIcon="@mipmap/ic_launcher_theme_rose_gold"
+            android:icon="@mipmap/ic_launcher_style_slate_gold"
+            android:roundIcon="@mipmap/ic_launcher_style_slate_gold"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -659,167 +658,11 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_COBALT_PULSE"
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_FLAT_NAVY_CREAM"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_cobalt_pulse"
-            android:roundIcon="@mipmap/ic_launcher_theme_cobalt_pulse"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_MAGENTA_FLARE"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_magenta_flare"
-            android:roundIcon="@mipmap/ic_launcher_theme_magenta_flare"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_TEAL_GLACIER"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_teal_glacier"
-            android:roundIcon="@mipmap/ic_launcher_theme_teal_glacier"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_SOLAR_YELLOW"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_solar_yellow"
-            android:roundIcon="@mipmap/ic_launcher_theme_solar_yellow"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_LAVENDER_MIST"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_lavender_mist"
-            android:roundIcon="@mipmap/ic_launcher_theme_lavender_mist"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_CORAL_REEF"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_coral_reef"
-            android:roundIcon="@mipmap/ic_launcher_theme_coral_reef"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_ARCTIC_ICE"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_arctic_ice"
-            android:roundIcon="@mipmap/ic_launcher_theme_arctic_ice"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_VELVET_PLUM"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_velvet_plum"
-            android:roundIcon="@mipmap/ic_launcher_theme_velvet_plum"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_COPPER_BRONZE"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_copper_bronze"
-            android:roundIcon="@mipmap/ic_launcher_theme_copper_bronze"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_NEON_PEACH"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_neon_peach"
-            android:roundIcon="@mipmap/ic_launcher_theme_neon_peach"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_ROYAL_INDIGO"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_royal_indigo"
-            android:roundIcon="@mipmap/ic_launcher_theme_royal_indigo"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_JADE_FOREST"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_jade_forest"
-            android:roundIcon="@mipmap/ic_launcher_theme_jade_forest"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_PRISM_SPECTRUM"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_prism_spectrum"
-            android:roundIcon="@mipmap/ic_launcher_theme_prism_spectrum"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name="com.ikyvortex.vortexmusic.LauncherAlias_HYPER_TURQUOISE"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_theme_hyper_turquoise"
-            android:roundIcon="@mipmap/ic_launcher_theme_hyper_turquoise"
+            android:icon="@mipmap/ic_launcher_style_flat_navy_cream"
+            android:roundIcon="@mipmap/ic_launcher_style_flat_navy_cream"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

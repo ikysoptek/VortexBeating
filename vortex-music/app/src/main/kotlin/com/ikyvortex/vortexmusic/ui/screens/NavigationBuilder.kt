@@ -51,6 +51,7 @@ import com.ikyvortex.vortexmusic.ui.screens.settings.RomanizationSettings
 import com.ikyvortex.vortexmusic.ui.screens.settings.SettingsScreen
 import com.ikyvortex.vortexmusic.ui.screens.settings.StorageSettings
 import com.ikyvortex.vortexmusic.ui.screens.settings.ThemeScreen
+import com.ikyvortex.vortexmusic.ui.screens.settings.LogoThemeScreen
 import com.ikyvortex.vortexmusic.ui.screens.settings.UpdaterScreen
 import com.ikyvortex.vortexmusic.ui.screens.settings.AiSettings
 import com.ikyvortex.vortexmusic.ui.screens.settings.integrations.DiscordSettings
@@ -376,6 +377,9 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("settings/appearance/theme") {
         ThemeScreen(navController)
+    }
+    composable("settings/logo_theme") {
+        LogoThemeScreen(navController)
     }
 
     composable("settings/content") {

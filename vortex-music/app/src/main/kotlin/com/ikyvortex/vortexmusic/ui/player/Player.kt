@@ -553,36 +553,6 @@ fun BottomSheetPlayer(
         Toast.makeText(context, toastText, Toast.LENGTH_SHORT).show()
     }
 
-    fun openLyricsMenu() {
-        val currentMeta = mediaMetadata ?: return
-        menuState.show {
-            val liveCurrentLyrics by playerConnection.currentLyrics.collectAsState(initial = currentLyrics)
-            val liveCurrentSong by playerConnection.currentSong.collectAsState(initial = currentSong)
-            LyricsMenu(
-                lyricsProvider = { liveCurrentLyrics },
-                songProvider = { liveCurrentSong?.song },
-                mediaMetadataProvider = { currentMeta },
-                onDismiss = menuState::dismiss,
-                onShowOffsetDialog = {
-                    bottomSheetPageState.show {
-                        ShowOffsetDialog(
-                            songProvider = { currentSong?.song }
-                        )
-                    }
-                },
-                onStepLyrics = { delta -> stepLyricsByLine(delta) },
-                isFullScreenLyrics = isFullScreen,
-                onToggleFullScreenLyrics = { isFullScreen = !isFullScreen },
-                onShowSleepTimer = { showSleepTimerDialog = true },
-                onOpenEqualizer = { navController.navigate("equalizer") },
-                onOpenPlayerMenu = if (!isFullScreen) {
-                    { openPlayerMoreMenu(currentMeta) }
-                } else {
-                    null
-                }
-            )
-        }
-    }
 
     // Position update - only for local playback
     LaunchedEffect(isPlaying, isCasting) {
@@ -662,6 +632,37 @@ fun BottomSheetPlayer(
                 onShowSleepTimer = { showSleepTimerDialog = true },
                 onOpenQueue = { queueSheetState.expandSoft() },
                 onDismiss = menuState::dismiss,
+            )
+        }
+    }
+
+    fun openLyricsMenu() {
+        val currentMeta = mediaMetadata ?: return
+        menuState.show {
+            val liveCurrentLyrics by playerConnection.currentLyrics.collectAsState(initial = currentLyrics)
+            val liveCurrentSong by playerConnection.currentSong.collectAsState(initial = currentSong)
+            LyricsMenu(
+                lyricsProvider = { liveCurrentLyrics },
+                songProvider = { liveCurrentSong?.song },
+                mediaMetadataProvider = { currentMeta },
+                onDismiss = menuState::dismiss,
+                onShowOffsetDialog = {
+                    bottomSheetPageState.show {
+                        ShowOffsetDialog(
+                            songProvider = { currentSong?.song }
+                        )
+                    }
+                },
+                onStepLyrics = { delta -> stepLyricsByLine(delta) },
+                isFullScreenLyrics = isFullScreen,
+                onToggleFullScreenLyrics = { isFullScreen = !isFullScreen },
+                onShowSleepTimer = { showSleepTimerDialog = true },
+                onOpenEqualizer = { navController.navigate("equalizer") },
+                onOpenPlayerMenu = if (!isFullScreen) {
+                    { openPlayerMoreMenu(currentMeta) }
+                } else {
+                    null
+                }
             )
         }
     }

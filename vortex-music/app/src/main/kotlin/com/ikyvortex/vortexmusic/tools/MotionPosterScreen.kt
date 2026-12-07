@@ -95,6 +95,7 @@ fun MotionPosterScreen(
     initialDurSec: Float = 10f,
     onDismiss: (() -> Unit)? = null,
     codeOnly: Boolean = false,
+    cinemaOnly: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -117,10 +118,10 @@ fun MotionPosterScreen(
 
     var title by remember { mutableStateOf(frozenTitle ?: params.title) }
     var artist by remember { mutableStateOf(frozenArtist ?: params.artist) }
-    var style by remember { mutableStateOf(if (codeOnly) MotionStyle.CODE else MotionStyle.GLASS) }
+    var style by remember { mutableStateOf(if (codeOnly || cinemaOnly) MotionStyle.CODE else MotionStyle.GLASS) }
     var wideRatio by remember { mutableStateOf(codeOnly) }
     var keySound by remember { mutableStateOf(codeOnly) }
-    var codeTheme by remember { mutableStateOf(0) }
+    var codeTheme by remember { mutableStateOf(if (cinemaOnly) 14 else 0) }
     var cardW by remember { mutableFloatStateOf(params.cardWidth) }
     var corner by remember { mutableFloatStateOf(params.corner) }
     var glow by remember { mutableFloatStateOf(params.glow) }
@@ -327,8 +328,8 @@ fun MotionPosterScreen(
 
     VxScreen {
         VxHeader(
-            if (codeOnly) "Video Kode JS" else "Poster Bergerak",
-            if (codeOnly) "Lirik ketik kode JS + audio asli" else "Video 8–15 dtk + audio lagu",
+            when { cinemaOnly -> "Motion Studio"; codeOnly -> "Code Studio"; else -> "Poster Bergerak" },
+            if (codeOnly) if (cinemaOnly) "Studio video lirik sinematik & tipografi + audio asli" else "Lirik ketik kode + suara ketikan & audio asli" else "Video 8–15 dtk + audio lagu",
             onBack = {
                 if (exporting) {
                     Toast.makeText(ctx, "Sedang merender video, tunggu hingga selesai…", Toast.LENGTH_SHORT).show()

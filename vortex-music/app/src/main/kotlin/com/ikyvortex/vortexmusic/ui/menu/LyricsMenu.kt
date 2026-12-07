@@ -697,7 +697,7 @@ fun LyricsMenu(
 
                     add(
                         Material3MenuItemData(
-                            title = { Text("Buat Video Kode JS") },
+                            title = { Text("Buat di Code Studio") },
                             icon = {
                                 Icon(
                                     painter = painterResource(R.drawable.movie),

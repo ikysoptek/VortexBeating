@@ -1087,4 +1087,137 @@ internal class MotionCinemaThemes(
 
         drawWatermark(c, w, h, u, m.watermark, Color.argb(170, 230, 230, 230), bottomY = h - 30f * u)
     }
+
+    private fun drawCyberOrbitHud(
+        c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams
+    ) {
+        val state = resolveLyricState(tMs, durMs, startMs, m)
+        val pulse = beatPulse(tMs, m)
+        val prog = (tMs / durMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+        val line = state.current.ifBlank { m.title }.uppercase()
+        val words = line.split(" ").filter { it.isNotBlank() }
+        val wordIdx = ((state.lineProgress * words.size).toInt()).coerceIn(0, (words.size - 1).coerceAtLeast(0))
+        val activeWord = words.getOrElse(wordIdx) { line }
+
+        val phase = when {
+            prog < 0.28f -> 0
+            prog < 0.55f -> 1
+            prog < 0.80f -> 2
+            else -> 3
+        }
+
+        val bgPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val strokePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+        }
+        val txtPaint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = android.graphics.Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
+        }
+
+        if (phase == 0 || phase == 3) {
+            c.drawColor(android.graphics.Color.rgb(8, 5, 10))
+            bgPaint.shader = android.graphics.RadialGradient(
+                w * 0.5f, h * 0.45f, w * 0.85f,
+                intArrayOf(android.graphics.Color.argb(145, 195, 22, 48), android.graphics.Color.rgb(8, 5, 10)),
+                null, android.graphics.Shader.TileMode.CLAMP
+            )
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
+            bgPaint.shader = null
+
+            val cx = w * 0.5f
+            val cy = h * 0.44f
+            val ringR = w * 0.36f
+            val ringText = (line + " • " + m.artist.uppercase() + " • ").repeat(3)
+            val orbitPath = android.graphics.Path().apply {
+                addCircle(cx, cy, ringR, android.graphics.Path.Direction.CW)
+            }
+            c.save()
+            c.rotate((tMs * 0.022f) % 360f, cx, cy)
+            strokePaint.color = android.graphics.Color.argb(65, 255, 80, 105)
+            strokePaint.strokeWidth = w * 0.003f
+            c.drawCircle(cx, cy, ringR * 0.90f, strokePaint)
+            c.drawCircle(cx, cy, ringR * 1.10f, strokePaint)
+            txtPaint.color = android.graphics.Color.argb(185, 255, 220, 226)
+            txtPaint.textSize = w * 0.032f
+            c.drawTextOnPath(ringText, orbitPath, 0f, 0f, txtPaint)
+            c.restore()
+
+            val cardW = w * 0.62f
+            val cardH = h * 0.14f
+            val cardRect = android.graphics.RectF(cx - cardW / 2f, cy - cardH / 2f, cx + cardW / 2f, cy + cardH / 2f)
+            bgPaint.color = android.graphics.Color.argb(150, 22, 14, 22)
+            c.drawRoundRect(cardRect, w * 0.04f, w * 0.04f, bgPaint)
+            strokePaint.color = android.graphics.Color.argb(110, 255, 110, 130)
+            strokePaint.strokeWidth = w * 0.004f
+            c.drawRoundRect(cardRect, w * 0.04f, w * 0.04f, strokePaint)
+
+            txtPaint.color = android.graphics.Color.WHITE
+            txtPaint.textSize = fitSingleLineSize(txtPaint, m.title, cardW * 0.85f, w * 0.045f, w * 0.026f)
+            c.drawText(m.title, cx, cy - cardH * 0.08f, txtPaint)
+            txtPaint.color = android.graphics.Color.argb(180, 255, 160, 175)
+            txtPaint.textSize = w * 0.028f
+            c.drawText(m.artist, cx, cy + cardH * 0.24f, txtPaint)
+
+            val scale = 1f + pulse * 0.08f
+            c.save()
+            c.scale(scale, scale, cx, h * 0.72f)
+            txtPaint.color = android.graphics.Color.WHITE
+            txtPaint.textSize = fitSingleLineSize(txtPaint, activeWord, w * 0.86f, w * 0.13f, w * 0.055f)
+            c.drawText(activeWord, cx, h * 0.72f, txtPaint)
+            c.restore()
+        } else if (phase == 1) {
+            c.drawColor(android.graphics.Color.rgb(5, 10, 22))
+            bgPaint.shader = android.graphics.RadialGradient(
+                w * 0.5f, h * 0.5f, w * 0.9f,
+                intArrayOf(android.graphics.Color.argb(130, 24, 98, 210), android.graphics.Color.rgb(5, 10, 22)),
+                null, android.graphics.Shader.TileMode.CLAMP
+            )
+            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
+            bgPaint.shader = null
+
+            txtPaint.color = android.graphics.Color.argb(42, 140, 200, 255)
+            txtPaint.textSize = w * 0.055f
+            val drift = (tMs * 0.04f) % (h * 0.14f)
+            for (row in -1..8) {
+                val y = row * (h * 0.14f) - drift
+                c.drawText(line, w * 0.5f, y, txtPaint)
+            }
+
+            txtPaint.textSize = fitSingleLineSize(txtPaint, activeWord, w * 0.88f, w * 0.15f, w * 0.06f)
+            txtPaint.color = if (wordIdx % 2 == 0) android.graphics.Color.WHITE else android.graphics.Color.rgb(56, 189, 248)
+            c.drawText(activeWord, w * 0.5f, h * 0.50f, txtPaint)
+
+            txtPaint.color = android.graphics.Color.argb(180, 200, 230, 255)
+            txtPaint.textSize = fitSingleLineSize(txtPaint, line, w * 0.84f, w * 0.036f, w * 0.022f)
+            c.drawText(line, w * 0.5f, h * 0.58f, txtPaint)
+        } else {
+            val isRedGrid = prog > 0.68f
+            c.drawColor(if (isRedGrid) android.graphics.Color.rgb(16, 4, 8) else android.graphics.Color.rgb(4, 9, 20))
+            val gridCol = if (isRedGrid) android.graphics.Color.argb(145, 255, 50, 80) else android.graphics.Color.argb(145, 56, 189, 248)
+            strokePaint.color = gridCol
+            strokePaint.strokeWidth = w * 0.003f
+
+            val horizonY = h * 0.50f
+            val scroll = (tMs * 0.0018f) % 1f
+            for (i in 1..10) {
+                val f = ((i + scroll) / 10f)
+                val dy = (f * f) * (h * 0.50f)
+                c.drawLine(0f, horizonY + dy, w.toFloat(), horizonY + dy, strokePaint)
+                c.drawLine(0f, horizonY - dy, w.toFloat(), horizonY - dy, strokePaint)
+            }
+            for (k in -6..6) {
+                val bx = w * 0.5f + k * (w * 0.18f)
+                c.drawLine(w * 0.5f, horizonY, bx, h.toFloat(), strokePaint)
+                c.drawLine(w * 0.5f, horizonY, bx, 0f, strokePaint)
+            }
+
+            txtPaint.color = android.graphics.Color.WHITE
+            txtPaint.textSize = fitSingleLineSize(txtPaint, activeWord, w * 0.88f, w * 0.145f, w * 0.06f)
+            c.drawText(activeWord, w * 0.5f, horizonY + txtPaint.textSize * 0.35f, txtPaint)
+        }
+
+        drawWatermark(c, w, h, m)
+    }
+
 }

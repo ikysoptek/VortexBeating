@@ -59,7 +59,7 @@ class MotionParams(
     var dim: Float = 0.35f,         // gelap latar 0..1
     var bpm: Float = 120f,
     var watermark: String = "Vortex Music",
-    var keySound: Boolean = false,
+    var keySound: Boolean = true,
     var codeTheme: Int = 0, // 0..1 = Neon Code, 2 = Pastel Light, 3 = Dark Neon Glow, 4..6 = Code 3D, 7 = JS Live Typing, 8..13 = 6 Tema Sinematik
     var lyrics: List<Pair<Long, String>> = emptyList(),
     /** Envelope bass per frame (30 fps, 0..1) hasil analisis audio; null = pakai denyut BPM. */

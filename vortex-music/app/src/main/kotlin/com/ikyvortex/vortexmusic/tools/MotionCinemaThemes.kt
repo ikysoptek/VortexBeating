@@ -1223,6 +1223,7 @@ internal class MotionCinemaThemes(
             c.drawText(activeWord, w * 0.5f, horizonY + txtPaint.textSize * 0.35f, txtPaint)
         }
 
+        val u = minOf(w, h) / 1080f
         drawWatermark(c, w, h, u, m.watermark, Color.argb(195, 225, 236, 255), bottomY = h - 32f * u)
     }
 

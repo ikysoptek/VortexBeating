@@ -547,7 +547,7 @@ class MainActivity : ComponentActivity() {
         val fontBoldness by rememberPreference(FontBoldnessKey, defaultValue = 0f)
         val (appLogoTheme, _) = rememberEnumPreference(
             com.ikyvortex.vortexmusic.constants.AppLogoThemeKey,
-            defaultValue = com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.ELECTRIC_CYAN
+            defaultValue = com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.MONOCHROME_WHITE
         )
 
         var themeColor by rememberSaveable(stateSaver = ColorSaver) {

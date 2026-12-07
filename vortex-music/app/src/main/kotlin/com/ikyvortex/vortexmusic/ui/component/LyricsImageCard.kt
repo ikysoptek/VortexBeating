@@ -404,7 +404,7 @@ fun LyricsImageCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.vortex_icon),
+                            painter = painterResource(id = R.drawable.ic_vortex_wings_hd),
                             contentDescription = null,
                             modifier = Modifier
                                 .size(22.dp)

@@ -29,9 +29,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -41,8 +38,7 @@ import com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme
 import com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme
 
 /**
- * Ikon vektor geometris modern minimalis Vortex Music:
- * Pusaran "V" membulat yang tajam dan bersih berpadu dengan gelombang suara resonansi di tengah.
+ * Emblem sayap modern simetris Vortex Music (HD vector path, tanpa huruf V).
  */
 @Composable
 fun VortexLogoMark(
@@ -61,90 +57,62 @@ fun VortexLogoMark(
     )
 
     Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val strokeWidth = (w * 0.135f).coerceAtLeast(2.dp.toPx())
-        val waveStroke = (w * 0.085f).coerceAtLeast(1.5.dp.toPx())
+        val sx = size.width / 100f
+        val sy = size.height / 100f
 
         val mainBrush = Brush.linearGradient(
             colors = listOf(animatedPrimary, animatedSecondary),
-            start = Offset(w * 0.12f, h * 0.12f),
-            end = Offset(w * 0.88f, h * 0.88f)
+            start = Offset(size.width * 0.1f, size.height * 0.15f),
+            end = Offset(size.width * 0.9f, size.height * 0.85f)
+        )
+        val crestBrush = Brush.linearGradient(
+            colors = listOf(animatedSecondary, animatedPrimary),
+            start = Offset(size.width * 0.5f, size.height * 0.4f),
+            end = Offset(size.width * 0.5f, size.height * 0.6f)
         )
 
-        val secondaryBrush = Brush.linearGradient(
-            colors = listOf(animatedSecondary.copy(alpha = 0.92f), animatedPrimary.copy(alpha = 0.72f)),
-            start = Offset(w * 0.85f, h * 0.15f),
-            end = Offset(w * 0.25f, h * 0.85f)
-        )
-
-        // Sayap kiri pusaran V (melengkung dinamis ke titik bawah)
-        val leftBlade = Path().apply {
-            moveTo(w * 0.16f, h * 0.24f)
-            cubicTo(
-                w * 0.24f, h * 0.24f,
-                w * 0.34f, h * 0.56f,
-                w * 0.50f, h * 0.82f
-            )
+        val wingsPath = Path().apply {
+            moveTo(50f * sx, 54f * sy)
+            cubicTo(45f * sx, 44f * sy, 31f * sx, 30f * sy, 12f * sx, 16f * sy)
+            lineTo(35f * sx, 37f * sy)
+            lineTo(17f * sx, 30f * sy)
+            lineTo(34f * sx, 43f * sy)
+            lineTo(21f * sx, 41f * sy)
+            lineTo(36f * sx, 49f * sy)
+            lineTo(27f * sx, 51f * sy)
+            lineTo(41f * sx, 56f * sy)
+            cubicTo(44f * sx, 58f * sy, 46f * sx, 61f * sy, 48f * sx, 65f * sy)
+            lineTo(37f * sx, 85f * sy)
+            lineTo(41f * sx, 85f * sy)
+            lineTo(50f * sx, 69f * sy)
+            lineTo(59f * sx, 85f * sy)
+            lineTo(63f * sx, 85f * sy)
+            lineTo(52f * sx, 65f * sy)
+            cubicTo(54f * sx, 61f * sy, 56f * sx, 58f * sy, 59f * sx, 56f * sy)
+            lineTo(73f * sx, 51f * sy)
+            lineTo(64f * sx, 49f * sy)
+            lineTo(79f * sx, 41f * sy)
+            lineTo(66f * sx, 43f * sy)
+            lineTo(83f * sx, 30f * sy)
+            lineTo(65f * sx, 37f * sy)
+            lineTo(88f * sx, 16f * sy)
+            cubicTo(69f * sx, 30f * sy, 55f * sx, 44f * sy, 50f * sx, 54f * sy)
+            close()
         }
-        drawPath(
-            path = leftBlade,
-            brush = mainBrush,
-            style = Stroke(
-                width = strokeWidth,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-        )
+        drawPath(path = wingsPath, brush = mainBrush)
 
-        // Sayap kanan pusaran V (menyapu naik dengan lekuk lembut)
-        val rightBlade = Path().apply {
-            moveTo(w * 0.50f, h * 0.82f)
-            cubicTo(
-                w * 0.65f, h * 0.56f,
-                w * 0.74f, h * 0.26f,
-                w * 0.85f, h * 0.20f
-            )
+        val centerCrest = Path().apply {
+            moveTo(42f * sx, 46f * sy)
+            cubicTo(45f * sx, 42f * sy, 48f * sx, 43f * sy, 50f * sx, 47f * sy)
+            cubicTo(52f * sx, 43f * sy, 55f * sx, 42f * sy, 58f * sx, 46f * sy)
+            cubicTo(56f * sx, 51f * sy, 53f * sx, 54f * sy, 50f * sx, 56f * sy)
+            cubicTo(47f * sx, 54f * sy, 44f * sx, 51f * sy, 42f * sx, 46f * sy)
+            close()
         }
-        drawPath(
-            path = rightBlade,
-            brush = secondaryBrush,
-            style = Stroke(
-                width = strokeWidth,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-        )
-
-        // Gelombang suara akustik (3 batang/busur resonansi di rongga atas V)
-        val centerX = w * 0.50f
-        drawLine(
-            brush = mainBrush,
-            start = Offset(centerX, h * 0.22f),
-            end = Offset(centerX, h * 0.50f),
-            strokeWidth = waveStroke,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = animatedSecondary.copy(alpha = 0.82f),
-            start = Offset(centerX - w * 0.115f, h * 0.29f),
-            end = Offset(centerX - w * 0.115f, h * 0.44f),
-            strokeWidth = waveStroke * 0.88f,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = animatedPrimary.copy(alpha = 0.82f),
-            start = Offset(centerX + w * 0.115f, h * 0.27f),
-            end = Offset(centerX + w * 0.115f, h * 0.43f),
-            strokeWidth = waveStroke * 0.88f,
-            cap = StrokeCap.Round
-        )
+        drawPath(path = centerCrest, brush = crestBrush)
     }
 }
 
-/**
- * Bingkai kotak kaca membulat tipis (rounded square glass) untuk logo Vortex Music.
- */
 @Composable
 fun VortexGlassLogoBadge(
     logoTheme: AppLogoTheme = LocalAppLogoTheme.current,
@@ -171,23 +139,16 @@ fun VortexGlassLogoBadge(
             .clip(shape)
             .background(
                 brush = Brush.linearGradient(
-                    colors = if (isDarkSurface) {
-                        listOf(
-                            Color(0xFF181D26).copy(alpha = 0.86f),
-                            Color(0xFF0C0F15).copy(alpha = 0.92f)
-                        )
-                    } else {
-                        listOf(
-                            Color(0xFF141821).copy(alpha = 0.92f),
-                            Color(0xFF0B0E14).copy(alpha = 0.96f)
-                        )
-                    }
+                    colors = listOf(
+                        Color(0xFF14161C).copy(alpha = 0.92f),
+                        Color(0xFF08080A).copy(alpha = 0.98f)
+                    )
                 )
             )
             .background(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        animatedGlow.copy(alpha = 0.24f),
+                        animatedGlow.copy(alpha = 0.22f),
                         Color.Transparent
                     )
                 )
@@ -196,8 +157,8 @@ fun VortexGlassLogoBadge(
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.34f),
-                        animatedPrimary.copy(alpha = 0.42f),
+                        Color.White.copy(alpha = 0.30f),
+                        animatedPrimary.copy(alpha = 0.38f),
                         Color.White.copy(alpha = 0.08f)
                     )
                 ),
@@ -207,15 +168,11 @@ fun VortexGlassLogoBadge(
     ) {
         VortexLogoMark(
             logoTheme = logoTheme,
-            modifier = Modifier.size(badgeSize * 0.62f)
+            modifier = Modifier.size(badgeSize * 0.72f)
         )
     }
 }
 
-/**
- * Branding pojok kiri atas Top Bar & Header Popover:
- * Kotak kaca rounded 12.dp + ikon vektor Vortex + teks "VORTEX" & "Music".
- */
 @Composable
 fun VortexTopBarBrand(
     logoTheme: AppLogoTheme = LocalAppLogoTheme.current,
@@ -255,7 +212,7 @@ fun VortexTopBarBrand(
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontSize = if (compact) 14.sp else 15.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 2.2.sp,
+                    letterSpacing = 2.6.sp,
                     lineHeight = 16.sp
                 ),
                 color = titleColor,
@@ -265,8 +222,8 @@ fun VortexTopBarBrand(
                 text = "Music",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = if (compact) 10.sp else 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.4.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 1.6.sp,
                     lineHeight = 12.sp
                 ),
                 color = animatedSubColor,

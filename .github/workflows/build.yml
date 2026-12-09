@@ -47,17 +47,30 @@ jobs:
       working-directory: vortex-music
       run: ./gradlew assembleFossMobileArm64Release
 
-    # 5. Ganti nama file APK jadi VortexMusic-Release.apk
+    # 5. Ambil APK asli dari outputs/apk lalu pindahkan sebagai VortexMusic-Release.apk
     - name: Rename APK
       run: |
-        APK_FILE=$(ls vortex-music/app/build/outputs/apk/fossMobileArm64/release/*.apk | head -n 1)
-        mv "$APK_FILE" vortex-music/app/build/outputs/apk/fossMobileArm64/release/VortexMusic-Release.apk
+        APK_FILE=$(find vortex-music/app/build/outputs/apk -type f -name '*.apk' ! -name '*-unsigned.apk' | head -n 1)
+        if [ -z "$APK_FILE" ]; then
+          APK_FILE=$(find vortex-music/app/build/outputs/apk -type f -name '*.apk' | head -n 1)
+        fi
+        if [ -z "$APK_FILE" ] || [ ! -f "$APK_FILE" ]; then
+          echo "ERROR: File APK hasil build tidak ditemukan!"
+          ls -laR vortex-music/app/build/outputs/apk/ || true
+          exit 1
+        fi
+        cp "$APK_FILE" vortex-music/VortexMusic-Release.apk
+        ls -lh vortex-music/VortexMusic-Release.apk
 
-    # 6. Ambil APK-nya
+    # 6. Upload hanya VortexMusic-Release.apk ke GitHub Release
     - name: Upload APK ke GitHub Release
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        APK_FILE=$(find . -type f -name '*.apk' | head -n 1)
+        APK_FILE="vortex-music/VortexMusic-Release.apk"
+        if [ ! -s "$APK_FILE" ]; then
+          echo "ERROR: $APK_FILE kosong atau tidak ada!"
+          exit 1
+        fi
         TAG="build-${{ github.run_number }}"
         gh release create "$TAG" "$APK_FILE" --title "Vortex Music Build #${{ github.run_number }}" --notes "Auto-build dari commit ${{ github.sha }}"

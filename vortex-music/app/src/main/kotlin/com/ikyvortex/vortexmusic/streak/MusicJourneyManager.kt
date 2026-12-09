@@ -238,9 +238,9 @@ object MusicJourneyManager {
     const val JOURNEY_FILENAME = "profile_journey_data_v2.json"
     private const val DEV_MAX_LEVEL = 10
     private const val DEV_MAX_XP = 99_999
-    private const val DEV_MAX_STREAK = 999
-    private const val DEV_MAX_DAILY_RECORD_SECONDS = 999L * 3600L
-    private const val DEV_MAX_MONTHLY_RECORD_SECONDS = 999L * 3600L
+    private const val DEV_MAX_STREAK = 1000
+    private const val DEV_MAX_DAILY_RECORD_SECONDS = 1000L * 3600L
+    private const val DEV_MAX_MONTHLY_RECORD_SECONDS = 1000L * 3600L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val initialized = AtomicBoolean(false)

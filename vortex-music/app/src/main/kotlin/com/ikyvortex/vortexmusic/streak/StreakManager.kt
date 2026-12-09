@@ -260,7 +260,7 @@ data class StreakState(
 
 object StreakManager {
     const val STREAK_FILENAME = "streak_data.json"
-    private const val DEV_MAX_STREAK = 999
+    private const val DEV_MAX_STREAK = 1000
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val initialized = AtomicBoolean(false)

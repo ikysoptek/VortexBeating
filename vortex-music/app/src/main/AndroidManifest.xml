@@ -45,6 +45,8 @@
     </queries>
 
     <application
+        android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
         android:name=".App"
         android:allowBackup="true"
         android:appCategory="audio"
@@ -69,6 +71,10 @@
             android:theme="@style/Theme.VortexMusic"
             android:excludeFromRecents="true"
             android:process=":crash" />
+
+                <meta-data
+            android:name="android.allow_multiple_resumed_activities"
+            android:value="true" />
 
         <activity
             android:name=".MainActivity"
@@ -190,6 +196,12 @@
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
+                    <layout
+                android:defaultWidth="360dp"
+                android:defaultHeight="620dp"
+                android:gravity="top|end"
+                android:minWidth="260dp"
+                android:minHeight="320dp" />
         </activity>
 
         <activity-alias

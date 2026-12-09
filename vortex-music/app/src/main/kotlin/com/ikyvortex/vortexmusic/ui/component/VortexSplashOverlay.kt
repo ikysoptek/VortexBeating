@@ -5,7 +5,7 @@
 package com.ikyvortex.vortexmusic.ui.component
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween

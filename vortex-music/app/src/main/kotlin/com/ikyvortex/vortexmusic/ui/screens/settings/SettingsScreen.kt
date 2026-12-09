@@ -987,14 +987,13 @@ private fun AppearanceSettingsContent(
                 icon = painterResource(R.drawable.palette),
                 title = { Text(stringResource(R.string.theme)) },
                 description = { Text(stringResource(R.string.theme_desc)) },
-                onClick = { navController.navigate("settings/appearance/theme")
-            ,
+                onClick = { navController.navigate("settings/appearance/theme") }
+            ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.palette),
                 title = { Text("Theme Logo") },
                 description = { Text("Ubah gaya ikon aplikasi Vortex Music di beranda HP (15 gaya)") },
                 onClick = { navController.navigate("settings/logo_theme") }
-            ) }
             )
         )
     )

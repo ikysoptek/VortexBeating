@@ -44,7 +44,7 @@ internal class MotionCinemaThemes(
     private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private val boldMono = Typeface.create(mono, Typeface.BOLD)
 
-    fun draw(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams): Boolean {
+    fun draw(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams, cover: Bitmap? = null): Boolean {
         return when (m.codeTheme) {
             MotionParams.MOON_ORBIT_3D -> { drawMoonOrbit3D(c, w, h, tMs, durMs, startMs, m); true }
             MotionParams.Y2K_DUOTONE -> { drawY2kDuotone(c, w, h, tMs, durMs, startMs, m); true }
@@ -52,6 +52,7 @@ internal class MotionCinemaThemes(
             MotionParams.CRT_REPEAT -> { drawCrtRepeat(c, w, h, tMs, durMs, startMs, m); true }
             MotionParams.POSTER_TYPE -> { drawPosterType(c, w, h, tMs, durMs, startMs, m); true }
             MotionParams.CONCERT_CAPTION -> { drawConcertCaption(c, w, h, tMs, durMs, startMs, m); true }
+            MotionParams.CYBER_ORBIT_HUD -> { drawCyberOrbitHud(c, w, h, tMs, durMs, startMs, m, cover); true }
             else -> false
         }
     }
@@ -1088,143 +1089,410 @@ internal class MotionCinemaThemes(
         drawWatermark(c, w, h, u, m.watermark, Color.argb(170, 230, 230, 230), bottomY = h - 30f * u)
     }
 
+    
+
+
     private fun drawCyberOrbitHud(
-        c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams
+        c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams, cover: Bitmap?
     ) {
         val pulse = beatPulse(tMs, m)
-        val prog = (tMs / durMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+        val totalDur = durMs.coerceAtLeast(1000L).toFloat()
+        val prog = (tMs / totalDur).coerceIn(0f, 1f)
+        val u = min(w, h) / 720f
+        val wf = w.toFloat()
+        val hf = h.toFloat()
+        val cx = wf * 0.5f
+        val cy = hf * 0.5f
+
         val absMs = startMs + tMs.toLong()
         val sortedLyrics = m.lyrics.filter { it.second.isNotBlank() }
         val curIdx = sortedLyrics.indexOfLast { it.first <= absMs }.coerceAtLeast(0)
-        val curText = sortedLyrics.getOrNull(curIdx)?.second ?: m.title
+        val curText = sortedLyrics.getOrNull(curIdx)?.second?.trim()?.ifBlank { m.title } ?: m.title
+        val prevText = sortedLyrics.getOrNull((curIdx - 1).coerceAtLeast(0))?.second?.trim().orEmpty()
+        val nextText = sortedLyrics.getOrNull((curIdx + 1).coerceAtMost((sortedLyrics.size - 1).coerceAtLeast(0)))?.second?.trim().orEmpty()
         val curStart = sortedLyrics.getOrNull(curIdx)?.first ?: startMs
         val nextStart = sortedLyrics.getOrNull(curIdx + 1)?.first ?: (startMs + durMs)
-        val lineProg = ((absMs - curStart).toFloat() / (nextStart - curStart).coerceAtLeast(400L).toFloat()).coerceIn(0f, 1f)
-        val line = curText.ifBlank { m.title }.uppercase()
-        val words = line.split(" ").filter { it.isNotBlank() }
-        val wordIdx = ((lineProg * words.size).toInt()).coerceIn(0, (words.size - 1).coerceAtLeast(0))
-        val activeWord = words.getOrElse(wordIdx) { line }
+        val lineProg = ((absMs - curStart).toFloat() / (nextStart - curStart).coerceAtLeast(450L).toFloat()).coerceIn(0f, 1f)
 
+        val words = curText.split(Regex("\\s+")).filter { it.isNotBlank() }
+        val wordIdx = (lineProg * words.size).toInt().coerceIn(0, (words.size - 1).coerceAtLeast(0))
+        val activeWord = words.getOrElse(wordIdx) { curText }.uppercase()
+        val activePair = if (words.size >= 2) {
+            val s = (wordIdx / 2) * 2
+            words.subList(s, min(words.size, s + 2)).joinToString(" ").uppercase()
+        } else activeWord
+
+        // Fase sesuai video referensi:
+        // 0: Crimson Orbit HUD (0..0.22) | 1: Kinetic Blue Float (0.22..0.44) | 2: 3D Grid Blue (0.44..0.58)
+        // 3: Kinetic Blue Float 2 (0.58..0.72) | 4: 3D Grid Crimson (0.72..0.78) | 5: Beat-Drop B&W (0.78..0.85) | 6: Crimson Outro (0.85..1.0)
         val phase = when {
-            prog < 0.28f -> 0
-            prog < 0.55f -> 1
-            prog < 0.80f -> 2
-            else -> 3
+            prog < 0.22f -> 0
+            prog < 0.44f -> 1
+            prog < 0.58f -> 2
+            prog < 0.72f -> 3
+            prog < 0.78f -> 4
+            prog < 0.85f -> 5
+            else -> 6
         }
 
-        val bgPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        val strokePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            style = android.graphics.Paint.Style.STROKE
-        }
-        val txtPaint = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = android.graphics.Paint.Align.CENTER
-            typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
+        val bgP = Paint(Paint.ANTI_ALIAS_FLAG)
+        val strokeP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        val txtP = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = sansBold
         }
 
-        if (phase == 0 || phase == 3) {
-            c.drawColor(android.graphics.Color.rgb(8, 5, 10))
-            bgPaint.shader = android.graphics.RadialGradient(
-                w * 0.5f, h * 0.45f, w * 0.85f,
-                intArrayOf(android.graphics.Color.argb(145, 195, 22, 48), android.graphics.Color.rgb(8, 5, 10)),
-                null, android.graphics.Shader.TileMode.CLAMP
-            )
-            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
-            bgPaint.shader = null
-
-            val cx = w * 0.5f
-            val cy = h * 0.44f
-            val ringR = w * 0.36f
-            val ringText = (line + " • " + m.artist.uppercase() + " • ").repeat(3)
-            val orbitPath = android.graphics.Path().apply {
-                addCircle(cx, cy, ringR, android.graphics.Path.Direction.CW)
+        fun drawStars(starCol: Int, count: Int) {
+            bgP.shader = null
+            for (i in 0 until count) {
+                val sx = ((i * 197 + 53) % 1000) / 1000f * wf
+                val sy = (((i * 353 + 119) % 1000) / 1000f * hf + tMs * (0.004f + (i % 4) * 0.002f)) % hf
+                val twinkle = 0.35f + 0.65f * abs(sin(tMs * 0.0022f + i * 1.7f))
+                bgP.color = Color.argb((twinkle * 175f).toInt().coerceIn(20, 220), Color.red(starCol), Color.green(starCol), Color.blue(starCol))
+                c.drawCircle(sx, sy, (1.1f + (i % 3) * 0.65f) * u, bgP)
             }
-            c.save()
-            c.rotate((tMs * 0.022f) % 360f, cx, cy)
-            strokePaint.color = android.graphics.Color.argb(65, 255, 80, 105)
-            strokePaint.strokeWidth = w * 0.003f
-            c.drawCircle(cx, cy, ringR * 0.90f, strokePaint)
-            c.drawCircle(cx, cy, ringR * 1.10f, strokePaint)
-            txtPaint.color = android.graphics.Color.argb(185, 255, 220, 226)
-            txtPaint.textSize = w * 0.032f
-            c.drawTextOnPath(ringText, orbitPath, 0f, 0f, txtPaint)
-            c.restore()
-
-            val cardW = w * 0.62f
-            val cardH = h * 0.14f
-            val cardRect = android.graphics.RectF(cx - cardW / 2f, cy - cardH / 2f, cx + cardW / 2f, cy + cardH / 2f)
-            bgPaint.color = android.graphics.Color.argb(150, 22, 14, 22)
-            c.drawRoundRect(cardRect, w * 0.04f, w * 0.04f, bgPaint)
-            strokePaint.color = android.graphics.Color.argb(110, 255, 110, 130)
-            strokePaint.strokeWidth = w * 0.004f
-            c.drawRoundRect(cardRect, w * 0.04f, w * 0.04f, strokePaint)
-
-            txtPaint.color = android.graphics.Color.WHITE
-            txtPaint.textSize = fitSingleLineSize(txtPaint, m.title, cardW * 0.85f, w * 0.045f, w * 0.026f)
-            c.drawText(m.title, cx, cy - cardH * 0.08f, txtPaint)
-            txtPaint.color = android.graphics.Color.argb(180, 255, 160, 175)
-            txtPaint.textSize = w * 0.028f
-            c.drawText(m.artist, cx, cy + cardH * 0.24f, txtPaint)
-
-            val scale = 1f + pulse * 0.08f
-            c.save()
-            c.scale(scale, scale, cx, h * 0.72f)
-            txtPaint.color = android.graphics.Color.WHITE
-            txtPaint.textSize = fitSingleLineSize(txtPaint, activeWord, w * 0.86f, w * 0.13f, w * 0.055f)
-            c.drawText(activeWord, cx, h * 0.72f, txtPaint)
-            c.restore()
-        } else if (phase == 1) {
-            c.drawColor(android.graphics.Color.rgb(5, 10, 22))
-            bgPaint.shader = android.graphics.RadialGradient(
-                w * 0.5f, h * 0.5f, w * 0.9f,
-                intArrayOf(android.graphics.Color.argb(130, 24, 98, 210), android.graphics.Color.rgb(5, 10, 22)),
-                null, android.graphics.Shader.TileMode.CLAMP
-            )
-            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
-            bgPaint.shader = null
-
-            txtPaint.color = android.graphics.Color.argb(42, 140, 200, 255)
-            txtPaint.textSize = w * 0.055f
-            val drift = (tMs * 0.04f) % (h * 0.14f)
-            for (row in -1..8) {
-                val y = row * (h * 0.14f) - drift
-                c.drawText(line, w * 0.5f, y, txtPaint)
-            }
-
-            txtPaint.textSize = fitSingleLineSize(txtPaint, activeWord, w * 0.88f, w * 0.15f, w * 0.06f)
-            txtPaint.color = if (wordIdx % 2 == 0) android.graphics.Color.WHITE else android.graphics.Color.rgb(56, 189, 248)
-            c.drawText(activeWord, w * 0.5f, h * 0.50f, txtPaint)
-
-            txtPaint.color = android.graphics.Color.argb(180, 200, 230, 255)
-            txtPaint.textSize = fitSingleLineSize(txtPaint, line, w * 0.84f, w * 0.036f, w * 0.022f)
-            c.drawText(line, w * 0.5f, h * 0.58f, txtPaint)
-        } else {
-            val isRedGrid = prog > 0.68f
-            c.drawColor(if (isRedGrid) android.graphics.Color.rgb(16, 4, 8) else android.graphics.Color.rgb(4, 9, 20))
-            val gridCol = if (isRedGrid) android.graphics.Color.argb(145, 255, 50, 80) else android.graphics.Color.argb(145, 56, 189, 248)
-            strokePaint.color = gridCol
-            strokePaint.strokeWidth = w * 0.003f
-
-            val horizonY = h * 0.50f
-            val scroll = (tMs * 0.0018f) % 1f
-            for (i in 1..10) {
-                val f = ((i + scroll) / 10f)
-                val dy = (f * f) * (h * 0.50f)
-                c.drawLine(0f, horizonY + dy, w.toFloat(), horizonY + dy, strokePaint)
-                c.drawLine(0f, horizonY - dy, w.toFloat(), horizonY - dy, strokePaint)
-            }
-            for (k in -6..6) {
-                val bx = w * 0.5f + k * (w * 0.18f)
-                c.drawLine(w * 0.5f, horizonY, bx, h.toFloat(), strokePaint)
-                c.drawLine(w * 0.5f, horizonY, bx, 0f, strokePaint)
-            }
-
-            txtPaint.color = android.graphics.Color.WHITE
-            txtPaint.textSize = fitSingleLineSize(txtPaint, activeWord, w * 0.88f, w * 0.145f, w * 0.06f)
-            c.drawText(activeWord, w * 0.5f, horizonY + txtPaint.textSize * 0.35f, txtPaint)
         }
 
-        val u = minOf(w, h) / 1080f
-        drawWatermark(c, w, h, u, m.watermark, Color.argb(195, 225, 236, 255), bottomY = h - 32f * u)
+        when (phase) {
+            0, 6 -> {
+                // === CRIMSON ORBIT HUD (Intro & Outro persis video) ===
+                c.drawColor(Color.rgb(8, 2, 4))
+                bgP.shader = RadialGradient(
+                    cx, cy * 0.96f, max(wf, hf) * 0.62f,
+                    intArrayOf(Color.argb(175, 190, 18, 38), Color.argb(70, 95, 8, 22), Color.rgb(8, 2, 4)),
+                    floatArrayOf(0f, 0.48f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                c.drawRect(0f, 0f, wf, hf, bgP)
+                bgP.shader = null
+                drawStars(Color.rgb(255, 185, 195), 42)
+
+                val cardCenterY = cy * 0.96f
+                val ringR = min(wf, hf) * 0.36f
+
+                // Ring radar konsentris tipis + busur putus-putus
+                strokeP.pathEffect = null
+                strokeP.strokeWidth = 1.3f * u
+                strokeP.color = Color.argb(42, 255, 120, 135)
+                c.drawCircle(cx, cardCenterY, ringR * 0.80f, strokeP)
+                c.drawCircle(cx, cardCenterY, ringR * 1.15f, strokeP)
+                c.save()
+                c.rotate(-(tMs * 0.015f) % 360f, cx, cardCenterY)
+                strokeP.color = Color.argb(78, 255, 85, 105)
+                strokeP.pathEffect = DashPathEffect(floatArrayOf(18f * u, 14f * u), 0f)
+                c.drawCircle(cx, cardCenterY, ringR * 1.03f, strokeP)
+                c.restore()
+                strokeP.pathEffect = null
+
+                // Ring teks lirik melingkar berputar mengelilingi kartu 3D
+                val orbitPhrase = (curText.uppercase() + "   •   " + (nextText.ifBlank { m.artist }).uppercase() + "   •   ")
+                val orbitText = orbitPhrase.repeat(3)
+                val orbitPath = Path().apply {
+                    addCircle(cx, cardCenterY, ringR * 0.93f, Path.Direction.CW)
+                }
+                c.save()
+                c.rotate((tMs * 0.024f) % 360f, cx, cardCenterY)
+                txtP.clearShadowLayer()
+                txtP.typeface = sansBold
+                txtP.color = Color.argb(215, 255, 232, 235)
+                txtP.textSize = 18f * u
+                txtP.letterSpacing = 0.22f
+                c.drawTextOnPath(orbitText, orbitPath, 0f, 0f, txtP)
+                c.restore()
+                txtP.letterSpacing = 0f
+
+                // Kata besar merah-putih di belakang atas kartu (THEN WHY / I'M NOT)
+                val topWord = words.take(2).joinToString(" ").uppercase().ifBlank { m.title.uppercase() }
+                val topScale = 1f + pulse * 0.05f
+                c.save()
+                c.scale(topScale, topScale, cx, cardCenterY - ringR * 0.72f)
+                txtP.typeface = sansBold
+                txtP.color = Color.WHITE
+                txtP.setShadowLayer(22f * u, 0f, 0f, Color.rgb(239, 35, 60))
+                txtP.textSize = fitSingleLineSize(txtP, topWord, wf * 0.88f, 92f * u, 36f * u)
+                c.drawText(topWord, cx, cardCenterY - ringR * 0.56f, txtP)
+                c.restore()
+
+                // Kartu Pemutar Kaca 3D Melayang di Tengah (Cover Album + Judul + Bar Putar)
+                val cardW = min(wf * 0.44f, hf * 0.34f).coerceAtLeast(180f * u)
+                val cardH = cardW * 1.24f
+                val tiltDeg = sin(tMs * 0.0015f) * 3.8f
+                val floatY = sin(tMs * 0.0021f) * 6f * u
+                c.save()
+                c.translate(0f, floatY)
+                c.rotate(tiltDeg, cx, cardCenterY)
+
+                val cardRect = RectF(cx - cardW * 0.5f, cardCenterY - cardH * 0.5f, cx + cardW * 0.5f, cardCenterY + cardH * 0.5f)
+                val cardRad = 18f * u
+                bgP.shader = LinearGradient(
+                    cardRect.left, cardRect.top, cardRect.right, cardRect.bottom,
+                    Color.argb(232, 32, 22, 28), Color.argb(238, 14, 12, 18),
+                    Shader.TileMode.CLAMP
+                )
+                bgP.setShadowLayer(24f * u, 0f, 10f * u, Color.argb(180, 0, 0, 0))
+                c.drawRoundRect(cardRect, cardRad, cardRad, bgP)
+                bgP.clearShadowLayer()
+                bgP.shader = null
+
+                strokeP.color = Color.argb(115, 255, 255, 255)
+                strokeP.strokeWidth = 1.4f * u
+                c.drawRoundRect(cardRect, cardRad, cardRad, strokeP)
+
+                // Cover Album di dalam kartu kaca 3D
+                val pad = cardW * 0.075f
+                val artSize = cardW - pad * 2f
+                val artRect = RectF(cardRect.left + pad, cardRect.top + pad, cardRect.right - pad, cardRect.top + pad + artSize * 0.78f)
+                val artClip = Path().apply { addRoundRect(artRect, 12f * u, 12f * u, Path.Direction.CW) }
+                c.save()
+                c.clipPath(artClip)
+                if (cover != null && !cover.isRecycled) {
+                    val bmpRatio = cover.width.toFloat() / cover.height.coerceAtLeast(1).toFloat()
+                    val dstRatio = artRect.width() / artRect.height().coerceAtLeast(1f)
+                    val srcRect = if (bmpRatio > dstRatio) {
+                        val nw = (cover.height * dstRatio).toInt()
+                        val ox = (cover.width - nw) / 2
+                        android.graphics.Rect(ox, 0, ox + nw, cover.height)
+                    } else {
+                        val nh = (cover.width / dstRatio).toInt()
+                        val oy = (cover.height - nh) / 2
+                        android.graphics.Rect(0, oy, cover.width, oy + nh)
+                    }
+                    c.drawBitmap(cover, srcRect, artRect, Paint(Paint.FILTER_BITMAP_FLAG))
+                } else {
+                    bgP.shader = LinearGradient(
+                        artRect.left, artRect.top, artRect.right, artRect.bottom,
+                        Color.rgb(225, 29, 72), Color.rgb(30, 41, 59),
+                        Shader.TileMode.CLAMP
+                    )
+                    c.drawRect(artRect, bgP)
+                    bgP.shader = null
+                }
+                c.restore()
+
+                // Judul & Artis di kartu kaca
+                val metaY = artRect.bottom + cardH * 0.085f
+                txtP.clearShadowLayer()
+                txtP.textAlign = Paint.Align.LEFT
+                txtP.color = Color.WHITE
+                txtP.textSize = 13.5f * u
+                val shortTitle = TextUtils.ellipsize(m.title, txtP, artRect.width() * 0.85f, TextUtils.TruncateAt.END).toString()
+                c.drawText(shortTitle, artRect.left, metaY, txtP)
+
+                txtP.typeface = sansMed
+                txtP.color = Color.argb(170, 226, 232, 240)
+                txtP.textSize = 10.5f * u
+                val shortArtist = TextUtils.ellipsize(m.artist, txtP, artRect.width() * 0.85f, TextUtils.TruncateAt.END).toString()
+                c.drawText(shortArtist, artRect.left, metaY + 14f * u, txtP)
+
+                // Mini progress bar di kartu
+                val barY = metaY + 26f * u
+                bgP.color = Color.argb(65, 255, 255, 255)
+                c.drawRoundRect(RectF(artRect.left, barY, artRect.right, barY + 3f * u), 2f * u, 2f * u, bgP)
+                bgP.color = Color.WHITE
+                c.drawRoundRect(RectF(artRect.left, barY, artRect.left + artRect.width() * (0.25f + 0.65f * prog), barY + 3f * u), 2f * u, 2f * u, bgP)
+
+                // Ikon kontrol mini (||) di bawah bar
+                val ctrlY = barY + 18f * u
+                bgP.color = Color.WHITE
+                c.drawRect(cx - 4.5f * u, ctrlY - 6f * u, cx - 1.5f * u, ctrlY + 6f * u, bgP)
+                c.drawRect(cx + 1.5f * u, ctrlY - 6f * u, cx + 4.5f * u, ctrlY + 6f * u, bgP)
+                c.restore()
+
+                // Kata Impact Besar di Depan Bagian Bawah Kartu (CAN'T / YOU? / IT)
+                val frontScale = 1f + pulse * 0.10f
+                c.save()
+                c.scale(frontScale, frontScale, cx, cardCenterY + cardH * 0.48f)
+                txtP.textAlign = Paint.Align.CENTER
+                txtP.typeface = sansBold
+                txtP.color = Color.WHITE
+                txtP.setShadowLayer(26f * u, 0f, 0f, Color.rgb(225, 29, 72))
+                txtP.textSize = fitSingleLineSize(txtP, activeWord, wf * 0.86f, 108f * u, 44f * u)
+                c.drawText(activeWord, cx, cardCenterY + cardH * 0.56f, txtP)
+                c.restore()
+                txtP.clearShadowLayer()
+            }
+
+            1, 3 -> {
+                // === KINETIC BLUE FLOAT (Biru-hitam + 2 marquee ticker + kata putih & electric cyan) ===
+                c.drawColor(Color.rgb(3, 8, 20))
+                bgP.shader = RadialGradient(
+                    cx, cy, max(wf, hf) * 0.65f,
+                    intArrayOf(Color.argb(120, 14, 78, 175), Color.rgb(3, 8, 20)),
+                    null, Shader.TileMode.CLAMP
+                )
+                c.drawRect(0f, 0f, wf, hf, bgP)
+                bgP.shader = null
+                drawStars(Color.rgb(186, 230, 253), 48)
+
+                // Ring HUD tipis di latar
+                strokeP.color = Color.argb(26, 56, 189, 248)
+                strokeP.strokeWidth = 1.2f * u
+                c.drawCircle(cx, cy, min(wf, hf) * 0.34f, strokeP)
+                c.drawCircle(cx, cy, min(wf, hf) * 0.50f, strokeP)
+
+                // 2 baris marquee ticker horizontal di latar (atas & bawah)
+                val tickerBase = listOf(prevText, curText, nextText).filter { it.isNotBlank() }.joinToString("  •  ").ifBlank { m.title }
+                val tickerStr = ("$tickerBase  •  ").repeat(4)
+                txtP.clearShadowLayer()
+                txtP.typeface = sansMed
+                txtP.textAlign = Paint.Align.LEFT
+                txtP.textSize = 20f * u
+                txtP.color = Color.argb(58, 125, 211, 252)
+                val tickerW = txtP.measureText("$tickerBase  •  ").coerceAtLeast(220f * u)
+                val shift1 = -((tMs * 0.055f) % tickerW)
+                val shift2 = -tickerW + ((tMs * 0.048f) % tickerW)
+                c.drawText(tickerStr, shift1, hf * 0.34f, txtP)
+                c.drawText(tickerStr, shift2, hf * 0.68f, txtP)
+
+                // Baris lirik melayang terpisah (putih + electric cyan #38BDF8 dengan glow)
+                val chunks = if (words.size <= 2) {
+                    listOf(curText)
+                } else if (words.size <= 4) {
+                    listOf(words.take(2).joinToString(" "), words.drop(2).joinToString(" "))
+                } else {
+                    val c1 = words.take(2).joinToString(" ")
+                    val c2 = words.drop(2).take(2).joinToString(" ")
+                    val c3 = words.drop(4).joinToString(" ")
+                    listOf(c1, c2, c3).filter { it.isNotBlank() }
+                }
+
+                txtP.typeface = sansBold
+                txtP.textAlign = Paint.Align.CENTER
+                val lineSpacing = 74f * u
+                val startY = cy - ((chunks.size - 1) * lineSpacing) * 0.5f + 16f * u
+                chunks.forEachIndexed { idx, chunk ->
+                    val xShift = when (idx % 3) {
+                        0 -> -wf * 0.06f
+                        1 -> wf * 0.05f
+                        else -> 0f
+                    }
+                    val bobY = sin(tMs * 0.003f + idx * 1.3f) * 5f * u
+                    val isCyan = (idx + wordIdx) % 2 == 1
+                    txtP.textSize = fitSingleLineSize(txtP, chunk, wf * 0.78f, 64f * u, 30f * u)
+                    txtP.color = if (isCyan) Color.rgb(56, 189, 248) else Color.WHITE
+                    txtP.setShadowLayer(
+                        20f * u, 0f, 0f,
+                        if (isCyan) Color.argb(210, 56, 189, 248) else Color.argb(135, 186, 230, 253)
+                    )
+                    c.drawText(chunk, cx + xShift, startY + idx * lineSpacing + bobY, txtP)
+                }
+                txtP.clearShadowLayer()
+
+                // Garis progress tipis minimalis di bawah
+                val pBarW = wf * 0.28f
+                val pBarY = hf * 0.87f
+                bgP.color = Color.argb(60, 255, 255, 255)
+                c.drawRoundRect(RectF(cx - pBarW * 0.5f, pBarY, cx + pBarW * 0.5f, pBarY + 2.5f * u), 2f * u, 2f * u, bgP)
+                bgP.color = Color.rgb(56, 189, 248)
+                c.drawRoundRect(RectF(cx - pBarW * 0.5f, pBarY, cx - pBarW * 0.5f + pBarW * prog, pBarY + 2.5f * u), 2f * u, 2f * u, bgP)
+            }
+
+            2, 4 -> {
+                // === 3D PERSPECTIVE GRID (Biru di Fase 2, Flash Merah di Fase 4) ===
+                val isRed = (phase == 4)
+                c.drawColor(if (isRed) Color.rgb(16, 3, 7) else Color.rgb(4, 7, 15))
+                if (isRed) {
+                    bgP.shader = RadialGradient(
+                        cx, hf * 0.45f, wf * 0.75f,
+                        intArrayOf(Color.argb(145, 220, 38, 38), Color.rgb(16, 3, 7)),
+                        null, Shader.TileMode.CLAMP
+                    )
+                    c.drawRect(0f, 0f, wf, hf, bgP)
+                    bgP.shader = null
+                }
+                drawStars(if (isRed) Color.rgb(255, 190, 200) else Color.WHITE, 46)
+
+                val horizonY = hf * 0.56f
+                val gridScroll = (tMs * 0.0019f) % 1f
+                strokeP.strokeWidth = 1.4f * u
+                val baseR = if (isRed) 255 else 148
+                val baseG = if (isRed) 65 else 197
+                val baseB = if (isRed) 90 else 255
+
+                // Garis horizontal lantai perspektif
+                for (i in 0..11) {
+                    val f = ((i + gridScroll) / 11f).coerceIn(0f, 1f)
+                    val dy = (f * f) * (hf - horizonY)
+                    strokeP.color = Color.argb((30 + f * 155f).toInt().coerceIn(25, 190), baseR, baseG, baseB)
+                    c.drawLine(0f, horizonY + dy, wf, horizonY + dy, strokeP)
+                }
+                // Garis vertikal menjauh ke titik hilang cakrawala
+                strokeP.color = Color.argb(110, baseR, baseG, baseB)
+                for (k in -8..8) {
+                    val botX = cx + k * (wf * 0.15f)
+                    c.drawLine(cx, horizonY, botX, hf, strokeP)
+                }
+
+                // Teks besar glowing + jejak echo/ghost berlapis (SITTING / PICKING THE)
+                val gridLabel = activePair
+                txtP.typeface = sansBold
+                txtP.textAlign = Paint.Align.CENTER
+                val baseSize = fitSingleLineSize(txtP, gridLabel, wf * 0.86f, 94f * u, 38f * u)
+                val textY = horizonY - 14f * u
+                val echoLift = (1f - lineProg) * 18f * u + pulse * 8f * u
+
+                // Ghost echo atas & bawah
+                txtP.clearShadowLayer()
+                txtP.textSize = baseSize
+                txtP.color = Color.argb(46, 255, 255, 255)
+                c.drawText(gridLabel, cx, textY - echoLift - 12f * u, txtP)
+                txtP.color = Color.argb(28, 255, 255, 255)
+                c.drawText(gridLabel, cx, textY + echoLift + 10f * u, txtP)
+
+                // Teks utama putih bercahaya tajam
+                txtP.color = Color.WHITE
+                txtP.setShadowLayer(24f * u, 0f, 0f, if (isRed) Color.rgb(244, 63, 94) else Color.argb(215, 224, 242, 254))
+                c.drawText(gridLabel, cx, textY, txtP)
+                txtP.clearShadowLayer()
+            }
+
+            else -> {
+                // === FASE 5: BEAT-DROP MINIMALIS HITAM-PUTIH ===
+                c.drawColor(Color.BLACK)
+                val subProg = ((prog - 0.78f) / 0.07f).coerceIn(0f, 1f)
+                if (subProg < 0.22f) {
+                    val flashA = ((1f - subProg / 0.22f) * 190f).toInt().coerceIn(0, 190)
+                    bgP.shader = RadialGradient(
+                        cx, cy, min(wf, hf) * 0.35f,
+                        intArrayOf(Color.argb(flashA, 255, 45, 70), Color.TRANSPARENT),
+                        null, Shader.TileMode.CLAMP
+                    )
+                    c.drawCircle(cx, cy, min(wf, hf) * 0.35f, bgP)
+                    bgP.shader = null
+                }
+
+                val minText = activePair.lowercase()
+                val popScale = 0.92f + pulse * 0.08f
+                c.save()
+                c.scale(popScale, popScale, cx, cy)
+                txtP.typeface = sansBold
+                txtP.textAlign = Paint.Align.CENTER
+                txtP.color = Color.WHITE
+                txtP.setShadowLayer(22f * u, 0f, 0f, Color.argb(180, 255, 255, 255))
+                txtP.textSize = fitSingleLineSize(txtP, minText, wf * 0.84f, 84f * u, 36f * u)
+                c.drawText(minText, cx, cy + txtP.textSize * 0.32f, txtP)
+                c.restore()
+                txtP.clearShadowLayer()
+            }
+        }
+
+        // Watermark kecil bersih di bawah tengah
+        val wmText = m.watermark.ifBlank { "Vortex Music" }
+        txtP.clearShadowLayer()
+        txtP.typeface = sansMed
+        txtP.textAlign = Paint.Align.LEFT
+        txtP.textSize = 14f * u
+        txtP.color = Color.argb(185, 241, 245, 249)
+        val wmW = txtP.measureText(wmText)
+        val iconS = if (logo != null) 16f * u else 0f
+        val gap = if (logo != null) 6f * u else 0f
+        val totalW = iconS + gap + wmW
+        val sx = cx - totalW * 0.5f
+        val sy = hf * 0.955f
+        logo?.let {
+            c.drawBitmap(it, null, RectF(sx, sy - iconS * 0.5f, sx + iconS, sy + iconS * 0.5f), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = 210 })
+        }
+        c.drawText(wmText, sx + iconS + gap, sy + txtP.textSize * 0.34f, txtP)
     }
 
 }

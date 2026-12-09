@@ -76,6 +76,7 @@ class MotionParams(
         const val CRT_REPEAT = 11
         const val POSTER_TYPE = 12
         const val CONCERT_CAPTION = 13
+        const val CYBER_ORBIT_HUD = 14
     }
 }
 
@@ -163,7 +164,7 @@ class MotionPainter(private val ctx: Context) {
 
     fun draw(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, totalMs: Long, a: MotionAssets, m: MotionParams) {
         if (m.style == MotionStyle.CODE) {
-            drawCodeCanvas(c, w, h, tMs, durMs, startMs, m)
+            drawCodeCanvas(c, w, h, tMs, durMs, startMs, m, a.cover)
             return
         }
         prepare(w, h, a, m.blur)
@@ -2834,8 +2835,8 @@ class MotionPainter(private val ctx: Context) {
         c.drawText(wmText, wmStartX + (if (logo != null) wmIconS + wmGap else 0f), wmY + tp.textSize * 0.34f, tp)
     }
 
-    private fun drawCodeCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams) {
-        if (cinemaThemes.draw(c, w, h, tMs, durMs, startMs, m)) return
+    private fun drawCodeCanvas(c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams, cover: Bitmap? = null) {
+        if (cinemaThemes.draw(c, w, h, tMs, durMs, startMs, m, cover)) return
         if (m.codeTheme == MotionParams.JS_LIVE_TYPING) {
             drawJsLiveTypingCanvas(c, w, h, tMs, durMs, startMs, m)
             return

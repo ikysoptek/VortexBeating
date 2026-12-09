@@ -24,10 +24,10 @@ sealed class Screens(
     )
 
     object Search : Screens(
-        titleId = R.string.search,
-        iconIdInactive = R.drawable.search,
+        titleId = R.string.explore,
+        iconIdInactive = R.drawable.explore_outlined,
         iconIdActive = R.drawable.search,
-        route = "search_input"
+        route = "explore"
     )
 
     object Library : Screens(

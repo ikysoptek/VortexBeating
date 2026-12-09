@@ -389,7 +389,7 @@ fun BottomSheetPlayer(
                 withContext(Dispatchers.IO) {
                     val request = ImageRequest.Builder(context)
                         .data(resolvedThumb)
-                        .size(360, 360)
+                        .size(720, 720)
                         .allowHardware(false)
                         .memoryCacheKey("gradient_${currentMetadata.id}")
                         .build()
@@ -737,15 +737,15 @@ fun BottomSheetPlayer(
                                     AsyncImage(
                                         model = ImageRequest.Builder(context)
                                             .data(thumbnailUrl)
-                                            .size(360, 360)
+                                            .size(720, 720)
                                             .allowHardware(false)
                                             .build(),
                                         contentDescription = null,
                                         contentScale = ContentScale.Crop,
-                                        colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.85f) }),
+                                        colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.95f) }),
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .blur(if (useDarkTheme) 42.dp else 32.dp)
+                                            .blur(if (useDarkTheme) 6.dp else 4.dp)
                                     )
                                     Box(
                                         modifier = Modifier
@@ -753,9 +753,9 @@ fun BottomSheetPlayer(
                                             .background(
                                                 Brush.verticalGradient(
                                                     colors = listOf(
-                                                        Color.Black.copy(alpha = 0.36f),
-                                                        Color.Black.copy(alpha = 0.54f),
-                                                        Color(0xFF07080A).copy(alpha = 0.80f)
+                                                        Color.Black.copy(alpha = 0.30f),
+                                                        Color.Black.copy(alpha = 0.42f),
+                                                        Color(0xFF07080A).copy(alpha = 0.62f)
                                                     )
                                                 )
                                             )
@@ -1622,7 +1622,7 @@ fun BottomSheetPlayer(
 
             Spacer(Modifier.height(14.dp))
 
-            // 5. Bagian Paling Bawah: Bar Kapsul Kaca Gelap dengan 3 Tab Rapi ("Waktu tidur" | "Lirik" | "Antrean")
+            // 5. Bagian Paling Bawah: Bar Kapsul Kaca dengan 3 Tab Ikon di Atas Teks ("Waktu tidur" | "Lirik" | "Antrean")
             val isSleepTimerActive = playerConnection.service.sleepTimer.isActive
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1630,69 +1630,93 @@ fun BottomSheetPlayer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = PlayerHorizontalPadding)
-                    .clip(CircleShape)
-                    .background(Color(0xFF0E111A).copy(alpha = 0.78f), CircleShape)
-                    .border(0.9.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(Color(0xFF141720).copy(alpha = 0.68f), RoundedCornerShape(30.dp))
+                    .border(0.8.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(30.dp))
                     .padding(4.dp)
             ) {
                 // Tab 1: Waktu tidur
-                Box(
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(38.dp)
-                        .clip(CircleShape)
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(26.dp))
                         .background(
                             if (isSleepTimerActive) Color.White.copy(alpha = 0.18f) else Color.Transparent,
-                            CircleShape
+                            RoundedCornerShape(26.dp)
                         )
                         .clickable { showSleepTimerDialog = true },
-                    contentAlignment = Alignment.Center
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
+                    Icon(
+                        painter = painterResource(R.drawable.bedtime),
+                        contentDescription = "Waktu tidur",
+                        tint = if (isSleepTimerActive) Color.White else Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.height(3.dp))
                     Text(
                         text = "Waktu tidur",
-                        fontSize = 12.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = if (isSleepTimerActive) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSleepTimerActive) Color.White else Color.White.copy(alpha = 0.72f),
+                        color = if (isSleepTimerActive) Color.White else Color.White.copy(alpha = 0.85f),
                         maxLines = 1
                     )
                 }
 
                 // Tab 2: Lirik
-                Box(
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(38.dp)
-                        .clip(CircleShape)
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(26.dp))
                         .background(
-                            if (showInlineLyrics) Color.White else Color.Transparent,
-                            CircleShape
+                            if (showInlineLyrics) Color.White.copy(alpha = 0.22f) else Color.Transparent,
+                            RoundedCornerShape(26.dp)
                         )
                         .clickable { onShowInlineLyricsChange(!showInlineLyrics) },
-                    contentAlignment = Alignment.Center
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
+                    Icon(
+                        painter = painterResource(R.drawable.lyrics),
+                        contentDescription = "Lirik",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.height(3.dp))
                     Text(
                         text = "Lirik",
-                        fontSize = 12.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = if (showInlineLyrics) FontWeight.Bold else FontWeight.Medium,
-                        color = if (showInlineLyrics) Color(0xFF080A0F) else Color.White.copy(alpha = 0.72f),
+                        color = Color.White,
                         maxLines = 1
                     )
                 }
 
                 // Tab 3: Antrean
-                Box(
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(38.dp)
-                        .clip(CircleShape)
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(26.dp))
                         .clickable { queueSheetState.expandSoft() },
-                    contentAlignment = Alignment.Center
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
+                    Icon(
+                        painter = painterResource(R.drawable.queue_music),
+                        contentDescription = "Antrean",
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.height(3.dp))
                     Text(
                         text = "Antrean",
-                        fontSize = 12.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.72f),
+                        color = Color.White.copy(alpha = 0.85f),
                         maxLines = 1
                     )
                 }

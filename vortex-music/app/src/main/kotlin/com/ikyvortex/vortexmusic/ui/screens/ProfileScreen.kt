@@ -346,6 +346,7 @@ fun ProfileScreen(
 
     val effectiveStreakDays = streakState.currentStreak
     val levelSpec = journeyState.levelSpec
+    val dailyMissionsState by MusicJourneyManager.dailyMissions.collectAsState()
     val (periodSeconds, periodSongs) = remember(journeyState, selectedPeriod) {
         journeyState.summaryForPeriod(selectedPeriod)
     }
@@ -897,6 +898,15 @@ fun ProfileScreen(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                DailyMissionsSectionCard(
+                    missionsState = dailyMissionsState,
+                    level = levelSpec.level,
+                    levelTitle = levelSpec.title,
+                    onOpenLevels = { showLevelModal = true }
+                )
             }
 
             item(key = "profile_records_row") {
@@ -3863,5 +3873,214 @@ private fun QuickToolItemRow(
             tint = com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF989EA9L),
             modifier = Modifier.size(18.dp)
         )
+    }
+}
+
+
+@Composable
+private fun DailyMissionsSectionCard(
+    missionsState: com.ikyvortex.vortexmusic.streak.DailyMissionsState,
+    level: Int,
+    levelTitle: String,
+    onOpenLevels: () -> Unit,
+) {
+    val completedCount = missionsState.missions.count { it.claimed }
+    val totalCount = missionsState.missions.size.coerceAtLeast(1)
+    val cardShape = RoundedCornerShape(22.dp)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF15171D), Color(0xFF0E1015))
+                ),
+                cardShape
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.12f), cardShape)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Misi Harian • Level $level",
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "$levelTitle • +${missionsState.todayXpEarned} XP hari ini",
+                    color = Color(0xFF9CA3AF),
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.08f), CircleShape)
+                    .border(0.8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                    .padding(horizontal = 11.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = "$completedCount/$totalCount",
+                    color = Color.White,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        missionsState.missions.forEach { mission ->
+            val done = mission.claimed
+            val frac = (mission.progress.toFloat() / mission.target.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+            val mShape = RoundedCornerShape(16.dp)
+            val mBg = if (done) Color(0xFF0D2318) else Color(0xFF1A1C23)
+            val mBorder = if (done) Color(0xFF22C55E).copy(alpha = 0.50f) else Color.White.copy(alpha = 0.08f)
+            val mIconRes = when (mission.type) {
+                com.ikyvortex.vortexmusic.streak.DailyMissionType.PLAY_SONGS -> R.drawable.music_note
+                com.ikyvortex.vortexmusic.streak.DailyMissionType.LISTEN_MINUTES -> R.drawable.history
+                com.ikyvortex.vortexmusic.streak.DailyMissionType.OPEN_LYRICS -> R.drawable.lyrics
+                com.ikyvortex.vortexmusic.streak.DailyMissionType.LIKE_SONG -> R.drawable.favorite
+                com.ikyvortex.vortexmusic.streak.DailyMissionType.VISIT_EXPLORE -> R.drawable.search
+                com.ikyvortex.vortexmusic.streak.DailyMissionType.OPEN_STUDIO -> R.drawable.grid_view
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(mShape)
+                    .background(mBg, mShape)
+                    .border(1.dp, mBorder, mShape)
+                    .padding(horizontal = 13.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(if (done) Color(0xFF22C55E) else Color.White.copy(alpha = 0.09f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (done) {
+                            Text(
+                                text = "✓",
+                                color = Color(0xFF05180B),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(mIconRes),
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.88f),
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = mission.title,
+                            color = Color.White,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = mission.description,
+                            color = Color(0xFF9CA3AF),
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (done) Color(0xFF22C55E) else Color.White.copy(alpha = 0.08f))
+                            .border(0.8.dp, if (done) Color.Transparent else Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = if (done) "✓ +${mission.xpReward} XP" else "+${mission.xpReward} XP",
+                            color = if (done) Color(0xFF05180B) else Color.White,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.09f))
+                ) {
+                    if (frac > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(frac)
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(if (done) Color(0xFF22C55E) else Color.White)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Text(
+                        text = "${mission.progress}/${mission.target}",
+                        color = if (done) Color(0xFF86EFAC) else Color(0xFF9CA3AF),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (missionsState.bonusClaimed) "★ Bonus Semua Misi Diterima (+${missionsState.bonusXp} XP)" else "★ Bonus Semua Misi (+${missionsState.bonusXp} XP)",
+                color = if (missionsState.bonusClaimed) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Cek Lv 1–10 >",
+                color = Color(0xFF94A3B8),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clickable { onOpenLevels() }
+            )
+        }
     }
 }

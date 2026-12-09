@@ -2278,6 +2278,12 @@ class MusicService :
                 database.query {
                     update(song)
                     syncUtils.likeSong(song)
+                    if (song.liked) {
+                        com.ikyvortex.vortexmusic.streak.MusicJourneyManager.recordDailyMissionProgress(
+                            this@MusicService,
+                            com.ikyvortex.vortexmusic.streak.DailyMissionType.LIKE_SONG
+                        )
+                    }
 
                     if (dataStore.get(AutoDownloadOnLikeKey, false) && song.liked) {
                         val downloadRequest =

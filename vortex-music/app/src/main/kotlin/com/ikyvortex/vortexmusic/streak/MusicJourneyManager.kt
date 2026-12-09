@@ -39,6 +39,36 @@ import java.time.YearMonth
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
+
+enum class DailyMissionType {
+    PLAY_SONGS,
+    LISTEN_MINUTES,
+    OPEN_LYRICS,
+    LIKE_SONG,
+    VISIT_EXPLORE,
+    OPEN_STUDIO,
+}
+
+data class DailyMissionItem(
+    val id: String,
+    val type: DailyMissionType,
+    val title: String,
+    val description: String,
+    val target: Int,
+    val progress: Int,
+    val xpReward: Int,
+    val claimed: Boolean,
+)
+
+data class DailyMissionsState(
+    val epochDay: Long = 0L,
+    val missions: List<DailyMissionItem> = emptyList(),
+    val bonusClaimed: Boolean = false,
+    val todayXpEarned: Int = 0,
+    val todayListeningSeconds: Long = 0L,
+    val bonusXp: Int = 60,
+)
+
 data class ListenerLevelSpec(
     val level: Int,
     val title: String,
@@ -215,7 +245,10 @@ object MusicJourneyManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val initialized = AtomicBoolean(false)
 
+    private const val DAILY_MISSIONS_FILENAME = "daily_missions_v1.json"
     private val _state = MutableStateFlow(MusicJourneyState())
+    private val _dailyMissions = MutableStateFlow(DailyMissionsState())
+    val dailyMissions: StateFlow<DailyMissionsState> = _dailyMissions.asStateFlow()
     val state: StateFlow<MusicJourneyState> = _state.asStateFlow()
 
     private val _levelUpEvent = MutableSharedFlow<Pair<Int, Int>>(extraBufferCapacity = 10)
@@ -290,6 +323,7 @@ object MusicJourneyManager {
             level = if (isDev) DEV_MAX_LEVEL else base.level,
         )
         _state.value = synced
+        loadOrCreateDailyMissions(appContext)
         persistState(appContext, synced)
         synced
     }
@@ -410,6 +444,7 @@ object MusicJourneyManager {
             }
             _state.value = updated
             persistState(appContext, updated)
+            applyDailySongProgressInternal(appContext, addSeconds)
         }
     }
 
@@ -798,4 +833,221 @@ object MusicJourneyManager {
             weekdaySeconds = if (parsedWeekdays.size == 7) parsedWeekdays else List(7) { 0L },
         )
     }.getOrNull()
+
+    private data class MissionTemplate(
+        val id: String,
+        val type: DailyMissionType,
+        val title: String,
+        val description: String,
+        val target: Int,
+        val xpReward: Int,
+    )
+
+    private val missionPool = listOf(
+        MissionTemplate("play_2", DailyMissionType.PLAY_SONGS, "Putar 2 Lagu", "Putar 2 lagu hari ini (min. 30 dtk)", 2, 55),
+        MissionTemplate("play_3", DailyMissionType.PLAY_SONGS, "Putar 3 Lagu", "Putar 3 lagu hari ini (min. 30 dtk)", 3, 75),
+        MissionTemplate("play_5", DailyMissionType.PLAY_SONGS, "Putar 5 Lagu", "Putar 5 lagu hari ini (min. 30 dtk)", 5, 90),
+        MissionTemplate("listen_3", DailyMissionType.LISTEN_MINUTES, "Dengar 3 Menit", "Dengarkan musik selama 3 menit hari ini", 3, 55),
+        MissionTemplate("listen_5", DailyMissionType.LISTEN_MINUTES, "Dengar 5 Menit", "Dengarkan musik selama 5 menit hari ini", 5, 75),
+        MissionTemplate("listen_10", DailyMissionType.LISTEN_MINUTES, "Dengar 10 Menit", "Dengarkan musik selama 10 menit hari ini", 10, 90),
+        MissionTemplate("listen_15", DailyMissionType.LISTEN_MINUTES, "Dengar 15 Menit", "Nikmati musik 15 menit tanpa henti", 15, 95),
+        MissionTemplate("lyrics_1", DailyMissionType.OPEN_LYRICS, "Baca 1 Lirik Lagu", "Buka tampilan lirik saat memutar lagu", 1, 80),
+        MissionTemplate("like_1", DailyMissionType.LIKE_SONG, "Favoritkan 1 Lagu", "Sukai 1 lagu kesukaanmu hari ini", 1, 90),
+        MissionTemplate("explore_1", DailyMissionType.VISIT_EXPLORE, "Jelajah Explore", "Buka tab Explore untuk temukan musik", 1, 50),
+        MissionTemplate("studio_1", DailyMissionType.OPEN_STUDIO, "Karya di Studio", "Buka Code Studio atau Motion Studio", 1, 85),
+    )
+
+    private fun generateRandomDailyMissions(epochDay: Long): DailyMissionsState {
+        val rng = java.util.Random(epochDay * 7919L + 104729L)
+        val byType = missionPool.groupBy { it.type }
+        val chosen = mutableListOf<DailyMissionItem>()
+
+        val coreTypes = listOf(DailyMissionType.PLAY_SONGS, DailyMissionType.LISTEN_MINUTES).shuffled(rng)
+        val otherTypes = (DailyMissionType.values().toList() - coreTypes.toSet()).shuffled(rng)
+        val orderedTypes = listOf(coreTypes.first()) + (listOf(coreTypes.last()) + otherTypes).shuffled(rng)
+
+        for (t in orderedTypes) {
+            if (chosen.size >= 4) break
+            val candidates = byType[t].orEmpty()
+            if (candidates.isNotEmpty()) {
+                val pick = candidates[rng.nextInt(candidates.size)]
+                chosen.add(
+                    DailyMissionItem(
+                        id = "${pick.id}_$epochDay",
+                        type = pick.type,
+                        title = pick.title,
+                        description = pick.description,
+                        target = pick.target,
+                        progress = 0,
+                        xpReward = pick.xpReward,
+                        claimed = false,
+                    )
+                )
+            }
+        }
+        return DailyMissionsState(epochDay = epochDay, missions = chosen)
+    }
+
+    private fun loadOrCreateDailyMissions(context: Context): DailyMissionsState {
+        val today = LocalDate.now().toEpochDay()
+        val file = File(context.filesDir, DAILY_MISSIONS_FILENAME)
+        val loaded = if (file.exists()) {
+            runCatching { parseDailyMissionsJson(file.readText()) }.getOrNull()
+        } else null
+        val active = if (loaded != null && loaded.epochDay == today && loaded.missions.isNotEmpty()) {
+            loaded
+        } else {
+            generateRandomDailyMissions(today)
+        }
+        _dailyMissions.value = active
+        persistDailyMissions(context, active)
+        return active
+    }
+
+    private fun persistDailyMissions(context: Context, state: DailyMissionsState) {
+        runCatching {
+            val arr = JSONArray()
+            state.missions.forEach { item ->
+                arr.put(JSONObject().apply {
+                    put("id", item.id)
+                    put("type", item.type.name)
+                    put("title", item.title)
+                    put("description", item.description)
+                    put("target", item.target)
+                    put("progress", item.progress)
+                    put("xpReward", item.xpReward)
+                    put("claimed", item.claimed)
+                })
+            }
+            val root = JSONObject().apply {
+                put("epochDay", state.epochDay)
+                put("bonusClaimed", state.bonusClaimed)
+                put("todayXpEarned", state.todayXpEarned)
+                put("todayListeningSeconds", state.todayListeningSeconds)
+                put("bonusXp", state.bonusXp)
+                put("missions", arr)
+            }
+            File(context.filesDir, DAILY_MISSIONS_FILENAME).writeText(root.toString())
+        }
+    }
+
+    private fun parseDailyMissionsJson(raw: String): DailyMissionsState? = runCatching {
+        val obj = JSONObject(raw)
+        val epochDay = obj.optLong("epochDay", 0L)
+        val arr = obj.optJSONArray("missions") ?: return@runCatching null
+        val list = mutableListOf<DailyMissionItem>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val type = runCatching { DailyMissionType.valueOf(o.optString("type")) }.getOrNull() ?: continue
+            list.add(
+                DailyMissionItem(
+                    id = o.optString("id"),
+                    type = type,
+                    title = o.optString("title"),
+                    description = o.optString("description"),
+                    target = o.optInt("target", 1).coerceAtLeast(1),
+                    progress = o.optInt("progress", 0).coerceAtLeast(0),
+                    xpReward = o.optInt("xpReward", 60).coerceAtLeast(10),
+                    claimed = o.optBoolean("claimed", false),
+                )
+            )
+        }
+        DailyMissionsState(
+            epochDay = epochDay,
+            missions = list,
+            bonusClaimed = obj.optBoolean("bonusClaimed", false),
+            todayXpEarned = obj.optInt("todayXpEarned", 0),
+            todayListeningSeconds = obj.optLong("todayListeningSeconds", 0L),
+            bonusXp = obj.optInt("bonusXp", 60),
+        )
+    }.getOrNull()
+
+    private suspend fun applyDailySongProgressInternal(appContext: Context, addSeconds: Long) {
+        val cur = loadOrCreateDailyMissions(appContext)
+        val newListenSec = cur.todayListeningSeconds + addSeconds
+        val newListenMin = (newListenSec / 60L).toInt()
+        var xpToAdd = 0
+        val updatedMissions = cur.missions.map { m ->
+            when (m.type) {
+                DailyMissionType.PLAY_SONGS -> {
+                    val np = (m.progress + 1).coerceAtMost(m.target)
+                    val done = np >= m.target
+                    if (done && !m.claimed) xpToAdd += m.xpReward
+                    m.copy(progress = np, claimed = m.claimed || done)
+                }
+                DailyMissionType.LISTEN_MINUTES -> {
+                    val np = maxOf(m.progress, newListenMin).coerceAtMost(m.target)
+                    val done = np >= m.target
+                    if (done && !m.claimed) xpToAdd += m.xpReward
+                    m.copy(progress = np, claimed = m.claimed || done)
+                }
+                else -> m
+            }
+        }
+        val allDone = updatedMissions.isNotEmpty() && updatedMissions.all { it.claimed }
+        var bonusGranted = cur.bonusClaimed
+        if (allDone && !bonusGranted) {
+            xpToAdd += cur.bonusXp
+            bonusGranted = true
+        }
+        val nextMissionsState = cur.copy(
+            missions = updatedMissions,
+            bonusClaimed = bonusGranted,
+            todayXpEarned = cur.todayXpEarned + xpToAdd,
+            todayListeningSeconds = newListenSec,
+        )
+        _dailyMissions.value = nextMissionsState
+        persistDailyMissions(appContext, nextMissionsState)
+        if (xpToAdd > 0) grantMissionXp(appContext, xpToAdd)
+    }
+
+    fun recordDailyMissionProgress(context: Context, type: DailyMissionType, delta: Int = 1) {
+        val appContext = context.applicationContext
+        scope.launch {
+            if (!initialized.get()) {
+                initialized.set(true)
+                loadState(appContext)
+            }
+            val cur = loadOrCreateDailyMissions(appContext)
+            var xpToAdd = 0
+            var changed = false
+            val updatedMissions = cur.missions.map { m ->
+                if (m.type == type && !m.claimed) {
+                    val np = (m.progress + delta).coerceAtMost(m.target)
+                    if (np != m.progress) changed = true
+                    val done = np >= m.target
+                    if (done) xpToAdd += m.xpReward
+                    m.copy(progress = np, claimed = done)
+                } else m
+            }
+            if (!changed && xpToAdd == 0) return@launch
+            val allDone = updatedMissions.isNotEmpty() && updatedMissions.all { it.claimed }
+            var bonusGranted = cur.bonusClaimed
+            if (allDone && !bonusGranted) {
+                xpToAdd += cur.bonusXp
+                bonusGranted = true
+            }
+            val nextState = cur.copy(
+                missions = updatedMissions,
+                bonusClaimed = bonusGranted,
+                todayXpEarned = cur.todayXpEarned + xpToAdd,
+            )
+            _dailyMissions.value = nextState
+            persistDailyMissions(appContext, nextState)
+            if (xpToAdd > 0) grantMissionXp(appContext, xpToAdd)
+        }
+    }
+
+    private suspend fun grantMissionXp(appContext: Context, xpToAdd: Int) {
+        val current = _state.value
+        val newXp = current.xp + xpToAdd
+        val newSpec = resolveLevelSpec(newXp, null)
+        val updated = current.copy(xp = newXp, level = maxOf(current.level, newSpec.level))
+        if (updated.level > current.level) {
+            _levelUpEvent.tryEmit(current.level to updated.level)
+        }
+        _state.value = updated
+        persistState(appContext, updated)
+    }
+
 }

@@ -36,7 +36,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -102,8 +104,22 @@ fun ExploreScreen(
     val chartsPage by chartsViewModel.chartsPage.collectAsState()
     val isChartsLoading by chartsViewModel.isLoading.collectAsState()
     val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    BackHandler {
+        if (!navController.popBackStack(Screens.Home.route, inclusive = false)) {
+            navController.navigate(Screens.Home.route) {
+                popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
+        com.ikyvortex.vortexmusic.streak.MusicJourneyManager.recordDailyMissionProgress(
+            context,
+            com.ikyvortex.vortexmusic.streak.DailyMissionType.VISIT_EXPLORE
+        )
         if (chartsPage == null) {
             chartsViewModel.loadCharts()
         }
@@ -156,11 +172,14 @@ fun ExploreScreen(
     val allSongsAndItems: List<YTItem> = remember(chartsPage, explorePage, mixesPage) {
         buildList {
             chartsPage?.sections?.flatMap { it.items }?.filterIsInstance<SongItem>()?.let { addAll(it) }
-            chartsPage?.sections?.flatMap { it.items }?.let { addAll(it) }
             explorePage?.newReleaseAlbums?.let { addAll(it) }
-            explorePage?.mixes?.flatMap { it.items }?.let { addAll(it) }
-            mixesPage?.mixes?.flatMap { it.items }?.let { addAll(it) }
-        }.distinctBy { it.id }
+            explorePage?.mixes?.flatMap { it.items }?.filterIsInstance<SongItem>()?.let { addAll(it) }
+            chartsPage?.sections?.flatMap { it.items }?.filter {
+                it !is PlaylistItem && !it.title.contains("Tangga Lagu", ignoreCase = true) && !it.title.contains("Top 100", ignoreCase = true)
+            }?.let { addAll(it) }
+        }
+            .distinctBy { it.id }
+            .sortedByDescending { !it.thumbnail.isNullOrBlank() }
     }
 
     val heroItems = remember(allSongsAndItems) { allSongsAndItems.take(6) }

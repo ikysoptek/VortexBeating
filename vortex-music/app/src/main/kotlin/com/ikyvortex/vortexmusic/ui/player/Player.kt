@@ -1623,6 +1623,14 @@ fun BottomSheetPlayer(
             Spacer(Modifier.height(14.dp))
 
             // 5. Bagian Paling Bawah: Bar Kapsul Kaca dengan 3 Tab Ikon di Atas Teks ("Waktu tidur" | "Lirik" | "Antrean")
+            LaunchedEffect(showInlineLyrics, isFullScreen) {
+                if (showInlineLyrics || isFullScreen) {
+                    com.ikyvortex.vortexmusic.streak.MusicJourneyManager.recordDailyMissionProgress(
+                        playerConnection.service,
+                        com.ikyvortex.vortexmusic.streak.DailyMissionType.OPEN_LYRICS
+                    )
+                }
+            }
             val isSleepTimerActive = playerConnection.service.sleepTimer.isActive
             Row(
                 verticalAlignment = Alignment.CenterVertically,

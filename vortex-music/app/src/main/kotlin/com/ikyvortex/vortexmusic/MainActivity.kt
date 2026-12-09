@@ -1190,13 +1190,24 @@ class MainActivity : ComponentActivity() {
                                             topAppBarScrollBehavior.state.resetHeightOffset()
                                         }
                                     } else {
-                                        val startDestId = navController.graph.startDestinationId
-                                        navController.navigate(screen.route) {
-                                            popUpTo(startDestId) {
-                                                saveState = true
+                                        val startRoute = navController.graph.startDestinationRoute ?: Screens.Home.route
+                                        if (screen.route == startRoute) {
+                                            if (!navController.popBackStack(startRoute, inclusive = false)) {
+                                                navController.navigate(startRoute) {
+                                                    popUpTo(navController.graph.startDestinationId) {
+                                                        inclusive = true
+                                                    }
+                                                    launchSingleTop = true
+                                                }
                                             }
-                                            launchSingleTop = true
-                                            restoreState = true
+                                        } else {
+                                            navController.navigate(screen.route) {
+                                                popUpTo(navController.graph.startDestinationId) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
                                         }
                                     }
                                 }
@@ -1299,13 +1310,24 @@ class MainActivity : ComponentActivity() {
                                             topAppBarScrollBehavior.state.resetHeightOffset()
                                         }
                                     } else {
-                                        val startDestId = navController.graph.startDestinationId
-                                        navController.navigate(screen.route) {
-                                            popUpTo(startDestId) {
-                                                saveState = true
+                                        val startRoute = navController.graph.startDestinationRoute ?: Screens.Home.route
+                                        if (screen.route == startRoute) {
+                                            if (!navController.popBackStack(startRoute, inclusive = false)) {
+                                                navController.navigate(startRoute) {
+                                                    popUpTo(navController.graph.startDestinationId) {
+                                                        inclusive = true
+                                                    }
+                                                    launchSingleTop = true
+                                                }
                                             }
-                                            launchSingleTop = true
-                                            restoreState = true
+                                        } else {
+                                            navController.navigate(screen.route) {
+                                                popUpTo(navController.graph.startDestinationId) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
                                         }
                                     }
                                 }

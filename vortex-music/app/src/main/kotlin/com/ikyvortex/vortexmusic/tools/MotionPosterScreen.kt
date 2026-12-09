@@ -98,6 +98,12 @@ fun MotionPosterScreen(
     cinemaOnly: Boolean = false,
 ) {
     val ctx = LocalContext.current
+    LaunchedEffect(Unit) {
+        com.ikyvortex.vortexmusic.streak.MusicJourneyManager.recordDailyMissionProgress(
+            ctx,
+            com.ikyvortex.vortexmusic.streak.DailyMissionType.OPEN_STUDIO
+        )
+    }
     val scope = rememberCoroutineScope()
     // Scope khusus export yang terisolasi (SupervisorJob) agar aman dari perubahan mediaMetadata player
     val exportScope = remember { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate) }

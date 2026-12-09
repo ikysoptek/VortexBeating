@@ -1591,6 +1591,7 @@ class MainActivity : ComponentActivity() {
                                         initialStartSec = req.startSec,
                                         initialDurSec = req.durSec,
                                         codeOnly = req.codeOnly,
+                                        cinemaOnly = req.cinemaOnly,
                                         onDismiss = { com.ikyvortex.vortexmusic.tools.MotionPosterSession.close() },
                                     )
                                 }

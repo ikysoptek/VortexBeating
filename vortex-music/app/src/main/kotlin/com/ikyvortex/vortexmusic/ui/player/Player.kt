@@ -389,7 +389,7 @@ fun BottomSheetPlayer(
                 withContext(Dispatchers.IO) {
                     val request = ImageRequest.Builder(context)
                         .data(resolvedThumb)
-                        .size(100, 100)
+                        .size(360, 360)
                         .allowHardware(false)
                         .memoryCacheKey("gradient_${currentMetadata.id}")
                         .build()
@@ -737,7 +737,7 @@ fun BottomSheetPlayer(
                                     AsyncImage(
                                         model = ImageRequest.Builder(context)
                                             .data(thumbnailUrl)
-                                            .size(100, 100)
+                                            .size(360, 360)
                                             .allowHardware(false)
                                             .build(),
                                         contentDescription = null,
@@ -745,7 +745,7 @@ fun BottomSheetPlayer(
                                         colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.85f) }),
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .blur(if (useDarkTheme) 140.dp else 100.dp)
+                                            .blur(if (useDarkTheme) 42.dp else 32.dp)
                                     )
                                     Box(
                                         modifier = Modifier
@@ -753,9 +753,9 @@ fun BottomSheetPlayer(
                                             .background(
                                                 Brush.verticalGradient(
                                                     colors = listOf(
-                                                        Color.Black.copy(alpha = 0.45f),
-                                                        Color.Black.copy(alpha = 0.72f),
-                                                        Color(0xFF07080A).copy(alpha = 0.94f)
+                                                        Color.Black.copy(alpha = 0.36f),
+                                                        Color.Black.copy(alpha = 0.54f),
+                                                        Color(0xFF07080A).copy(alpha = 0.80f)
                                                     )
                                                 )
                                             )
@@ -2011,7 +2011,8 @@ fun BottomSheetPlayer(
                                             maxLines = 1
                                         )
                                         Text(
-                                            text = "Vortex Music",
+                                            text = mediaMetadata?.title ?: "Vortex Music",
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = Color.White,

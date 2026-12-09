@@ -102,6 +102,7 @@ object MotionPosterSession {
         val startSec: Float = 0f,
         val durSec: Float = 10f,
         val codeOnly: Boolean = false,
+        val cinemaOnly: Boolean = false,
     )
 
     val activeRequest = androidx.compose.runtime.mutableStateOf<EditorRequest?>(null)

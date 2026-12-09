@@ -120,7 +120,7 @@ fun MotionPosterScreen(
     var artist by remember { mutableStateOf(frozenArtist ?: params.artist) }
     var style by remember { mutableStateOf(if (codeOnly || cinemaOnly) MotionStyle.CODE else MotionStyle.GLASS) }
     var wideRatio by remember { mutableStateOf(codeOnly) }
-    var keySound by remember { mutableStateOf(codeOnly) }
+    var keySound by remember { mutableStateOf(codeOnly || cinemaOnly) }
     var codeTheme by remember { mutableStateOf(if (cinemaOnly) 14 else 0) }
     var cardW by remember { mutableFloatStateOf(params.cardWidth) }
     var corner by remember { mutableFloatStateOf(params.corner) }
@@ -192,7 +192,7 @@ fun MotionPosterScreen(
     val bgPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) scope.launch { background = decodeBitmap(ctx, uri, 1600) } }
 
     val isTypingTheme = codeTheme <= MotionParams.JS_LIVE_TYPING
-    params.title = title.ifBlank { "Judul Lagu" }; params.artist = artist.ifBlank { "Artis" }; params.style = style; params.lyrics = lyricsList; params.codeTheme = codeTheme; params.keySound = codeOnly && keySound && isTypingTheme
+    params.title = title.ifBlank { "Judul Lagu" }; params.artist = artist.ifBlank { "Artis" }; params.style = style; params.lyrics = lyricsList; params.codeTheme = codeTheme; params.keySound = (codeOnly || cinemaOnly) && keySound
     params.cardWidth = cardW; params.corner = corner; params.glow = glow; params.blur = blur; params.dim = dim; params.bpm = bpm
 
     val durMs = (durSec * 1000).toLong()
@@ -361,53 +361,101 @@ fun MotionPosterScreen(
                 val isCode3D = codeTheme == MotionParams.AMBER_CODE_3D ||
                     codeTheme == MotionParams.VORTEX_CYAN_3D ||
                     codeTheme == MotionParams.SAKURA_SYNTH_3D
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (codeOnly) {
-                        VxChip("16:9 Layar Lebar", wideRatio) { wideRatio = true }
-                        VxChip("9:16 Vertikal", !wideRatio) { wideRatio = false }
-                        VxChip("Neon Code", codeTheme <= 1) { if (codeTheme > 1) codeTheme = 0 }
-                        VxChip("Pastel Light", codeTheme == 2) { codeTheme = 2 }
-                        VxChip("Dark Neon Glow", codeTheme == 3) { codeTheme = 3 }
-                        VxChip("Code 3D", isCode3D) { if (!isCode3D) codeTheme = MotionParams.AMBER_CODE_3D }
-                        VxChip("JS Live Typing", codeTheme == MotionParams.JS_LIVE_TYPING) {
-                            codeTheme = MotionParams.JS_LIVE_TYPING
-                            wideRatio = false
+
+                if (cinemaOnly) {
+                    // UI KHUSUS MOTION STUDIO: Grid 2 Kolom Rapi (Tidak Terpotong)
+                    val cinemaThemes = remember {
+                        listOf(
+                            14 to "Cyber Orbit HUD",
+                            MotionParams.MOON_ORBIT_3D to "3D Moon Orbit",
+                            MotionParams.Y2K_DUOTONE to "Y2K Duotone",
+                            MotionParams.KINETIC_MOGRAPH to "Kinetic Mograph",
+                            MotionParams.CRT_REPEAT to "CRT Repeat",
+                            MotionParams.POSTER_TYPE to "Poster Type",
+                            MotionParams.CONCERT_CAPTION to "Concert Caption",
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .crystalLiquidGlassSurface(shape = RoundedCornerShape(18.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "MOTION STUDIO • 7 TEMA",
+                                color = vxFg(),
+                                fontFamily = SoftSansFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                VxChip("9:16", !wideRatio) { wideRatio = false }
+                                VxChip("16:9", wideRatio) { wideRatio = true }
+                            }
                         }
-                        VxChip("3D Moon Orbit", codeTheme == MotionParams.MOON_ORBIT_3D) {
-                            codeTheme = MotionParams.MOON_ORBIT_3D
-                            wideRatio = false
+                        cinemaThemes.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                pair.forEach { (themeId, label) ->
+                                    val selected = codeTheme == themeId
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable {
+                                                codeTheme = themeId
+                                                wideRatio = false
+                                            }
+                                            .padding(2.dp)
+                                    ) {
+                                        VxChip(label, selected) {
+                                            codeTheme = themeId
+                                            wideRatio = false
+                                        }
+                                    }
+                                }
+                                if (pair.size == 1) {
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        VxChip(if (keySound) "SFX Ketik: ON" else "SFX Ketik: OFF", keySound) {
+                                            keySound = !keySound
+                                        }
+                                    }
+                                }
+                            }
                         }
-                        VxChip("Y2K Duotone", codeTheme == MotionParams.Y2K_DUOTONE) {
-                            codeTheme = MotionParams.Y2K_DUOTONE
-                            wideRatio = false
-                        }
-                        VxChip("Kinetic Mograph", codeTheme == MotionParams.KINETIC_MOGRAPH) {
-                            codeTheme = MotionParams.KINETIC_MOGRAPH
-                            wideRatio = false
-                        }
-                        VxChip("CRT Repeat", codeTheme == MotionParams.CRT_REPEAT) {
-                            codeTheme = MotionParams.CRT_REPEAT
-                            wideRatio = false
-                        }
-                        VxChip("Poster Type", codeTheme == MotionParams.POSTER_TYPE) {
-                            codeTheme = MotionParams.POSTER_TYPE
-                            wideRatio = false
-                        }
-                        VxChip("Concert Caption", codeTheme == MotionParams.CONCERT_CAPTION) {
-                            codeTheme = MotionParams.CONCERT_CAPTION
-                            wideRatio = false
-                        }
-                        if (isTypingTheme) {
+                    }
+                } else {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (codeOnly) {
+                            // UI KHUSUS CODE STUDIO: Hanya tema ketikan kode
+                            VxChip("16:9 Layar Lebar", wideRatio) { wideRatio = true }
+                            VxChip("9:16 Vertikal", !wideRatio) { wideRatio = false }
+                            VxChip("Neon Code", codeTheme <= 1) { if (codeTheme > 1) codeTheme = 0 }
+                            VxChip("Pastel Light", codeTheme == 2) { codeTheme = 2 }
+                            VxChip("Dark Neon Glow", codeTheme == 3) { codeTheme = 3 }
+                            VxChip("Code 3D", isCode3D) { if (!isCode3D) codeTheme = MotionParams.AMBER_CODE_3D }
+                            VxChip("JS Live Typing", codeTheme == MotionParams.JS_LIVE_TYPING) {
+                                codeTheme = MotionParams.JS_LIVE_TYPING
+                                wideRatio = false
+                            }
                             VxChip(if (keySound) "Suara Ketik: ON" else "Suara Ketik: OFF", keySound) { keySound = !keySound }
-                        }
-                    } else {
-                        MotionStyle.values().filter { it != MotionStyle.CODE }.forEach { s ->
-                            VxChip(s.label, s == style) { style = s }
+                        } else {
+                            MotionStyle.values().filter { it != MotionStyle.CODE }.forEach { s ->
+                                VxChip(s.label, s == style) { style = s }
+                            }
                         }
                     }
                 }
             }
-            if (codeOnly && codeTheme <= 1) {
+            if (codeOnly && !cinemaOnly && codeTheme <= 1) {
                 item {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         VxChip("Varian: Cyber", codeTheme == 0) { codeTheme = 0 }
@@ -415,7 +463,7 @@ fun MotionPosterScreen(
                     }
                 }
             }
-            if (codeOnly && (codeTheme == MotionParams.AMBER_CODE_3D || codeTheme == MotionParams.VORTEX_CYAN_3D || codeTheme == MotionParams.SAKURA_SYNTH_3D)) {
+            if (codeOnly && !cinemaOnly && (codeTheme == MotionParams.AMBER_CODE_3D || codeTheme == MotionParams.VORTEX_CYAN_3D || codeTheme == MotionParams.SAKURA_SYNTH_3D)) {
                 item {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         VxChip("Amber Gold", codeTheme == MotionParams.AMBER_CODE_3D) { codeTheme = MotionParams.AMBER_CODE_3D }
@@ -426,7 +474,7 @@ fun MotionPosterScreen(
             }
             item { MField("Judul", title) { title = it } }
             item { MField("Artis", artist) { artist = it } }
-            if (codeOnly && lyricsList.isNotEmpty()) {
+            if ((codeOnly || cinemaOnly) && lyricsList.isNotEmpty()) {
                 item {
                     val startIdx = remember(startSec, lyricsList) {
                         lyricsList.indexOfLast { it.first <= (startSec * 1000L).toLong() + 300L }.coerceAtLeast(0)

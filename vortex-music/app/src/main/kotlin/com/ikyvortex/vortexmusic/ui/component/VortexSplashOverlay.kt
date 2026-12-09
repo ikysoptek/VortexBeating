@@ -5,7 +5,7 @@
 package com.ikyvortex.vortexmusic.ui.component
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -62,9 +62,11 @@ fun VortexSplashOverlay(
     val splashContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
         launch {
-            delay(180L)
             try {
-                val mp = android.media.MediaPlayer.create(splashContext, com.ikyvortex.vortexmusic.R.raw.vortex_splash_sound)
+                val mp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    android.media.MediaPlayer.create(splashContext, com.ikyvortex.vortexmusic.R.raw.vortex_splash_sound)
+                }
+                delay(120L)
                 mp?.setOnCompletionListener { it.release() }
                 mp?.start()
             } catch (_: Exception) {}
@@ -73,13 +75,13 @@ fun VortexSplashOverlay(
         launch {
             sheenProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 1250, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 1250, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
             )
         }
 
         // 2. Logo masuk dengan spring scale + fade-in
         launch {
-            logoAlpha.animateTo(1f, animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing))
+            logoAlpha.animateTo(1f, animationSpec = tween(durationMillis = 360, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)))
         }
         launch {
             logoScale.animateTo(
@@ -94,7 +96,7 @@ fun VortexSplashOverlay(
         // 3. Teks "VORTEX" muncul berurutan
         delay(210L)
         launch {
-            titleAlpha.animateTo(1f, animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing))
+            titleAlpha.animateTo(1f, animationSpec = tween(durationMillis = 380, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)))
         }
         launch {
             titleOffsetY.animateTo(
@@ -106,7 +108,7 @@ fun VortexSplashOverlay(
         // 4. Subteks "Music" muncul berurutan
         delay(160L)
         launch {
-            subtitleAlpha.animateTo(1f, animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing))
+            subtitleAlpha.animateTo(1f, animationSpec = tween(durationMillis = 340, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)))
         }
         launch {
             subtitleOffsetY.animateTo(
@@ -120,13 +122,13 @@ fun VortexSplashOverlay(
         val fadeJob = launch {
             exitAlpha.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 360, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
             )
         }
         val scaleJob = launch {
             exitScale.animateTo(
                 targetValue = 1.05f,
-                animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 360, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
             )
         }
         fadeJob.join()

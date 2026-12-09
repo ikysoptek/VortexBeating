@@ -206,7 +206,7 @@ fun ExploreScreen(
                 ),
             )
 
-            if (isChartsLoading || chartsPage == null || explorePage == null) {
+            if (isChartsLoading && chartsPage == null && explorePage == null) {
                 ShimmerHost {
                     TextPlaceholder(
                         height = 36.dp,

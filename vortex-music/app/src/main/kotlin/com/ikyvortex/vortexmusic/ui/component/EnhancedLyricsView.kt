@@ -704,9 +704,9 @@ fun EnhancedLyricsView(
                     repeat(10) {
                         Box(
                             contentAlignment = when (lyricsTextPosition) {
-                                LyricsPosition.LEFT -> Alignment.CenterStart
+                                LyricsPosition.LEFT -> Alignment.Center
                                 LyricsPosition.CENTER -> Alignment.Center
-                                else -> Alignment.CenterEnd
+                                else -> Alignment.Center
                             },
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)
                         ) { TextPlaceholder() }
@@ -1018,9 +1018,9 @@ fun EnhancedLyricsView(
                             },
                             textColor.toArgb(), secTextColor.toArgb(),
                             when (lyricsTextPosition) {
-                                LyricsPosition.LEFT -> Layout.Alignment.ALIGN_NORMAL
+                                LyricsPosition.LEFT -> Layout.Alignment.ALIGN_CENTER
                                 LyricsPosition.CENTER -> Layout.Alignment.ALIGN_CENTER
-                                else -> Layout.Alignment.ALIGN_OPPOSITE
+                                else -> Layout.Alignment.ALIGN_CENTER
                             }
                         )
                         val uri = ComposeToImage.saveBitmapAsFile(context, image, "lyrics_${System.currentTimeMillis()}")

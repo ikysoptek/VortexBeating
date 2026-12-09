@@ -209,18 +209,7 @@ internal fun VxHeader(title: String, subtitle: String?, onBack: () -> Unit) {
     }
 }
 
-private fun toolGroupAccentColor(group: ToolGroup, isDark: Boolean): Color = when (group.name) {
-    "AI" -> if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
-    "DOWNLOADER" -> if (isDark) Color(0xFF34D399) else Color(0xFF059669)
-    "GAME" -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
-    "INFO", "STALKER" -> if (isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
-    "UTILITAS" -> if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
-    "MAKER" -> if (isDark) Color(0xFF2DD4BF) else Color(0xFF0D9488)
-    "MEME" -> if (isDark) Color(0xFFF59E0B) else Color(0xFFD97706)
-    "BERITA" -> if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
-    "PREMIUM" -> if (isDark) Color(0xFFC084FC) else Color(0xFF9333EA)
-    else -> if (isDark) VortexObsidianGlass.CyanNeonBright else VortexObsidianGlass.CyanNeonDeep
-}
+private fun toolGroupAccentColor(group: ToolGroup, isDark: Boolean): Color = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
 
 // ---------------------------------------------------------------------------------------------
 // Hub
@@ -427,7 +416,7 @@ fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
                                                     drawRect(
                                                         brush = Brush.verticalGradient(
                                                             colors = listOf(
-                                                                groupAccent.copy(alpha = 0.16f),
+                                                                Color.White.copy(alpha = 0.05f),
                                                                 Color.Transparent
                                                             ),
                                                             startY = 0f,

@@ -2086,6 +2086,44 @@ fun OriginalLyrics(
                 ) {
                     Text(text = "Code Studio", maxLines = 1, softWrap = false)
                 }
+                androidx.compose.material3.FilledTonalButton(
+                    onClick = {
+                        val meta = mediaMetadata
+                        val sorted = selectedIndices.sorted()
+                        val firstIdx = sorted.firstOrNull()
+                        val lastIdx = sorted.lastOrNull()
+                        if (meta != null && firstIdx != null && lastIdx != null) {
+                            val firstEntry = displayLines.getOrNull(firstIdx)
+                            val lastEntry = displayLines.getOrNull(lastIdx)
+                            if (firstEntry != null && lastEntry != null) {
+                                val nextEntry = displayLines.getOrNull(lastIdx + 1)
+                                val startS = (firstEntry.time / 1000f).coerceAtLeast(0f)
+                                val rawEndS = ((nextEntry?.time ?: (lastEntry.time + 4500L)) / 1000f)
+                                val durS = (rawEndS - startS).coerceAtLeast(3f)
+                                val parsedLyr = lines.filter { it.text.isNotBlank() && !it.isInstrumental }.map { it.time to it.text }
+                                com.ikyvortex.vortexmusic.tools.MotionPosterSession.open(
+                                    com.ikyvortex.vortexmusic.tools.MotionPosterSession.EditorRequest(
+                                        title = meta.title,
+                                        artist = meta.artists.joinToString { it.name },
+                                        thumbnailUrl = meta.thumbnailUrl,
+                                        lyrics = parsedLyr,
+                                        mediaId = meta.id,
+                                        durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
+                                        startSec = startS,
+                                        durSec = durS,
+                                        codeOnly = false,
+                                        cinemaOnly = true,
+                                    )
+                                )
+                                isSelectionModeActive = false
+                                selectedIndices.clear()
+                            }
+                        }
+                    },
+                    enabled = selectedIndices.isNotEmpty()
+                ) {
+                    Text(text = "Motion Studio", maxLines = 1, softWrap = false)
+                }
             }
         }
     }

@@ -349,7 +349,7 @@ object LyricsUtils {
                 val wordTimings = parseRichSyncWords(content, index, lines)
                 
                 // Extract plain text (remove all <MM:SS.mm> tags)
-                val plainText = content.replace(Regex("<\\d{1,2}:\\d{2}\\.\\d{2,3}>"), "").replace(Regex("\\s+"), " ").trim()
+                val plainText = content.replace(Regex("<\\d{1,2}:\\d{2}\\.\\d{2,3}>"), "").replace(Regex("^\\s*(?:v\\d+|bg)\\s*:\\s*", RegexOption.IGNORE_CASE), "").replace(Regex("\\s+"), " ").trim()
                 
                 if (plainText.isNotBlank()) {
                     result.add(
@@ -556,7 +556,7 @@ object LyricsUtils {
                     mil *= 10
                 }
                 val time = min * DateUtils.MINUTE_IN_MILLIS + sec * DateUtils.SECOND_IN_MILLIS + mil
-                LyricsEntry(time, text, words, agent = agent, isBackground = isBackground)
+                LyricsEntry(time, text.replace(Regex("^\\s*(?:v\\d+|bg)\\s*:\\s*", RegexOption.IGNORE_CASE), "").trim(), words, agent = agent, isBackground = isBackground)
             }.toList()
     }
 

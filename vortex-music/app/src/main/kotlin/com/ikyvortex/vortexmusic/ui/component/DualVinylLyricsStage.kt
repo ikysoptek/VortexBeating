@@ -43,7 +43,7 @@ fun DualVinylLyricsStage(
     artworkModel: Any?,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
-    discDiameter: Dp = 176.dp,
+    discDiameter: Dp = 172.dp,
     lyricsContent: @Composable () -> Unit,
 ) {
     val spinEnabled by rememberPreference(MiniPlayerSpinArtKey, defaultValue = true)
@@ -83,7 +83,7 @@ fun DualVinylLyricsStage(
             diameter = discDiameter,
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .offset(x = -halfDisc - 36.dp)
+                .offset(x = -halfDisc - 40.dp)
         )
 
         // Piringan CD Kanan + Ring Equalizer Radial (Simetris)
@@ -95,14 +95,14 @@ fun DualVinylLyricsStage(
             diameter = discDiameter,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .offset(x = halfDisc + 36.dp)
+                .offset(x = halfDisc + 40.dp)
         )
 
         // Teks lirik terkunci pas di tengah-tengah antara 2 piringan (anti-nabrak)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 72.dp),
+                .padding(horizontal = 94.dp),
             contentAlignment = Alignment.Center
         ) {
             lyricsContent()

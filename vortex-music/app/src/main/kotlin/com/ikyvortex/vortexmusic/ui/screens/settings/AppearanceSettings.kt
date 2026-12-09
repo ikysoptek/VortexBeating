@@ -1299,7 +1299,8 @@ fun AppearanceSettings(
             .padding(horizontal = 16.dp),
     ) {
         // 1. Bagian "Tema & Warna Logo" dengan Preview Langsung + Carousel 28 Warna Logo
-        com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
+        /* HIDDEN_OLD_LOGO_CAROUSEL */ if (false) {
+com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
             val cardShape = RoundedCornerShape(22.dp)
             val presets = remember { com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.entries }
             Column(
@@ -1385,6 +1386,7 @@ fun AppearanceSettings(
                     }
                 }
             }
+        }
         }
 
         // 2. Pengaturan Animasi, Cover Berputar, Layar & Refresh Rate (Gaya Toggle Modern)

@@ -295,13 +295,7 @@ fun ThemeScreen(
                         .padding(bottom = 120.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    AppLogoThemeSelectorCard(
-                        selectedTheme = appLogoTheme,
-                        onSelectTheme = { chosen ->
-                            onAppLogoThemeChange(chosen)
-                            onSelectedThemeColorChange(chosen.accentColor.toArgb())
-                        }
-                    )
+                    Unit /* dipindah ke Theme Logo */
 
                     VisualStyleSelectorCard(
                         selectedStyle = visualStyle,
@@ -371,13 +365,7 @@ fun ThemeScreen(
                 }
 
                 // 0. TEMA WARNA LOGO & AKSEN (28 PRESET)
-                AppLogoThemeSelectorCard(
-                    selectedTheme = appLogoTheme,
-                    onSelectTheme = { chosen ->
-                        onAppLogoThemeChange(chosen)
-                        onSelectedThemeColorChange(chosen.accentColor.toArgb())
-                    }
-                )
+                Unit /* dipindah ke Theme Logo */
 
                 // 1. GAYA TEMA VISUAL: 1. LIQUID GLASS / 2. EDITORIAL
                 VisualStyleSelectorCard(
@@ -407,113 +395,7 @@ fun ThemeScreen(
 private fun AppLogoThemeSelectorCard(
     selectedTheme: com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme,
     onSelectTheme: (com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme) -> Unit,
-) {
-    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val presets = remember { com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.entries }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .frostedGlassSurface(shape = RoundedCornerShape(24.dp))
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "Tema Warna Logo (${presets.size} Preset)",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Aktif: ${selectedTheme.displayName} • Mengubah logo, splash & aksen realtime",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            com.ikyvortex.vortexmusic.ui.component.VortexGlassLogoBadge(
-                logoTheme = selectedTheme,
-                badgeSize = 42.dp,
-                cornerRadius = 13.dp,
-                isDarkSurface = isDarkSurface
-            )
-        }
-
-        // Grid 4 kolom untuk 28 preset warna logo
-        val rows = remember(presets) { presets.chunked(4) }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            rows.forEach { rowPresets ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    rowPresets.forEach { preset ->
-                        val isSelected = preset == selectedTheme
-                        val itemShape = RoundedCornerShape(14.dp)
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(itemShape)
-                                .background(
-                                    if (isSelected) {
-                                        preset.primaryColor.copy(alpha = if (isDarkSurface) 0.18f else 0.14f)
-                                    } else {
-                                        if (isDarkSurface) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.04f)
-                                    }
-                                )
-                                .border(
-                                    width = if (isSelected) 1.5.dp else 0.8.dp,
-                                    color = if (isSelected) {
-                                        preset.primaryColor
-                                    } else {
-                                        if (isDarkSurface) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
-                                    },
-                                    shape = itemShape
-                                )
-                                .clickable { onSelectTheme(preset) }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(CircleShape)
-                                    .background(preset.logoBrush())
-                                    .border(
-                                        width = 1.dp,
-                                        color = Color.White.copy(alpha = if (isSelected) 0.85f else 0.25f),
-                                        shape = CircleShape
-                                    )
-                            )
-                            Text(
-                                text = preset.displayName,
-                                fontSize = 9.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    repeat(4 - rowPresets.size) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-    }
-}
+) { /* Dipindahkan ke LogoThemeScreen */ }
 
 @Composable
 private fun VisualStyleSelectorCard(

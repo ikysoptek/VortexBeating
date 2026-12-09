@@ -313,7 +313,7 @@ internal class MotionCinemaThemes(
         val subLine: String
         if (rawLine.length <= 22 || words.size <= 2) {
             frontLine = rawLine.uppercase()
-            subLine = st.nextText.trim()
+            subLine = st.lines.getOrNull(st.activeIdx + 1)?.second.orEmpty().trim()
         } else {
             val mid = (words.size + 1) / 2
             frontLine = words.take(mid).joinToString(" ").uppercase()

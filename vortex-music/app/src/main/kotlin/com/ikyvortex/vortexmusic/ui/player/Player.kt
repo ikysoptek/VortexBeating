@@ -1638,10 +1638,10 @@ fun BottomSheetPlayer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = PlayerHorizontalPadding)
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(Color(0xFF141720).copy(alpha = 0.68f), RoundedCornerShape(30.dp))
-                    .border(0.8.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(30.dp))
-                    .padding(4.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color(0xFF0B0D12).copy(alpha = 0.78f), RoundedCornerShape(28.dp))
+                    .border(0.7.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                    .padding(5.dp)
             ) {
                 // Tab 1: Waktu tidur
                 Column(

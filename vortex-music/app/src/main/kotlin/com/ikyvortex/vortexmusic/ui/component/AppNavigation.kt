@@ -738,17 +738,20 @@ fun AppNavigationBar(
                         val pillCorner = CornerRadius(pillH / 2f, pillH / 2f)
 
                         if (pillVisibility > 0.01f) {
+                            // iPhone Liquid Glass Lens Bubble: bening, kilau spekular atas, & bias warna halus
                             drawRoundRect(
                                 brush = Brush.verticalGradient(
-                                    colors = if (isDark) {
-                                        listOf(
-                                            cyanNeon.copy(alpha = (0.34f + 0.12f * exp) * pillVisibility),
-                                            cyanNeon.copy(alpha = (0.18f + 0.08f * exp) * pillVisibility)
+                                    colorStops = if (isDark) {
+                                        arrayOf(
+                                            0.00f to Color.White.copy(alpha = (0.20f + 0.08f * exp) * pillVisibility),
+                                            0.38f to cyanNeon.copy(alpha = (0.14f + 0.06f * exp) * pillVisibility),
+                                            1.00f to Color.White.copy(alpha = (0.05f + 0.03f * exp) * pillVisibility)
                                         )
                                     } else {
-                                        listOf(
-                                            cyanNeon.copy(alpha = (0.30f + 0.10f * exp) * pillVisibility),
-                                            cyanNeon.copy(alpha = (0.16f + 0.06f * exp) * pillVisibility)
+                                        arrayOf(
+                                            0.00f to Color.White.copy(alpha = (0.72f + 0.12f * exp) * pillVisibility),
+                                            0.50f to cyanNeon.copy(alpha = (0.16f + 0.06f * exp) * pillVisibility),
+                                            1.00f to Color.White.copy(alpha = (0.38f + 0.08f * exp) * pillVisibility)
                                         )
                                     },
                                     startY = pillTop,
@@ -759,12 +762,13 @@ fun AppNavigationBar(
                                 cornerRadius = pillCorner
                             )
 
+                            // Tepi kaca spekular tipis
                             drawRoundRect(
                                 brush = Brush.verticalGradient(
                                     colorStops = arrayOf(
-                                        0.00f to cyanBright.copy(alpha = (if (isDark) (0.48f + 0.14f * exp) else 0.45f) * pillVisibility),
-                                        0.45f to cyanNeon.copy(alpha = (if (isDark) 0.22f else 0.24f) * pillVisibility),
-                                        1.00f to cyanNeon.copy(alpha = 0.08f * pillVisibility)
+                                        0.00f to Color.White.copy(alpha = (if (isDark) (0.58f + 0.14f * exp) else 0.85f) * pillVisibility),
+                                        0.45f to cyanBright.copy(alpha = (0.26f + 0.10f * exp) * pillVisibility),
+                                        1.00f to Color.White.copy(alpha = (if (isDark) 0.12f else 0.30f) * pillVisibility)
                                     ),
                                     startY = pillTop,
                                     endY = pillTop + pillH
@@ -772,8 +776,28 @@ fun AppNavigationBar(
                                 topLeft = Offset(pillLeft, pillTop),
                                 size = Size(pillW, pillH),
                                 cornerRadius = pillCorner,
-                                style = Stroke(width = 1.4.dp.toPx())
+                                style = Stroke(width = 1.0.dp.toPx())
                             )
+
+                            // Kilau refleksi tipis di lengkungan atas gelembung
+                            val pillGlintInset = 12.dp.toPx().coerceAtMost(pillW * 0.25f)
+                            if (pillW > pillGlintInset * 2f) {
+                                drawLine(
+                                    brush = Brush.horizontalGradient(
+                                        colorStops = arrayOf(
+                                            0.00f to Color.Transparent,
+                                            0.50f to Color.White.copy(alpha = (if (isDark) 0.45f else 0.80f) * pillVisibility),
+                                            1.00f to Color.Transparent
+                                        ),
+                                        startX = pillLeft + pillGlintInset,
+                                        endX = pillLeft + pillW - pillGlintInset
+                                    ),
+                                    start = Offset(pillLeft + pillGlintInset, pillTop + 1.2.dp.toPx()),
+                                    end = Offset(pillLeft + pillW - pillGlintInset, pillTop + 1.2.dp.toPx()),
+                                    strokeWidth = 0.9.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                            }
                         }
 
                         // 3. Foreground Tab Icons & Labels

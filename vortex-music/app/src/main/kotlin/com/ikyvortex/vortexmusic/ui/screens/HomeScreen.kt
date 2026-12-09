@@ -935,7 +935,7 @@ fun HomeScreen(
                                             .clickable {
                                                 fallbackMoodChip = if (idx == 0) null else label
                                                 when (label) {
-                                                    "Albums" -> navController.navigate("search")
+                                                    "Albums" -> navController.navigate("search_input")
                                                     "Artists" -> navController.navigate(Screens.Library.route)
                                                     "Playlists" -> navController.navigate(Screens.Library.route)
                                                     else -> Unit
@@ -1212,7 +1212,7 @@ fun HomeScreen(
                                                             color = if (isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.12f),
                                                             shape = CircleShape
                                                         )
-                                                        .clickable { navController.navigate("search") },
+                                                        .clickable { navController.navigate("search_input") },
                                                     horizontalArrangement = Arrangement.Center,
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {

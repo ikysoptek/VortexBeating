@@ -83,7 +83,7 @@ fun DualVinylLyricsStage(
             diameter = discDiameter,
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .offset(x = -halfDisc - 28.dp)
+                .offset(x = -halfDisc - 36.dp)
         )
 
         // Piringan CD Kanan + Ring Equalizer Radial (Simetris)
@@ -95,14 +95,14 @@ fun DualVinylLyricsStage(
             diameter = discDiameter,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .offset(x = halfDisc + 28.dp)
+                .offset(x = halfDisc + 36.dp)
         )
 
         // Teks lirik terkunci pas di tengah-tengah antara 2 piringan (anti-nabrak)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 86.dp),
+                .padding(horizontal = 72.dp),
             contentAlignment = Alignment.Center
         ) {
             lyricsContent()

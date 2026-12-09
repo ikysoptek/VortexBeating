@@ -2084,7 +2084,7 @@ fun OriginalLyrics(
                     },
                     enabled = selectedIndices.isNotEmpty()
                 ) {
-                    Text(text = "Kode JS", maxLines = 1, softWrap = false)
+                    Text(text = "Code Studio", maxLines = 1, softWrap = false)
                 }
             }
         }

@@ -150,6 +150,7 @@ import com.ikyvortex.vortexmusic.ui.component.AlbumGridItem
 import com.ikyvortex.vortexmusic.ui.component.ArtistGridItem
 import com.ikyvortex.vortexmusic.ui.component.ChipsRow
 import com.ikyvortex.vortexmusic.ui.component.HeroCarousel
+import com.ikyvortex.vortexmusic.ui.component.VortexAtmosphereParticles
 import com.ikyvortex.vortexmusic.ui.component.HideOnScrollFAB
 import com.ikyvortex.vortexmusic.ui.component.HomeStreakCard
 import com.ikyvortex.vortexmusic.streak.MusicJourneyManager
@@ -832,6 +833,8 @@ fun HomeScreen(
             homePage?.sections?.flatMap { it.items }?.forEach { addYtItem(it) }
             result
         }
+
+        VortexAtmosphereParticles()
 
         LazyColumn(
             state = lazylistState,

@@ -582,14 +582,14 @@ fun ProfileScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(Color.Black.copy(alpha = 0.58f))
-                                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
+                                .background(Color(0xFF0A0C10).copy(alpha = 0.72f))
+                                .border(0.7.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
                                 .clickable {
                                     bannerMediaPickerLauncher.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                                     )
                                 }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                .padding(horizontal = 9.dp, vertical = 4.dp)
                                 .testTag("profile_upload_banner_button")
                         ) {
                             Row(

@@ -18,7 +18,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.media3.common.PlaybackParameters
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -92,6 +97,49 @@ fun AudioStyleDialog(
                     .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                // Custom Speed & Pitch (Nada/Oktaf)
+                val currentParams = playerConnection.player.playbackParameters
+                var speed by remember { mutableFloatStateOf(currentParams.speed) }
+                var pitch by remember { mutableFloatStateOf(currentParams.pitch) }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Kecepatan", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Text(String.format("%.2fx", speed), style = MaterialTheme.typography.labelMedium)
+                    }
+                    Slider(
+                        value = speed,
+                        onValueChange = {
+                            speed = it
+                            playerConnection.player.playbackParameters = PlaybackParameters(speed, pitch)
+                        },
+                        valueRange = 0.5f..2.0f
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Nada / Oktaf", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Text(String.format("%.2fx", pitch), style = MaterialTheme.typography.labelMedium)
+                    }
+                    Slider(
+                        value = pitch,
+                        onValueChange = {
+                            pitch = it
+                            playerConnection.player.playbackParameters = PlaybackParameters(speed, pitch)
+                        },
+                        valueRange = 0.5f..1.5f
+                    )
+                }
+
                 AudioStyleMode.entries.forEach { mode ->
                     val selected = currentStyle == mode
                     Row(

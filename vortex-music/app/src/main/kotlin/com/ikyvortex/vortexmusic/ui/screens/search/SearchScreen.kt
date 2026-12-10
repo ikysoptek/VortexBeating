@@ -546,14 +546,82 @@ fun SearchScreen(
                         pureBlack = pureBlack,
                         onQueryChange = { query = it }
                     )
-                    SearchSource.ONLINE -> OnlineSearchScreen(
-                        query = query.text,
-                        onQueryChange = { query = it },
-                        navController = navController,
-                        onSearch = onSearchFromSuggestion,
-                        onDismiss = { /* Don't dismiss when searching from suggestions */ },
-                        pureBlack = pureBlack
-                    )
+                    SearchSource.ONLINE -> {
+                        if (query.text.isBlank()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = "Tanpa mengetik",
+                                    color = Color.White,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(bottom = 12.dp)
+                                )
+                                val quickCards = listOf(
+                                    Triple("Suasana dan gaya musik", Color(0xFF0E6B5E), "moods"),
+                                    Triple("Tangga lagu", Color(0xFFB3261E), "charts"),
+                                    Triple("Rilis baru", Color(0xFF5B35B5), "new releases"),
+                                    Triple("Yang sudah kamu dengar", Color(0xFF1558B0), "history")
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    for (rowIdx in 0..1) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            for (colIdx in 0..1) {
+                                                val (label, bgColor, qText) = quickCards[rowIdx * 2 + colIdx]
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(88.dp)
+                                                        .clip(RoundedCornerShape(14.dp))
+                                                        .background(bgColor)
+                                                        .clickable {
+                                                            if (qText == "history") {
+                                                                navController.navigate("history")
+                                                            } else if (qText == "charts") {
+                                                                navController.navigate("charts")
+                                                            } else {
+                                                                onSearchFromSuggestion(qText)
+                                                            }
+                                                        }
+                                                        .padding(14.dp),
+                                                    contentAlignment = Alignment.TopStart
+                                                ) {
+                                                    Text(
+                                                        text = label,
+                                                        color = Color.White,
+                                                        fontSize = 14.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        lineHeight = 18.sp
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(14.dp))
+                                Text(
+                                    text = "Bisa juga tempel tautan YouTube.",
+                                    color = Color.White.copy(alpha = 0.55f),
+                                    fontSize = 12.sp
+                                )
+                            }
+                        } else {
+                            OnlineSearchScreen(
+                                query = query.text,
+                                onQueryChange = { query = it },
+                                navController = navController,
+                                onSearch = onSearchFromSuggestion,
+                                onDismiss = { /* Don't dismiss when searching from suggestions */ },
+                                pureBlack = pureBlack
+                            )
+                        }
+                    }
                 }
             }
         }

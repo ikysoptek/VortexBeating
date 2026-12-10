@@ -85,6 +85,79 @@ private fun LogoEmblemPreview(style: LauncherIconStyle, modifier: Modifier = Mod
     }
 }
 
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogoStyleBackground(
+    themeName: String,
+    primary: Color,
+    secondary: Color
+) {
+    val w = size.width
+    val h = size.height
+    val name = themeName.lowercase()
+    when {
+        "cyber" in name || "neon" in name || "aurora" in name -> {
+            // Cyberpunk / Neon grid + glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(primary.copy(alpha = 0.45f), Color.Transparent),
+                    center = Offset(w * 0.5f, h * 0.5f),
+                    radius = w * 0.65f
+                )
+            )
+            val step = w / 6f
+            for (i in 1..5) {
+                drawLine(Color.White.copy(alpha = 0.08f), Offset(step * i, 0f), Offset(step * i, h), 1f)
+                drawLine(Color.White.copy(alpha = 0.08f), Offset(0f, step * i), Offset(w, step * i), 1f)
+            }
+        }
+        "chrome" in name || "silver" in name || "gold" in name || "brass" in name || "luxury" in name -> {
+            // Metallic diagonal sheen
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.22f),
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.16f),
+                        Color.Transparent
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(w, h)
+                )
+            )
+        }
+        "glass" in name || "frosted" in name || "liquid" in name -> {
+            // Glassmorphism diagonal highlight
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.28f), Color.Transparent),
+                    center = Offset(w * 0.25f, h * 0.22f),
+                    radius = w * 0.55f
+                )
+            )
+        }
+        "vintage" in name || "retro" in name || "sepia" in name || "ivory" in name -> {
+            // Retro corner vignette
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
+                    center = Offset(w * 0.5f, h * 0.5f),
+                    radius = w * 0.72f
+                )
+            )
+        }
+        else -> {
+            // Subtle editorial top-left sheen
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
+                    start = Offset(0f, 0f),
+                    end = Offset(w * 0.8f, h * 0.8f)
+                )
+            )
+        }
+    }
+}
+
 @Composable
 fun LogoThemeScreen(navController: NavController) {
     val context = LocalContext.current

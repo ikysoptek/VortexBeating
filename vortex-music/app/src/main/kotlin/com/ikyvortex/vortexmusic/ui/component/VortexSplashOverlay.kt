@@ -49,7 +49,7 @@ fun VortexSplashOverlay(
     logoTheme: AppLogoTheme = LocalAppLogoTheme.current,
     modifier: Modifier = Modifier,
 ) {
-    val logoScale = remember { Animatable(0.66f) }
+    val logoScale = remember { Animatable(0.88f) }
     val logoAlpha = remember { Animatable(0f) }
     val titleAlpha = remember { Animatable(0f) }
     val titleOffsetY = remember { Animatable(18f) }
@@ -75,7 +75,7 @@ fun VortexSplashOverlay(
         launch {
             sheenProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 1250, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
+                animationSpec = tween(durationMillis = 750, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f))
             )
         }
 
@@ -86,9 +86,9 @@ fun VortexSplashOverlay(
         launch {
             logoScale.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = 0.64f,
-                    stiffness = Spring.StiffnessMediumLow
+                animationSpec = tween(
+                    durationMillis = 420,
+                    easing = androidx.compose.animation.core.CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
                 )
             )
         }

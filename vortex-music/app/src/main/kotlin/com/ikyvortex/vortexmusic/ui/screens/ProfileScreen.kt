@@ -901,12 +901,6 @@ fun ProfileScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                DailyMissionsSectionCard(
-                    missionsState = dailyMissionsState,
-                    level = levelSpec.level,
-                    levelTitle = levelSpec.title,
-                    onOpenLevels = { showLevelModal = true }
-                )
             }
 
             item(key = "profile_records_row") {

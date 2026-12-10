@@ -1269,7 +1269,7 @@ fun HomeScreen(
                 }
 
                 // 3. Asymmetric 2-Column Bento Grid: Wrapped & Mix | Level Ikon Musik (GIF Sayap) + Streak
-                item(key = "home_streak_card") {
+                if (false) item(key = "home_streak_card") {
                     var showHomeStreakModal by remember { mutableStateOf(false) }
                     LaunchedEffect(Unit) {
                         StreakManager.ensureInitialized(context)

@@ -57,59 +57,39 @@ fun VortexLogoMark(
     )
 
     Canvas(modifier = modifier) {
-        val sx = size.width / 100f
-        val sy = size.height / 100f
-
-        val mainBrush = Brush.linearGradient(
+        val c = Offset(size.width / 2f, size.height / 2f)
+        val r = size.minDimension / 2f
+        val ringBrush = Brush.linearGradient(
             colors = listOf(animatedPrimary, animatedSecondary),
-            start = Offset(size.width * 0.1f, size.height * 0.15f),
-            end = Offset(size.width * 0.9f, size.height * 0.85f)
+            start = Offset(0f, 0f),
+            end = Offset(size.width, size.height)
         )
-        val crestBrush = Brush.linearGradient(
-            colors = listOf(animatedSecondary, animatedPrimary),
-            start = Offset(size.width * 0.5f, size.height * 0.4f),
-            end = Offset(size.width * 0.5f, size.height * 0.6f)
+        // Outer vinyl arc
+        drawArc(
+            brush = ringBrush,
+            startAngle = -65f,
+            sweepAngle = 295f,
+            useCenter = false,
+            topLeft = Offset(c.x - r * 0.82f, c.y - r * 0.82f),
+            size = androidx.compose.ui.geometry.Size(r * 1.64f, r * 1.64f),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = r * 0.14f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round
+            )
         )
-
-        val wingsPath = Path().apply {
-            moveTo(50f * sx, 54f * sy)
-            cubicTo(45f * sx, 44f * sy, 31f * sx, 30f * sy, 12f * sx, 16f * sy)
-            lineTo(35f * sx, 37f * sy)
-            lineTo(17f * sx, 30f * sy)
-            lineTo(34f * sx, 43f * sy)
-            lineTo(21f * sx, 41f * sy)
-            lineTo(36f * sx, 49f * sy)
-            lineTo(27f * sx, 51f * sy)
-            lineTo(41f * sx, 56f * sy)
-            cubicTo(44f * sx, 58f * sy, 46f * sx, 61f * sy, 48f * sx, 65f * sy)
-            lineTo(37f * sx, 85f * sy)
-            lineTo(41f * sx, 85f * sy)
-            lineTo(50f * sx, 69f * sy)
-            lineTo(59f * sx, 85f * sy)
-            lineTo(63f * sx, 85f * sy)
-            lineTo(52f * sx, 65f * sy)
-            cubicTo(54f * sx, 61f * sy, 56f * sx, 58f * sy, 59f * sx, 56f * sy)
-            lineTo(73f * sx, 51f * sy)
-            lineTo(64f * sx, 49f * sy)
-            lineTo(79f * sx, 41f * sy)
-            lineTo(66f * sx, 43f * sy)
-            lineTo(83f * sx, 30f * sy)
-            lineTo(65f * sx, 37f * sy)
-            lineTo(88f * sx, 16f * sy)
-            cubicTo(69f * sx, 30f * sy, 55f * sx, 44f * sy, 50f * sx, 54f * sy)
-            close()
-        }
-        drawPath(path = wingsPath, brush = mainBrush)
-
-        val centerCrest = Path().apply {
-            moveTo(42f * sx, 46f * sy)
-            cubicTo(45f * sx, 42f * sy, 48f * sx, 43f * sy, 50f * sx, 47f * sy)
-            cubicTo(52f * sx, 43f * sy, 55f * sx, 42f * sy, 58f * sx, 46f * sy)
-            cubicTo(56f * sx, 51f * sy, 53f * sx, 54f * sy, 50f * sx, 56f * sy)
-            cubicTo(47f * sx, 54f * sy, 44f * sx, 51f * sy, 42f * sx, 46f * sy)
-            close()
-        }
-        drawPath(path = centerCrest, brush = crestBrush)
+        // Inner ring
+        drawCircle(
+            brush = ringBrush,
+            radius = r * 0.44f,
+            center = c,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.10f)
+        )
+        // Center dot
+        drawCircle(
+            brush = ringBrush,
+            radius = r * 0.14f,
+            center = c
+        )
     }
 }
 

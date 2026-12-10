@@ -2744,7 +2744,14 @@ private fun ListenerLevelsModalDialog(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Level ${journeyState.levelSpec.level} – ${journeyState.levelSpec.title}",
+                            DailyMissionsSectionCard(
+                        missionsState = dailyMissionsState,
+                        level = journeyState.levelSpec.level,
+                        levelTitle = journeyState.levelSpec.title,
+                        onOpenLevels = {},
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+                    text = "Level ${journeyState.levelSpec.level} – ${journeyState.levelSpec.title}",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,

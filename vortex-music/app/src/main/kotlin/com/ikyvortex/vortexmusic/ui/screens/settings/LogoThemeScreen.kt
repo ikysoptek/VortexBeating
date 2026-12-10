@@ -173,7 +173,7 @@ fun LogoThemeScreen(navController: NavController) {
                             .clickable {
                                 activeStyle = style
                                 LauncherIconManager.applyLauncherStyle(context, style)
-                                setLogoAccent(AppLogoTheme.fromName(style.accent))
+                                // Accent dipisah: ganti logo tidak mengubah warna tema aplikasi
                                 Toast.makeText(context, "Theme Logo: ${style.displayName}", Toast.LENGTH_SHORT).show()
                             }
                             .padding(10.dp)

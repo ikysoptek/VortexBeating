@@ -285,7 +285,7 @@ fun AppearanceSettings(
     )
     val (appLogoTheme, onAppLogoThemeChange) = rememberEnumPreference(
         com.ikyvortex.vortexmusic.constants.AppLogoThemeKey,
-        defaultValue = com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.ELECTRIC_CYAN
+        defaultValue = com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.MONOCHROME_WHITE
     )
     val (reduceMotion, onReduceMotionChange) = rememberPreference(
         com.ikyvortex.vortexmusic.constants.ReduceMotionKey,

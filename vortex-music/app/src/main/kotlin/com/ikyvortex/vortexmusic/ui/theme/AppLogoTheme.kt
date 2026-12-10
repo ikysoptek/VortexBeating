@@ -214,4 +214,4 @@ enum class AppLogoTheme(
     }
 }
 
-val LocalAppLogoTheme = staticCompositionLocalOf { AppLogoTheme.ELECTRIC_CYAN }
+val LocalAppLogoTheme = staticCompositionLocalOf { AppLogoTheme.MONOCHROME_WHITE }

@@ -1138,6 +1138,23 @@ fun BottomSheetPlayer(
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.08f))
                                 .border(0.8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                                .clickable { showAmbientMode = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.bedtime),
+                                contentDescription = "Mode Ambient",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
                                 .clickable { showAudioStyleDialog = true },
                             contentAlignment = Alignment.Center
                         ) {

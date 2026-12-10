@@ -17,8 +17,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -59,41 +57,41 @@ fun VortexAtmosphereParticles(
 ) {
     var frameTimeSec by remember { mutableLongStateOf(0L) }
     val stars = remember {
-        List(40) {
+        List(70) {
             StarNode(
                 xRatio = Random.nextFloat(),
-                yRatio = Random.nextFloat() * 0.75f,
-                radius = 1.0f + Random.nextFloat() * 1.6f,
+                yRatio = Random.nextFloat() * 0.92f,
+                radius = 1.0f + Random.nextFloat() * 2.0f,
                 phase = Random.nextFloat() * 6.28f,
-                speed = 0.8f + Random.nextFloat() * 1.4f
+                speed = 0.8f + Random.nextFloat() * 1.6f
             )
         }
     }
     val meteors = remember {
-        List(8) { idx ->
+        List(12) { idx ->
             MeteorNode(
-                xRatio = 0.2f + Random.nextFloat() * 0.8f,
-                yRatio = -0.1f - idx * 0.25f,
-                speedX = -0.22f - Random.nextFloat() * 0.12f,
-                speedY = 0.28f + Random.nextFloat() * 0.14f,
-                length = 80f + Random.nextFloat() * 70f,
-                alpha = 0.45f + Random.nextFloat() * 0.35f,
-                delaySec = idx * 0.9f
+                xRatio = 0.05f + Random.nextFloat() * 1.15f,
+                yRatio = -0.05f - (idx % 4) * 0.18f,
+                speedX = -0.18f - Random.nextFloat() * 0.14f,
+                speedY = 0.25f + Random.nextFloat() * 0.16f,
+                length = 75f + Random.nextFloat() * 85f,
+                alpha = 0.45f + Random.nextFloat() * 0.40f,
+                delaySec = idx * 0.55f
             )
         }
     }
     val petals = remember {
-        List(28) {
+        List(42) {
             SakuraPetal(
                 xRatio = Random.nextFloat(),
                 yRatio = Random.nextFloat(),
                 size = 7f + Random.nextFloat() * 6f,
-                fallSpeed = 0.035f + Random.nextFloat() * 0.03f,
+                fallSpeed = 0.035f + Random.nextFloat() * 0.035f,
                 swayAmp = 0.02f + Random.nextFloat() * 0.025f,
                 swayFreq = 1.2f + Random.nextFloat() * 1.0f,
                 angle = Random.nextFloat() * 360f,
                 rotSpeed = (Random.nextFloat() - 0.5f) * 45f,
-                alpha = 0.35f + Random.nextFloat() * 0.35f
+                alpha = 0.35f + Random.nextFloat() * 0.38f
             )
         }
     }
@@ -115,10 +113,10 @@ fun VortexAtmosphereParticles(
                         } else {
                             m.xRatio += m.speedX * dt
                             m.yRatio += m.speedY * dt
-                            if (m.yRatio > 1.15f || m.xRatio < -0.2f) {
-                                m.xRatio = 0.35f + Random.nextFloat() * 0.75f
-                                m.yRatio = -0.1f
-                                m.delaySec = 0.6f + Random.nextFloat() * 1.8f
+                            if (m.yRatio > 1.15f || m.xRatio < -0.25f) {
+                                m.xRatio = 0.10f + Random.nextFloat() * 1.15f
+                                m.yRatio = -0.10f
+                                m.delaySec = 0.4f + Random.nextFloat() * 1.8f
                             }
                         }
                     }
@@ -142,16 +140,14 @@ fun VortexAtmosphereParticles(
         val h = size.height
 
         if (isDarkTheme) {
-            // Twinkling stars
             stars.forEach { s ->
-                val twinkle = 0.25f + 0.55f * ((sin(t * s.speed + s.phase) + 1f) * 0.5f)
+                val twinkle = 0.25f + 0.65f * ((sin(t * s.speed + s.phase) + 1f) * 0.5f)
                 drawCircle(
-                    color = Color.White.copy(alpha = twinkle * 0.55f),
+                    color = Color.White.copy(alpha = twinkle * 0.65f),
                     radius = s.radius,
                     center = Offset(s.xRatio * w, s.yRatio * h)
                 )
             }
-            // Falling meteorites with smooth gradient tail
             meteors.forEach { m ->
                 if (m.delaySec <= 0f) {
                     val head = Offset(m.xRatio * w, m.yRatio * h)
@@ -168,18 +164,17 @@ fun VortexAtmosphereParticles(
                         ),
                         start = head,
                         end = tail,
-                        strokeWidth = 2.2f,
+                        strokeWidth = 2.4f,
                         cap = StrokeCap.Round
                     )
                     drawCircle(
                         color = Color.White.copy(alpha = m.alpha),
-                        radius = 2.2f,
+                        radius = 2.4f,
                         center = head
                     )
                 }
             }
         } else {
-            // Soft warm sunlight motes + custom vector sakura petals
             petals.forEach { p ->
                 val swayX = sin(t * p.swayFreq + p.yRatio * 6f) * p.swayAmp
                 val cx = ((p.xRatio + swayX) * w).coerceIn(-30f, w + 30f)

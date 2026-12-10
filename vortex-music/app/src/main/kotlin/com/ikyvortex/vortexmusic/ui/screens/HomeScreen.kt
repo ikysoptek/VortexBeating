@@ -1269,7 +1269,7 @@ fun HomeScreen(
                 }
 
                 // 3. Asymmetric 2-Column Bento Grid: Wrapped & Mix | Level Ikon Musik (GIF Sayap) + Streak
-                if (false) item(key = "home_streak_card") {
+                item(key = "home_streak_card") {
                     var showHomeStreakModal by remember { mutableStateOf(false) }
                     LaunchedEffect(Unit) {
                         StreakManager.ensureInitialized(context)
@@ -1298,7 +1298,7 @@ fun HomeScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         // Perjalanan: Level (kiri) | Streak (kanan) dalam satu kartu
-                        Row(
+                        if (false) Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(84.dp)

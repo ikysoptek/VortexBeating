@@ -475,6 +475,8 @@ fun BottomSheetPlayer(
 
     var showAmbientMode by remember { mutableStateOf(false) }
     var showAudioStyleDialog by remember { mutableStateOf(false) }
+    var showTopMoreDropdown by remember { mutableStateOf(false) }
+    var showPosterSheet by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
 
         if (showAudioStyleDialog) {
@@ -487,6 +489,13 @@ fun BottomSheetPlayer(
             songTitle = mediaMetadata?.title ?: "",
             artistName = mediaMetadata?.artists?.joinToString { it.name } ?: "",
             onDismiss = { showAmbientMode = false }
+        )
+    }
+    if (showPosterSheet) {
+        com.ikyvortex.vortexmusic.ui.component.PosterEditorSheet(
+            title = mediaMetadata?.title ?: "",
+            artist = mediaMetadata?.artists?.joinToString { it.name } ?: "",
+            thumbnailUrl = mediaMetadata?.thumbnailUrl
         )
     }
     if (showSleepTimerDialog) {
@@ -2100,16 +2109,86 @@ fun BottomSheetPlayer(
                                         )
                                     }
 
-                                    IconButton(
-                                        onClick = { showShareSheet = true },
-                                        modifier = Modifier.size(40.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Share,
-                                            contentDescription = "Bagikan",
-                                            tint = Color.White.copy(alpha = 0.90f),
-                                            modifier = Modifier.size(20.dp)
-                                        )
+                                    Box {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(Color.White.copy(alpha = 0.12f))
+                                                .border(0.8.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                                        ) {
+                                            IconButton(
+                                                onClick = { showAudioStyleDialog = true },
+                                                modifier = Modifier.size(34.dp)
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.volume_up),
+                                                    contentDescription = "Atur suara",
+                                                    tint = Color.White.copy(alpha = 0.95f),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { showShareSheet = true },
+                                                modifier = Modifier.size(34.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Share,
+                                                    contentDescription = "Bagikan",
+                                                    tint = Color.White.copy(alpha = 0.95f),
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { showTopMoreDropdown = true },
+                                                modifier = Modifier.size(34.dp)
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.more_vert),
+                                                    contentDescription = "Menu lainnya",
+                                                    tint = Color.White.copy(alpha = 0.95f),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+                                        androidx.compose.material3.DropdownMenu(
+                                            expanded = showTopMoreDropdown,
+                                            onDismissRequest = { showTopMoreDropdown = false },
+                                            modifier = Modifier
+                                                .background(Color(0xE614161C))
+                                                .border(0.8.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                                        ) {
+                                            androidx.compose.material3.DropdownMenuItem(
+                                                text = { Text("Atur suara", color = Color.White, fontWeight = FontWeight.Medium) },
+                                                onClick = {
+                                                    showTopMoreDropdown = false
+                                                    showAudioStyleDialog = true
+                                                }
+                                            )
+                                            androidx.compose.material3.DropdownMenuItem(
+                                                text = { Text("Mode ambient", color = Color.White, fontWeight = FontWeight.Medium) },
+                                                onClick = {
+                                                    showTopMoreDropdown = false
+                                                    showAmbientMode = true
+                                                }
+                                            )
+                                            androidx.compose.material3.DropdownMenuItem(
+                                                text = { Text("Buat poster", color = Color.White, fontWeight = FontWeight.Medium) },
+                                                onClick = {
+                                                    showTopMoreDropdown = false
+                                                    showPosterSheet = true
+                                                }
+                                            )
+                                            androidx.compose.material3.DropdownMenuItem(
+                                                text = { Text("Menu lengkap", color = Color.White.copy(alpha = 0.85f)) },
+                                                onClick = {
+                                                    showTopMoreDropdown = false
+                                                    mediaMetadata?.let { openPlayerMoreMenu(it) }
+                                                }
+                                            )
+                                        }
                                     }
                                 }
 

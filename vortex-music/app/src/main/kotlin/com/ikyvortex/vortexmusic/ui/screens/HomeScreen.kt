@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -1274,8 +1275,8 @@ fun HomeScreen(
                     val streakState by StreakManager.state.collectAsState()
                     val journeyState by MusicJourneyManager.state.collectAsState()
                     val activeTier = StreakTier.fromStreak(streakState.currentStreak)
-                    val bentoBg = if (isDark) Color(0xFF14161D).copy(alpha = 0.82f) else Color.White.copy(alpha = 0.85f)
-                    val bentoBorder = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
+                    val bentoBg = if (isDark) Color(0xFF101217) else Color.White.copy(alpha = 0.90f)
+                    val bentoBorder = if (isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.08f)
                     val bentoFg = if (isDark) Color.White else Color(0xFF10131A)
                     val bentoSub = bentoFg.copy(alpha = 0.65f)
                     val bentoShape = RoundedCornerShape(20.dp)
@@ -1283,118 +1284,30 @@ fun HomeScreen(
                         compactGridItems.mapNotNull { it.thumbnailUrl }.distinct().take(3)
                     }
 
-                    Row(
+                    // HOME_JOURNEY_STRIP_V1: strip Level + Streak, lalu kartu editorial Wrapped & Mix
+                    val homeAccent = com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme.current.primaryColor
+                    val onHomeAccent = if ((homeAccent.red * 0.299f + homeAccent.green * 0.587f + homeAccent.blue * 0.114f) > 0.55f) Color(0xFF0A0B0E) else Color.White
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .height(174.dp)
                             .animateItem(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Kolom Kiri: Wrapped & Mix
-                        Box(
+                        // Perjalanan: Level (kiri) | Streak (kanan) dalam satu kartu
+                        Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(174.dp)
+                                .fillMaxWidth()
+                                .height(84.dp)
                                 .clip(bentoShape)
                                 .background(bentoBg, bentoShape)
-                                .border(1.dp, bentoBorder, bentoShape)
-                                .clickable {
-                                    if (isWrappedDataReady) navController.navigate("wrapped")
-                                    else navController.navigate("mixes")
-                                }
-                                .padding(14.dp)
+                                .border(0.8.dp, bentoBorder, bentoShape),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.wrapped_and_mix),
-                                    color = bentoFg,
-                                    fontSize = 14.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (previewThumbs.isNotEmpty()) {
-                                        previewThumbs.forEach { thumb ->
-                                            AsyncImage(
-                                                model = thumb,
-                                                contentDescription = null,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier
-                                                    .size(42.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(Color.White.copy(alpha = 0.08f))
-                                            )
-                                        }
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(44.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.music_note),
-                                                contentDescription = null,
-                                                tint = bentoFg,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.listen_your_recap),
-                                        color = bentoSub,
-                                        fontSize = 11.5.sp,
-                                        lineHeight = 14.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(CircleShape)
-                                            .background(bentoFg.copy(alpha = 0.14f), CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.play),
-                                            contentDescription = stringResource(R.string.open_wrapped),
-                                            tint = bentoFg,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Kolom Kanan: Level Ikon Musik (GIF Sayap) + Streak Harian
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(174.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // Atas: Kartu Level & Ikon Musik (GIF sayap)
-                            Box(
+                            Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .clip(bentoShape)
-                                    .background(bentoBg, bentoShape)
-                                    .border(1.dp, bentoBorder, bentoShape)
+                                    .weight(1.25f)
+                                    .fillMaxHeight()
                                     .clickable {
                                         val startDestId = navController.graph.startDestinationId
                                         navController.navigate(Screens.Profile.route) {
@@ -1403,94 +1316,184 @@ fun HomeScreen(
                                             restoreState = true
                                         }
                                     }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                LevelEmblemIcon(
+                                    level = journeyState.levelSpec.level,
+                                    staticResId = journeyState.levelSpec.drawableResId,
+                                    contentDescription = "Level ${journeyState.levelSpec.level}",
+                                    modifier = Modifier.size(46.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    LevelEmblemIcon(
-                                        level = journeyState.levelSpec.level,
-                                        staticResId = journeyState.levelSpec.drawableResId,
-                                        contentDescription = "Level ${journeyState.levelSpec.level}",
-                                        modifier = Modifier.size(40.dp),
-                                        contentScale = ContentScale.Fit
+                                    Text(
+                                        text = "Lv.${journeyState.levelSpec.level} • ${journeyState.levelSpec.title}",
+                                        color = bentoFg,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(4.dp)
+                                            .clip(CircleShape)
+                                            .background(bentoFg.copy(alpha = 0.12f))
                                     ) {
-                                        Text(
-                                            text = "Lv.${journeyState.levelSpec.level} • ${journeyState.levelSpec.title}",
-                                            color = bentoFg,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
                                         Box(
                                             modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(5.dp)
+                                                .fillMaxWidth(journeyState.xpProgressFraction.coerceIn(0.04f, 1f))
+                                                .fillMaxHeight()
                                                 .clip(CircleShape)
-                                                .background(bentoFg.copy(alpha = 0.14f))
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth(journeyState.xpProgressFraction.coerceIn(0.05f, 1f))
-                                                    .height(5.dp)
-                                                    .clip(CircleShape)
-                                                    .background(bentoFg)
-                                            )
-                                        }
+                                                .background(homeAccent)
+                                        )
                                     }
+                                    Text(
+                                        text = "${String.format(java.util.Locale.US, "%,d", journeyState.xp).replace(',', '.')} / ${String.format(java.util.Locale.US, "%,d", journeyState.xpTargetForCurrentBanner).replace(',', '.')} XP",
+                                        color = bentoSub,
+                                        fontSize = 10.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
 
-                            // Bawah: Kartu Streak Harian (ketuk untuk buka detail Terpanjang / Total / Pemulihan)
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
+                                    .width(0.8.dp)
+                                    .height(40.dp)
+                                    .background(bentoBorder)
+                            )
+
+                            Row(
+                                modifier = Modifier
                                     .weight(1f)
-                                    .clip(bentoShape)
-                                    .background(bentoBg, bentoShape)
-                                    .border(1.dp, bentoBorder, bentoShape)
+                                    .fillMaxHeight()
                                     .clickable { showHomeStreakModal = true }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    StreakFlameIcon(
-                                        flame = activeTier.toVisual(),
-                                        size = 34.dp,
-                                        animated = true,
-                                        animationTriggerToken = streakState.animationTriggerToken
+                                StreakFlameIcon(
+                                    flame = activeTier.toVisual(),
+                                    size = 32.dp,
+                                    animated = true,
+                                    animationTriggerToken = streakState.animationTriggerToken
+                                )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.streak_label),
+                                        color = bentoSub,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1
                                     )
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.streak_label),
-                                            color = bentoSub,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.streak_days_count, streakState.currentStreak),
-                                            color = bentoFg,
-                                            fontSize = 14.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                    Text(
+                                        text = com.ikyvortex.vortexmusic.utils.streakDaysLabel(streakState.currentStreak),
+                                        color = bentoFg,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        // Wrapped & Mix: kartu editorial lebar
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(104.dp)
+                                .clip(bentoShape)
+                                .background(bentoBg, bentoShape)
+                                .border(0.8.dp, bentoBorder, bentoShape)
+                                .clickable {
+                                    if (isWrappedDataReady) navController.navigate("wrapped")
+                                    else navController.navigate("mixes")
+                                }
+                                .padding(start = 16.dp, end = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.wrapped_and_mix),
+                                    color = bentoFg,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.3).sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = stringResource(R.string.listen_your_recap),
+                                    color = bentoSub,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            if (previewThumbs.isNotEmpty()) {
+                                Box {
+                                    previewThumbs.forEachIndexed { i, thumb ->
+                                        AsyncImage(
+                                            model = thumb,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .padding(start = (i * 20).dp)
+                                                .size(52.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(Color.White.copy(alpha = 0.08f))
+                                                .border(1.5.dp, bentoBg, RoundedCornerShape(12.dp))
                                         )
                                     }
                                 }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(bentoFg.copy(alpha = 0.08f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.music_note),
+                                        contentDescription = null,
+                                        tint = bentoFg,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(homeAccent, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.play),
+                                    contentDescription = stringResource(R.string.open_wrapped),
+                                    tint = onHomeAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }

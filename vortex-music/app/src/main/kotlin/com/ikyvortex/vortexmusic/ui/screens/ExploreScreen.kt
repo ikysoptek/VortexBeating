@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -182,10 +183,17 @@ fun ExploreScreen(
             .sortedByDescending { !it.thumbnail.isNullOrBlank() }
     }
 
-    val heroItems = remember(allSongsAndItems) { allSongsAndItems.take(6) }
-    val listItems = remember(allSongsAndItems) {
-        if (allSongsAndItems.size > 1) allSongsAndItems.drop(1).take(35) else allSongsAndItems
+    // EXPLORE_EDITORIAL_V1
+    val usableItems = remember(allSongsAndItems) {
+        allSongsAndItems.filter { !it.thumbnail.isNullOrBlank() && it.title.isNotBlank() }.ifEmpty { allSongsAndItems }
     }
+    val heroItems = remember(usableItems) { usableItems.take(6) }
+    val listItems = remember(usableItems, heroItems) {
+        val heroIds = heroItems.map { it.id }.toSet()
+        usableItems.filter { it.id !in heroIds }.take(35).ifEmpty { usableItems.take(35) }
+    }
+    val exploreAccent = logoTheme.primaryColor
+    val onExploreAccent = if ((exploreAccent.red * 0.299f + exploreAccent.green * 0.587f + exploreAccent.blue * 0.114f) > 0.55f) Color(0xFF0A0A0D) else Color.White
     val bottomPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding() + 28.dp
 
     LazyColumn(
@@ -253,6 +261,7 @@ fun ExploreScreen(
         // 2. HERO BANNER LAGU UNGGULAN DENGAN TOMBOL PLAY BULAT PUTIH
         if (heroItems.isNotEmpty()) {
             item(key = "explore_hero") {
+                Column {
                 val pagerState = rememberPagerState(pageCount = { heroItems.size })
                 HorizontalPager(
                     state = pagerState,
@@ -260,7 +269,7 @@ fun ExploreScreen(
                     pageSpacing = 12.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 20.dp)
+                        .padding(top = 4.dp, bottom = 12.dp)
                 ) { page ->
                     val item = heroItems[page]
                     val offset = abs((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
@@ -274,13 +283,13 @@ fun ExploreScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(226.dp)
+                            .height(236.dp)
                             .graphicsLayer {
                                 val s = 1f - offset * 0.04f
                                 scaleX = s
                                 scaleY = s
                             }
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(24.dp))
                             .background(Color(0xFF141720))
                             .clickable { openItem(item) }
                     ) {
@@ -314,8 +323,9 @@ fun ExploreScreen(
                             Text(
                                 text = item.title,
                                 color = Color.White,
-                                fontSize = 21.sp,
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.4).sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -338,18 +348,38 @@ fun ExploreScreen(
                                 .padding(14.dp)
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .background(Color.White)
+                                .background(exploreAccent)
                                 .clickable { openItem(item) },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.PlayArrow,
                                 contentDescription = "Putar",
-                                tint = Color(0xFF0A0A0D),
+                                tint = onExploreAccent,
                                 modifier = Modifier.size(28.dp)
                             )
                         }
                     }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 18.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    heroItems.indices.forEach { i ->
+                        val selected = i == pagerState.currentPage
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 3.dp)
+                                .height(4.dp)
+                                .width(if (selected) 18.dp else 6.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) exploreAccent else Color.White.copy(alpha = 0.22f))
+                        )
+                    }
+                }
                 }
             }
         } else if (isChartsLoading) {
@@ -365,16 +395,69 @@ fun ExploreScreen(
             }
         }
 
+        // AKSI CEPAT: pintasan satu ketukan, di zona jempol
+        item(key = "explore_quick_actions") {
+            val quickActions = listOf(
+                "Rilis Baru" to "new_releases",
+                "Tangga Lagu" to "top_charts",
+                "Suasana & Genre" to "mood_and_genres",
+                "Mix" to "mixes",
+            )
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 18.dp)
+            ) {
+                items(quickActions.size, key = { "explore_quick_${quickActions[it].second}" }) { i ->
+                    val (label, route) = quickActions[i]
+                    Box(
+                        modifier = Modifier
+                            .height(40.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.05f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                            .clickable { navController.navigate(route) }
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            color = Color.White.copy(alpha = 0.90f),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+
         // 3. JUDUL DAFTAR LAGU ("Lagu Pop" persis referensi, tanpa Top 100 Charts)
         if (listItems.isNotEmpty()) {
             item(key = "explore_section_title") {
-                Text(
-                    text = "Lagu Pop",
-                    color = Color.White,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text(
+                        text = "Lagu Pop",
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.4).sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = listItems.size.toString(),
+                        color = Color.White.copy(alpha = 0.45f),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             }
 
             items(listItems, key = { it.id }) { item ->
@@ -389,6 +472,7 @@ fun ExploreScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(if (isActive) Color.White.copy(alpha = 0.05f) else Color.Transparent)
                         .combinedClickable(
                             onClick = { openItem(item) },
                             onLongClick = { openMenu(item) }
@@ -414,9 +498,9 @@ fun ExploreScreen(
                     ) {
                         Text(
                             text = item.title,
-                            color = if (isActive) Color(0xFF38BDF8) else Color.White,
+                            color = if (isActive) exploreAccent else Color.White,
                             fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

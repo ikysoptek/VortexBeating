@@ -357,15 +357,15 @@ fun ProfileScreen(
 
     val cardBgBrush = Brush.verticalGradient(
         colors = listOf(
-            com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF141519L),
-            com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF0C0D10L),
+            com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF111318L), // PROFILE_QUIET_V1
+            com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFF0D0F13L),
         )
     )
     val cardBorderBrush = Brush.linearGradient(
         colors = listOf(
-            com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.16f),
+            com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.10f),
             com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.05f),
-            com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.12f),
+            com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.08f),
         )
     )
 
@@ -507,7 +507,7 @@ fun ProfileScreen(
                             ),
                             RoundedCornerShape(22.dp)
                         )
-                        .border(1.dp, cardBorderBrush, RoundedCornerShape(22.dp))
+                        .border(0.8.dp, cardBorderBrush, RoundedCornerShape(22.dp))
                         .testTag("profile_banner_container")
                 ) {
                     if (localBannerUri.isNotBlank()) {
@@ -589,7 +589,7 @@ fun ProfileScreen(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                                     )
                                 }
-                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                                .padding(8.dp)
                                 .testTag("profile_upload_banner_button")
                         ) {
                             Row(
@@ -600,13 +600,7 @@ fun ProfileScreen(
                                     painter = painterResource(R.drawable.edit),
                                     contentDescription = "Upload Banner Foto atau Video",
                                     tint = Color.White,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = if (localBannerUri.isBlank()) stringResource(R.string.profile_banner_photo_video) else if (localBannerIsVideo) stringResource(R.string.profile_change_video) else stringResource(R.string.profile_change_banner),
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White
+                                    modifier = Modifier.size(15.dp)
                                 )
                             }
                         }
@@ -615,7 +609,7 @@ fun ProfileScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 62.dp, bottom = 38.dp),
+                            .padding(start = 16.dp, end = 16.dp, top = 58.dp, bottom = 30.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
@@ -687,36 +681,22 @@ fun ProfileScreen(
                                 .weight(1f)
                                 .clickable { showEditProfileDialog = true }
                         ) {
+                            Text(
+                                text = displayName,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                letterSpacing = (-0.4).sp,
+                                lineHeight = 28.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = displayName,
-                                    fontSize = 25.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                VerifiedSealBadgeIcon(modifier = Modifier.size(19.dp))
-                                LevelEmblemIcon(
-                                    level = journeyState.levelSpec.level,
-                                    staticResId = journeyState.levelSpec.drawableResId,
-                                    contentDescription = "Badge Level ${journeyState.levelSpec.level}",
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clickable { showLevelModal = true },
-                                    contentScale = ContentScale.Fit
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(2.dp))
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
                                     text = displayHandle,
@@ -724,12 +704,18 @@ fun ProfileScreen(
                                     fontWeight = FontWeight.Medium,
                                     color = Color(0xFFD0D5E0),
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
-                                Text(
-                                    text = "✦",
-                                    fontSize = 10.sp,
-                                    color = Color.White.copy(alpha = 0.65f)
+                                VerifiedSealBadgeIcon(modifier = Modifier.size(17.dp))
+                                LevelEmblemIcon(
+                                    level = journeyState.levelSpec.level,
+                                    staticResId = journeyState.levelSpec.drawableResId,
+                                    contentDescription = "Badge Level ${journeyState.levelSpec.level}",
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clickable { showLevelModal = true },
+                                    contentScale = ContentScale.Fit
                                 )
                             }
 
@@ -740,7 +726,7 @@ fun ProfileScreen(
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = Color(0xFFA0A6B4),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -749,6 +735,7 @@ fun ProfileScreen(
             }
 
             item(key = "profile_level_card") {
+                val logoAccent = com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme.current.primaryColor
                 val animatedXpProgress by animateFloatAsState(
                     targetValue = journeyState.xpProgressFraction,
                     animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
@@ -760,21 +747,7 @@ fun ProfileScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
                         .softProfileCard(cardBgBrush, RoundedCornerShape(20.dp), 20.dp)
-                        .drawBehind {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        com.ikyvortex.vortexmusic.ui.theme.SoftMap.white.copy(alpha = 0.11f),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(size.width * 0.16f, size.height * 0.5f),
-                                    radius = size.height * 0.95f
-                                ),
-                                radius = size.height * 0.95f,
-                                center = Offset(size.width * 0.16f, size.height * 0.5f)
-                            )
-                        }
-                        .border(1.dp, cardBorderBrush, RoundedCornerShape(20.dp))
+                        .border(0.8.dp, cardBorderBrush, RoundedCornerShape(20.dp))
                         .clickable { showLevelModal = true }
                         .padding(horizontal = 16.dp, vertical = 15.dp)
                         .testTag("profile_level_card")
@@ -861,8 +834,8 @@ fun ProfileScreen(
                                                 .background(
                                                     Brush.horizontalGradient(
                                                         colors = listOf(
-                                                            com.ikyvortex.vortexmusic.ui.theme.SoftMap.c(0xFFD8DEE9L),
-                                                            com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
+                                                            logoAccent.copy(alpha = 0.82f),
+                                                            logoAccent
                                                         )
                                                     )
                                                 )
@@ -921,7 +894,7 @@ fun ProfileScreen(
                                     brush = Brush.radialGradient(
                                         colors = listOf(
                                             activeFlameVisual.glowColor.copy(
-                                                alpha = if (effectiveStreakDays > 0) 0.22f else 0.06f
+                                                alpha = if (effectiveStreakDays > 0) 0.10f else 0.03f
                                             ),
                                             Color.Transparent
                                         ),
@@ -932,7 +905,7 @@ fun ProfileScreen(
                                     center = Offset(size.width * 0.28f, size.height * 0.35f)
                                 )
                             }
-                            .border(1.dp, cardBorderBrush, RoundedCornerShape(18.dp))
+                            .border(0.8.dp, cardBorderBrush, RoundedCornerShape(18.dp))
                             .clickable { showStreakModal = true }
                             .padding(horizontal = 9.dp, vertical = 11.dp)
                             .testTag("profile_streak_card")
@@ -995,7 +968,7 @@ fun ProfileScreen(
                             .weight(1f)
                             .clip(RoundedCornerShape(18.dp))
                             .softProfileCard(cardBgBrush, RoundedCornerShape(18.dp), 18.dp)
-                            .border(1.dp, cardBorderBrush, RoundedCornerShape(18.dp))
+                            .border(0.8.dp, cardBorderBrush, RoundedCornerShape(18.dp))
                             .clickable { showDailyRecordModal = true }
                             .padding(horizontal = 9.dp, vertical = 11.dp)
                             .testTag("profile_daily_record_card")
@@ -1050,7 +1023,7 @@ fun ProfileScreen(
                             .weight(1f)
                             .clip(RoundedCornerShape(18.dp))
                             .softProfileCard(cardBgBrush, RoundedCornerShape(18.dp), 18.dp)
-                            .border(1.dp, cardBorderBrush, RoundedCornerShape(18.dp))
+                            .border(0.8.dp, cardBorderBrush, RoundedCornerShape(18.dp))
                             .clickable { showMonthlyRecordModal = true }
                             .padding(horizontal = 9.dp, vertical = 11.dp)
                             .testTag("profile_monthly_record_card")
@@ -1108,7 +1081,7 @@ fun ProfileScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
                         .softProfileCard(cardBgBrush, RoundedCornerShape(20.dp), 20.dp)
-                        .border(1.dp, cardBorderBrush, RoundedCornerShape(20.dp))
+                        .border(0.8.dp, cardBorderBrush, RoundedCornerShape(20.dp))
                         .clickable { showListeningDetailModal = true }
                         .padding(horizontal = 16.dp, vertical = 16.dp)
                         .testTag("profile_listening_summary_card")
@@ -1295,7 +1268,7 @@ fun ProfileScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
                         .softProfileCard(cardBgBrush, RoundedCornerShape(20.dp), 20.dp)
-                        .border(1.dp, cardBorderBrush, RoundedCornerShape(20.dp))
+                        .border(0.8.dp, cardBorderBrush, RoundedCornerShape(20.dp))
                         .clickable { showTopSongsModal = true }
                         .padding(horizontal = 16.dp, vertical = 15.dp)
                         .testTag("profile_top_song_card")
@@ -1450,7 +1423,7 @@ fun ProfileScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
                         .softProfileCard(cardBgBrush, RoundedCornerShape(20.dp), 20.dp)
-                        .border(1.dp, cardBorderBrush, RoundedCornerShape(20.dp))
+                        .border(0.8.dp, cardBorderBrush, RoundedCornerShape(20.dp))
                         .clickable { showLevelModal = true }
                         .padding(horizontal = 16.dp, vertical = 15.dp)
                         .testTag("profile_achievement_banner")
@@ -1507,7 +1480,7 @@ fun ProfileScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
                         .softProfileCard(cardBgBrush, RoundedCornerShape(20.dp), 20.dp)
-                        .border(1.dp, cardBorderBrush, RoundedCornerShape(20.dp))
+                        .border(0.8.dp, cardBorderBrush, RoundedCornerShape(20.dp))
                         .padding(horizontal = 16.dp, vertical = 14.dp)
                         .testTag("profile_backup_stats_card")
                 ) {
@@ -3881,6 +3854,7 @@ private fun DailyMissionsSectionCard(
     val completedCount = missionsState.missions.count { it.claimed }
     val totalCount = missionsState.missions.size.coerceAtLeast(1)
     val cardShape = RoundedCornerShape(22.dp)
+    val accent = com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme.current.primaryColor
 
     Column(
         modifier = Modifier
@@ -3888,11 +3862,11 @@ private fun DailyMissionsSectionCard(
             .clip(cardShape)
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF15171D), Color(0xFF0E1015))
+                    colors = listOf(Color(0xFF111318), Color(0xFF0D0F13))
                 ),
                 cardShape
             )
-            .border(1.dp, Color.White.copy(alpha = 0.12f), cardShape)
+            .border(0.8.dp, Color.White.copy(alpha = 0.09f), cardShape)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -3935,121 +3909,121 @@ private fun DailyMissionsSectionCard(
             }
         }
 
-        missionsState.missions.forEach { mission ->
-            val done = mission.claimed
-            val frac = (mission.progress.toFloat() / mission.target.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-            val mShape = RoundedCornerShape(16.dp)
-            val mBg = if (done) Color(0xFF0D2318) else Color(0xFF1A1C23)
-            val mBorder = if (done) Color(0xFF22C55E).copy(alpha = 0.50f) else Color.White.copy(alpha = 0.08f)
-            val mIconRes = when (mission.type) {
-                com.ikyvortex.vortexmusic.streak.DailyMissionType.PLAY_SONGS -> R.drawable.music_note
-                com.ikyvortex.vortexmusic.streak.DailyMissionType.LISTEN_MINUTES -> R.drawable.history
-                com.ikyvortex.vortexmusic.streak.DailyMissionType.OPEN_LYRICS -> R.drawable.lyrics
-                com.ikyvortex.vortexmusic.streak.DailyMissionType.LIKE_SONG -> R.drawable.favorite
-                com.ikyvortex.vortexmusic.streak.DailyMissionType.VISIT_EXPLORE -> R.drawable.search
-                com.ikyvortex.vortexmusic.streak.DailyMissionType.OPEN_STUDIO -> R.drawable.grid_view
-            }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            val lastMissionIdx = missionsState.missions.lastIndex
+            missionsState.missions.forEachIndexed { idx, mission ->
+                val done = mission.claimed
+                val frac = (mission.progress.toFloat() / mission.target.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                val mIconRes = when (mission.type) {
+                    com.ikyvortex.vortexmusic.streak.DailyMissionType.PLAY_SONGS -> R.drawable.music_note
+                    com.ikyvortex.vortexmusic.streak.DailyMissionType.LISTEN_MINUTES -> R.drawable.history
+                    com.ikyvortex.vortexmusic.streak.DailyMissionType.OPEN_LYRICS -> R.drawable.lyrics
+                    com.ikyvortex.vortexmusic.streak.DailyMissionType.LIKE_SONG -> R.drawable.favorite
+                    com.ikyvortex.vortexmusic.streak.DailyMissionType.VISIT_EXPLORE -> R.drawable.search
+                    com.ikyvortex.vortexmusic.streak.DailyMissionType.OPEN_STUDIO -> R.drawable.grid_view
+                }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(mShape)
-                    .background(mBg, mShape)
-                    .border(1.dp, mBorder, mShape)
-                    .padding(horizontal = 13.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(11.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(if (done) Color(0xFF22C55E) else Color.White.copy(alpha = 0.09f)),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (done) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(if (done) Color(0xFF22C55E) else Color.White.copy(alpha = 0.07f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (done) {
+                                Text(
+                                    text = "✓",
+                                    color = Color(0xFF05180B),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(mIconRes),
+                                    contentDescription = null,
+                                    tint = Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "✓",
-                                color = Color(0xFF05180B),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                text = mission.title,
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                        } else {
-                            Icon(
-                                painter = painterResource(mIconRes),
-                                contentDescription = null,
-                                tint = Color.White.copy(alpha = 0.88f),
-                                modifier = Modifier.size(17.dp)
+                            Text(
+                                text = mission.description,
+                                color = Color(0xFF9CA3AF),
+                                fontSize = 11.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                    }
 
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = mission.title,
-                            color = Color.White,
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = mission.description,
-                            color = Color(0xFF9CA3AF),
-                            fontSize = 11.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (done) Color(0xFF22C55E) else Color.White.copy(alpha = 0.08f))
-                            .border(0.8.dp, if (done) Color.Transparent else Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 9.dp, vertical = 5.dp)
-                    ) {
                         Text(
                             text = if (done) "✓ +${mission.xpReward} XP" else "+${mission.xpReward} XP",
-                            color = if (done) Color(0xFF05180B) else Color.White,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            color = if (done) Color(0xFF86EFAC) else Color.White.copy(alpha = 0.78f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
                     }
-                }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.09f))
-                ) {
-                    if (frac > 0f) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 44.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(frac)
-                                .fillMaxHeight()
+                                .weight(1f)
+                                .height(3.dp)
                                 .clip(CircleShape)
-                                .background(if (done) Color(0xFF22C55E) else Color.White)
+                                .background(Color.White.copy(alpha = 0.09f))
+                        ) {
+                            if (frac > 0f) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(frac)
+                                        .fillMaxHeight()
+                                        .clip(CircleShape)
+                                        .background(if (done) Color(0xFF22C55E) else accent)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "${mission.progress}/${mission.target}",
+                            color = if (done) Color(0xFF86EFAC) else Color(0xFF9CA3AF),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Text(
-                        text = "${mission.progress}/${mission.target}",
-                        color = if (done) Color(0xFF86EFAC) else Color(0xFF9CA3AF),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
+                if (idx < lastMissionIdx) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(0.6.dp)
+                            .background(Color.White.copy(alpha = 0.07f))
                     )
                 }
             }

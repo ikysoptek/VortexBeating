@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -33,18 +34,27 @@ import kotlin.math.max
 import kotlin.math.min
 
 object VortexObsidianGlass {
-    val ObsidianBg = Color(0xFF050507)
-    val ObsidianSurface = Color(0xFF0D1117)
+    val ObsidianBg = Color(0xFF060608)
+    val ObsidianSurface = Color(0xFF101217)
     const val ObsidianSurfaceAlpha = 0.72f
-    val ObsidianSurfaceElevated = Color(0xFF131A24)
+    val ObsidianSurfaceElevated = Color(0xFF171A21)
     val CyanNeon = Color(0xFF38BDF8)
     val CyanNeonBright = Color(0xFF7DD3FC)
     val CyanNeonDeep = Color(0xFF0284C7)
     val SilverSpecular = Color(0xFFE2E8F0)
-    val MutedSlate = Color(0xFF94A3B8)
+    val MutedSlate = Color(0xFF9AA1AF)
 }
 
 val DefaultThemeColor = VortexObsidianGlass.CyanNeon
+
+/** Skala radius tunggal: 8 / 12 / 16 / 24 / 28 dp. */
+val VortexShapes = androidx.compose.material3.Shapes(
+    extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+    small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+    medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+    large = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+    extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+)
 
 fun TextStyle.tabularNumbers(): TextStyle = copy(fontFeatureSettings = "tnum")
 
@@ -282,7 +292,7 @@ fun VortexMusicTheme(
                     if (primaryCont.luminance() > 0.55f) VortexObsidianGlass.ObsidianBg else Color(0xFFE0F2FE)
                 }
                 val secondaryCont = if (isMonochrome) {
-                    Color(0xFF1A212D)
+                    Color(0xFF1A1D24)
                 } else {
                     androidx.compose.ui.graphics.lerp(VortexObsidianGlass.ObsidianSurface, accentPrimary, 0.18f)
                 }
@@ -298,23 +308,23 @@ fun VortexMusicTheme(
                     onSecondaryContainer = Color(0xFFF1F5F9),
                     tertiary = if (isMonochrome) Color(0xFFB8BDC8) else accentPrimary,
                     onTertiary = Color(0xFF04131C),
-                    tertiaryContainer = if (isMonochrome) Color(0xFF1D2430) else secondaryCont,
+                    tertiaryContainer = if (isMonochrome) Color(0xFF1C2028) else secondaryCont,
                     onTertiaryContainer = Color(0xFFF1F5F9),
                     background = VortexObsidianGlass.ObsidianBg,
                     onBackground = Color(0xFFF8FAFC),
                     surface = VortexObsidianGlass.ObsidianBg,
                     onSurface = Color(0xFFF8FAFC),
-                    surfaceVariant = Color(0xFF141B25),
+                    surfaceVariant = Color(0xFF14161C),
                     onSurfaceVariant = VortexObsidianGlass.MutedSlate,
                     surfaceDim = VortexObsidianGlass.ObsidianBg,
-                    surfaceBright = Color(0xFF161E2B),
+                    surfaceBright = Color(0xFF1A1D24),
                     surfaceContainerLowest = VortexObsidianGlass.ObsidianBg,
-                    surfaceContainerLow = Color(0xFF090C11),
+                    surfaceContainerLow = Color(0xFF0A0B0E),
                     surfaceContainer = VortexObsidianGlass.ObsidianSurface,
-                    surfaceContainerHigh = Color(0xFF131A24),
-                    surfaceContainerHighest = Color(0xFF1B2432),
-                    outline = Color(0xFF334155),
-                    outlineVariant = Color(0xFF1E293B),
+                    surfaceContainerHigh = Color(0xFF151820),
+                    surfaceContainerHighest = Color(0xFF1B1F27),
+                    outline = Color(0xFF343944),
+                    outlineVariant = Color(0xFF1F232B),
                 )
             }
         }
@@ -356,6 +366,7 @@ fun VortexMusicTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,
+            shapes = VortexShapes,
             content = content
         )
     }

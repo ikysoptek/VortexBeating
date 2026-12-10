@@ -1512,7 +1512,7 @@ fun HomeScreen(
                             onValueUpdate = { viewModel.toggleChip(it) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 6.dp, bottom = 4.dp)
+                                .padding(top = 12.dp, bottom = 8.dp)
                                 .animateItem()
                         )
                     } else {
@@ -1538,7 +1538,7 @@ fun HomeScreen(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 6.dp, bottom = 4.dp)
+                                .padding(top = 12.dp, bottom = 8.dp)
                                 .animateItem()
                         )
                     }

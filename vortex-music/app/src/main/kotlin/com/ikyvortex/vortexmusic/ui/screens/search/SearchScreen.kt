@@ -562,7 +562,7 @@ fun SearchScreen(
                                 )
                                 val quickCards = listOf(
                                     Triple("Suasana dan gaya musik", Color(0xFF0E6B5E), "moods"),
-                                    Triple("Tangga lagu", Color(0xFFB3261E), "charts"),
+                                    Triple("Jelajahi Mix", Color(0xFF262936), "mix"),
                                     Triple("Rilis baru", Color(0xFF5B35B5), "new releases"),
                                     Triple("Yang sudah kamu dengar", Color(0xFF1558B0), "history")
                                 )

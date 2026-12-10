@@ -59,7 +59,7 @@ fun VortexAtmosphereParticles(
 ) {
     var frameTimeSec by remember { mutableLongStateOf(0L) }
     val stars = remember {
-        List(22) {
+        List(40) {
             StarNode(
                 xRatio = Random.nextFloat(),
                 yRatio = Random.nextFloat() * 0.75f,
@@ -70,7 +70,7 @@ fun VortexAtmosphereParticles(
         }
     }
     val meteors = remember {
-        List(3) { idx ->
+        List(8) { idx ->
             MeteorNode(
                 xRatio = 0.2f + Random.nextFloat() * 0.8f,
                 yRatio = -0.1f - idx * 0.25f,
@@ -78,12 +78,12 @@ fun VortexAtmosphereParticles(
                 speedY = 0.28f + Random.nextFloat() * 0.14f,
                 length = 80f + Random.nextFloat() * 70f,
                 alpha = 0.45f + Random.nextFloat() * 0.35f,
-                delaySec = idx * 2.4f
+                delaySec = idx * 0.9f
             )
         }
     }
     val petals = remember {
-        List(14) {
+        List(28) {
             SakuraPetal(
                 xRatio = Random.nextFloat(),
                 yRatio = Random.nextFloat(),
@@ -118,7 +118,7 @@ fun VortexAtmosphereParticles(
                             if (m.yRatio > 1.15f || m.xRatio < -0.2f) {
                                 m.xRatio = 0.35f + Random.nextFloat() * 0.75f
                                 m.yRatio = -0.1f
-                                m.delaySec = 2.0f + Random.nextFloat() * 4.0f
+                                m.delaySec = 0.6f + Random.nextFloat() * 1.8f
                             }
                         }
                     }

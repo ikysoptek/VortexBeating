@@ -473,8 +473,22 @@ fun BottomSheetPlayer(
     val download by LocalDownloadUtil.current.getDownload(mediaMetadata?.id ?: "")
         .collectAsState(initial = null)
 
+    var showAmbientMode by remember { mutableStateOf(false) }
+    var showAudioStyleDialog by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
 
+        if (showAudioStyleDialog) {
+        AudioStyleDialog(
+            onDismiss = { showAudioStyleDialog = false }
+        )
+    }
+    if (showAmbientMode) {
+        AmbientModeOverlay(
+            songTitle = mediaMetadata?.title ?: "",
+            artistName = mediaMetadata?.artists?.joinToString { it.name } ?: "",
+            onDismiss = { showAmbientMode = false }
+        )
+    }
     if (showSleepTimerDialog) {
         com.ikyvortex.vortexmusic.ui.component.SleepTimerDialog(
             onDismiss = { showSleepTimerDialog = false }
@@ -1118,6 +1132,23 @@ fun BottomSheetPlayer(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.08f))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                                .clickable { showAudioStyleDialog = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.volume_up),
+                                contentDescription = "Atur suara",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
                             .size(42.dp)

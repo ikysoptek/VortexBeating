@@ -99,6 +99,8 @@ object LevelGifManager {
     fun init(context: Context) {
         val appContext = context.applicationContext
         scope.launch {
+            // Emblem GIF bersayap sudah digantikan emblem Canvas: bersihkan file lama.
+            runCatching { getGifDir(appContext).listFiles()?.forEach { f -> f.delete() } }
             val pref = appContext.dataStore.data
                 .map { it[EnableLevelGifIconsKey] ?: true }
                 .first()
@@ -107,9 +109,7 @@ object LevelGifManager {
             val removedByUser = appContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getBoolean(KEY_REMOVED_BY_USER, false)
-            if (!allPresent && !removedByUser) {
-                startDownload(appContext, fromUser = false)
-            }
+            // Unduhan otomatis dinonaktifkan (emblem kini digambar lewat Canvas).
         }
     }
 

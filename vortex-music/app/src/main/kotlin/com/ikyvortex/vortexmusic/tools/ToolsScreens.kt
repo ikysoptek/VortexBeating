@@ -183,7 +183,7 @@ internal fun VxScreen(solid: Boolean = false, asTab: Boolean = false, content: @
 }
 
 @Composable
-internal fun VxHeader(title: String, subtitle: String?, onBack: () -> Unit) {
+internal fun VxHeader(title: String, subtitle: String?, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
     val isDark = vxDark()
     val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
     Row(
@@ -206,6 +206,10 @@ internal fun VxHeader(title: String, subtitle: String?, onBack: () -> Unit) {
             Text(title, color = vxFg(), fontFamily = SoftDisplayFont, fontWeight = FontWeight.Bold, fontSize = 21.sp, maxLines = 1)
             if (subtitle != null) Text(subtitle, color = vxSub(), fontFamily = SoftSansFont, fontSize = 12.sp, maxLines = 1)
         }
+        if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
+            trailing()
+        }
     }
 }
 
@@ -216,7 +220,7 @@ private fun toolGroupAccentColor(group: ToolGroup, isDark: Boolean): Color = if 
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun localizedToolGroupLabel(group: ToolGroup): String = when (group.name) {
+internal fun localizedToolGroupLabel(group: ToolGroup): String = when (group.name) {
     "DOWNLOADER" -> stringResource(R.string.tools_group_downloader)
     "AI" -> stringResource(R.string.tools_group_ai)
     "UTILITAS" -> stringResource(R.string.tools_group_utilitas)
@@ -348,138 +352,12 @@ fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
 
         Spacer(Modifier.height(12.dp))
 
-        LazyColumn(
-            Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (rows.isEmpty()) {
-                item(key = "tools_empty_filter") {
-                    VxCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 36.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.no_results_found),
-                                color = vxFg(),
-                                fontFamily = SoftSansFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            )
-                            VxChip(stringResource(R.string.filter_all), true) {
-                                filterQuery = ""
-                                selectedGroup = null
-                            }
-                        }
-                    }
-                }
-            } else {
-                items(rows.size, key = { idx -> rows[idx].joinToString("_") { it.id } }) { rowIdx ->
-                    val pair = rows[rowIdx]
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        pair.forEach { t ->
-                            val groupAccent = toolGroupAccentColor(t.group, isDark)
-                            VxCard(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(128.dp),
-                                onClick = { navController.navigate("tools/${t.id}") }
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .drawBehind {
-                                            if (!isSoft) {
-                                                // Thin glowing top accent light bar matching category color
-                                                val barH = 2.dp.toPx()
-                                                drawRect(
-                                                    brush = Brush.horizontalGradient(
-                                                        colorStops = arrayOf(
-                                                            0.00f to Color.Transparent,
-                                                            0.18f to groupAccent.copy(alpha = if (isDark) 0.90f else 0.78f),
-                                                            0.50f to groupAccent,
-                                                            0.82f to groupAccent.copy(alpha = if (isDark) 0.90f else 0.78f),
-                                                            1.00f to Color.Transparent
-                                                        )
-                                                    ),
-                                                    topLeft = Offset.Zero,
-                                                    size = androidx.compose.ui.geometry.Size(size.width, barH)
-                                                )
-                                                if (isDark) {
-                                                    // Subtle soft light bleed underneath the top accent line
-                                                    drawRect(
-                                                        brush = Brush.verticalGradient(
-                                                            colors = listOf(
-                                                                Color.White.copy(alpha = 0.05f),
-                                                                Color.Transparent
-                                                            ),
-                                                            startY = 0f,
-                                                            endY = size.height * 0.42f
-                                                        ),
-                                                        topLeft = Offset.Zero,
-                                                        size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.42f)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                ) {
-                                    // Colored compact category text label at top-right corner (no rigid gray box)
-                                    Text(
-                                        text = localizedToolGroupLabel(t.group).uppercase(),
-                                        color = if (isSoft) vxSub() else groupAccent,
-                                        fontFamily = SoftMonoFont,
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.7.sp,
-                                        maxLines = 1,
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(top = 12.dp, end = 13.dp)
-                                    )
-
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(start = 14.dp, end = 14.dp, top = 34.dp, bottom = 14.dp),
-                                        verticalArrangement = Arrangement.Bottom
-                                    ) {
-                                        Text(
-                                            text = t.title,
-                                            color = vxFg(),
-                                            fontFamily = SoftSansFont,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 14.5.sp,
-                                            maxLines = 1,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                        )
-                                        Spacer(Modifier.height(4.dp))
-                                        Text(
-                                            text = t.desc,
-                                            color = vxSub(),
-                                            fontFamily = SoftSansFont,
-                                            fontSize = 11.5.sp,
-                                            lineHeight = 15.sp,
-                                            maxLines = 2,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        if (pair.size == 1) {
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-            item { Spacer(Modifier.height(140.dp)) }
-        }
+        ToolsHubList(
+            navController = navController,
+            tools = displayedTools,
+            showFeatured = selectedGroup == null && filterQuery.isBlank(),
+            onResetFilter = { filterQuery = ""; selectedGroup = null }
+        )
     }
 }
 
@@ -543,24 +421,34 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
         }
     }
 
+    val devBadge: (@Composable () -> Unit)? = if (isDev) { { ToolBadge("Bebas cooldown") } } else null
+    val waitSec = (cooldown + 999) / 1000
+    val canRun = !loading && cooldown <= 0L
+    val runLabel = when {
+        loading -> stringResource(R.string.processing)
+        cooldown > 0 -> stringResource(R.string.tools_wait_seconds, waitSec)
+        else -> stringResource(R.string.tools_run)
+    }
+    val runHint = if (isDev) "" else stringResource(R.string.tools_cooldown_notice, tool.source.cooldownMs / 1000, tool.source.label.lowercase())
+
     VxScreen {
-        VxHeader(tool.title, tool.desc, onBack = { navController.popBackStack() })
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        VxHeader(tool.title, tool.desc, onBack = { navController.popBackStack() }, trailing = devBadge)
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
             items(tool.fields, key = { it.key }) { f ->
                 Column {
-                    Text(f.label + if (!f.required) stringResource(R.string.tools_optional_suffix) else "", color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        f.label + if (!f.required) stringResource(R.string.tools_optional_suffix) else "",
+                        color = vxSub(), fontFamily = SoftSansFont, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp
+                    )
+                    Spacer(Modifier.height(8.dp))
                     when (f.type) {
                         FieldType.IMAGE -> {
                             val pMode = values["mode"] ?: "Download"
                             if (tool.id != "pinterest" || pMode == "Lens") {
-                                val picked = files[f.key]
-                                VxCard(Modifier.fillMaxWidth(), onClick = { picking = f.key; picker.launch("image/*") }) {
-                                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(if (picked == null) stringResource(R.string.choose_from_library) else "✓ ${picked.name}", color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                        Text(if (picked == null) "＋" else stringResource(R.string.tools_change), color = vxSub(), fontFamily = SoftMonoFont, fontSize = 12.sp)
-                                    }
-                                }
+                                ToolImagePickZone(files[f.key]) { picking = f.key; picker.launch("image/*") }
                             }
                         }
                         FieldType.CHOICE -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -584,43 +472,17 @@ fun ToolDetailScreen(navController: NavController, toolId: String) {
                     }
                 }
             }
-            item {
-                val wait = (cooldown + 999) / 1000
-                val enabled = !loading && cooldown <= 0L
-                val isDark = vxDark()
-                val isSoft = LocalSoftTheme.current
-                val cyanAccent = if (isDark) VortexObsidianGlass.CyanNeon else VortexObsidianGlass.CyanNeonDeep
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .obsidianGlassSurface(
-                            shape = CircleShape,
-                            isHighlighted = enabled,
-                            accentCyan = enabled,
-                            baseTint = if (!isSoft && enabled) cyanAccent.copy(alpha = if (isDark) 0.24f else 0.16f) else null
-                        )
-                        .clickable(enabled = enabled) { run() }
-                        .padding(vertical = 14.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        when { loading -> stringResource(R.string.processing); cooldown > 0 -> stringResource(R.string.tools_wait_seconds, wait); else -> stringResource(R.string.tools_run) },
-                        color = if (isSoft) vxFg() else if (enabled && isDark) Color(0xFFE0F2FE) else if (enabled) VortexObsidianGlass.CyanNeonDeep else vxSub(),
-                        fontFamily = SoftDisplayFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                    )
-                }
-                if (isDev) Text(stringResource(R.string.tools_dev_no_cooldown), color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
-                else Text(stringResource(R.string.tools_cooldown_notice, tool.source.cooldownMs / 1000, tool.source.label.lowercase()), color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
-            }
             error?.let { e ->
                 item { VxCard(Modifier.fillMaxWidth()) { Text(e, color = vxFg(), fontFamily = SoftSansFont, fontSize = 13.sp, modifier = Modifier.padding(14.dp)) } }
             }
+            if (loading || (blocks.isEmpty() && error == null)) {
+                item { ToolResultPlaceholder(loading, stringResource(R.string.processing)) }
+            }
             val allowSave = tool.group in setOf(ToolGroup.DOWNLOADER, ToolGroup.AI, ToolGroup.MAKER, ToolGroup.MEME)
             items(blocks.size) { i -> BlockView(blocks[i], allowSave) }
-            item { Spacer(Modifier.height(140.dp)) }
+            item { Spacer(Modifier.height(20.dp)) }
         }
+        ToolActionBar(enabled = canRun, label = runLabel, hint = runHint) { run() }
     }
 }
 

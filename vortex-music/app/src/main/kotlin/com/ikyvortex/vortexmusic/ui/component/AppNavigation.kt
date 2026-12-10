@@ -339,8 +339,8 @@ fun AppNavigationBar(
             )
         } else {
             spring(
-                dampingRatio = 0.82f,
-                stiffness = Spring.StiffnessMediumLow
+                dampingRatio = 0.74f,
+                stiffness = 380f
             )
         },
         label = "navLensIndex"
@@ -349,8 +349,8 @@ fun AppNavigationBar(
     val animatedVelocityNorm by animateFloatAsState(
         targetValue = if (isInteracting) rawVelocityNorm.coerceIn(-1f, 1f) else (targetFractionalIndex - animatedIndex).coerceIn(-1f, 1f),
         animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = Spring.StiffnessMedium
+            dampingRatio = 0.66f,
+            stiffness = 320f
         ),
         label = "navLensVelocityStretch"
     )
@@ -645,7 +645,7 @@ fun AppNavigationBar(
 
                         // 1. Translucent Frosted Glass Capsule Body
                         val dockBg = if (isDark) {
-                            Color(0xFF0E121B).copy(alpha = if (isGlass) 0.72f else 0.92f)
+                            Color(0xFF0B0C10).copy(alpha = if (isGlass) 0.74f else 0.94f)
                         } else {
                             Color.White.copy(alpha = if (isGlass) 0.80f else 0.94f)
                         }
@@ -684,7 +684,7 @@ fun AppNavigationBar(
                                 colorStops = if (isDark) {
                                     arrayOf(
                                         0.00f to silverSpecular.copy(alpha = 0.42f),
-                                        0.28f to cyanNeon.copy(alpha = 0.34f),
+                                        0.28f to cyanNeon.copy(alpha = 0.14f),
                                         0.68f to Color.White.copy(alpha = 0.08f),
                                         1.00f to Color.White.copy(alpha = 0.04f)
                                     )
@@ -710,7 +710,7 @@ fun AppNavigationBar(
                                     colorStops = arrayOf(
                                         0.00f to Color.Transparent,
                                         0.25f to silverSpecular.copy(alpha = if (isDark) 0.36f else 0.75f),
-                                        0.52f to cyanNeon.copy(alpha = if (isDark) 0.46f else 0.32f),
+                                        0.52f to cyanNeon.copy(alpha = if (isDark) 0.20f else 0.22f),
                                         0.80f to silverSpecular.copy(alpha = if (isDark) 0.32f else 0.70f),
                                         1.00f to Color.Transparent
                                     ),
@@ -724,130 +724,101 @@ fun AppNavigationBar(
                             )
                         }
 
-                        // 2. Active Indicator: Thin Accent Glass Pill (fades out cleanly when collapsed to 1 capsule)
-                        val pillVisibility = (1f - clampedCollapse * 1.65f).coerceIn(0f, 1f)
-                        val slotCenterX = horizontalPadPx + slotW * (animatedIndex + 0.5f)
-                        val basePillW = (slotW - 10.dp.toPx()).coerceAtLeast(24.dp.toPx())
-                        val pillW = (basePillW + 10.dp.toPx() * speedMag * exp)
-                            .coerceAtMost((barW - horizontalPadPx * 2f).coerceAtLeast(1f))
-                            .coerceAtLeast(1f)
-                        val pillH = (barH - 6.dp.toPx() + 8.dp.toPx() * exp).coerceAtLeast(20.dp.toPx())
-                        val maxPillLeft = (barW - pillW - horizontalPadPx).coerceAtLeast(horizontalPadPx)
-                        val pillLeft = (slotCenterX - pillW / 2f).coerceIn(horizontalPadPx, maxPillLeft)
-                        val pillTop = (barH - pillH) / 2f
-                        val pillCorner = CornerRadius(pillH / 2f, pillH / 2f)
+                        // 2. LIQUID GLASS LENS (LIQUID_GLASS_LENS_V2): bening, elastis, mengikuti jari
+                        val lensVis = (1f - clampedCollapse * 1.65f).coerceIn(0f, 1f)
+                        if (lensVis > 0.01f) {
+                            val slotCenterX = horizontalPadPx + slotW * (animatedIndex + 0.5f)
+                            val stretch = speedMag * (0.6f + 0.4f * exp)
+                            val lensW = (slotW - 8.dp.toPx() + 22.dp.toPx() * stretch + 6.dp.toPx() * exp)
+                                .coerceAtMost((barW - horizontalPadPx * 2f).coerceAtLeast(1f))
+                                .coerceAtLeast(1f)
+                            val lensH = (barH - 8.dp.toPx() + 10.dp.toPx() * exp - 3.dp.toPx() * stretch)
+                                .coerceAtLeast(20.dp.toPx())
+                            val lean = animatedVelocityNorm * 5.dp.toPx() * exp
+                            val maxLeft = (barW - lensW - horizontalPadPx).coerceAtLeast(horizontalPadPx)
+                            val lensLeft = (slotCenterX - lensW / 2f + lean).coerceIn(horizontalPadPx, maxLeft)
+                            val lensTop = (barH - lensH) / 2f
+                            val lensCr = CornerRadius(lensH / 2f, lensH / 2f)
+                            val lensPos = Offset(lensLeft, lensTop)
+                            val lensSize = Size(lensW, lensH)
+                            val va = lensVis
 
-                        if (pillVisibility > 0.01f) {
-                            // iPhone Liquid Glass Lens Bubble: bening, kilau spekular atas, & bias warna halus
+                            // a) badan kaca bening
                             drawRoundRect(
                                 brush = Brush.verticalGradient(
-                                    colorStops = if (isDark) {
-                                        arrayOf(
-                                            0.00f to Color.White.copy(alpha = (0.20f + 0.08f * exp) * pillVisibility),
-                                            0.38f to cyanNeon.copy(alpha = (0.14f + 0.06f * exp) * pillVisibility),
-                                            1.00f to Color.White.copy(alpha = (0.05f + 0.03f * exp) * pillVisibility)
-                                        )
-                                    } else {
-                                        arrayOf(
-                                            0.00f to Color.White.copy(alpha = (0.72f + 0.12f * exp) * pillVisibility),
-                                            0.50f to cyanNeon.copy(alpha = (0.16f + 0.06f * exp) * pillVisibility),
-                                            1.00f to Color.White.copy(alpha = (0.38f + 0.08f * exp) * pillVisibility)
-                                        )
-                                    },
-                                    startY = pillTop,
-                                    endY = pillTop + pillH
+                                    colors = listOf(
+                                        Color.White.copy(alpha = (if (isDark) 0.15f + 0.06f * exp else 0.55f) * va),
+                                        Color.White.copy(alpha = (if (isDark) 0.05f else 0.22f) * va)
+                                    ),
+                                    startY = lensTop,
+                                    endY = lensTop + lensH
                                 ),
-                                topLeft = Offset(pillLeft, pillTop),
-                                size = Size(pillW, pillH),
-                                cornerRadius = pillCorner
+                                topLeft = lensPos, size = lensSize, cornerRadius = lensCr
                             )
-
-                            // Tepi kaca spekular tipis
+                            // b) inner glow halus warna tema
+                            drawRoundRect(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        cyanNeon.copy(alpha = (0.30f + 0.10f * exp) * va),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(lensLeft + lensW / 2f, lensTop + lensH * 0.68f),
+                                    radius = (lensW * 0.58f).coerceAtLeast(1f)
+                                ),
+                                topLeft = lensPos, size = lensSize, cornerRadius = lensCr
+                            )
+                            // c) tepi spekular tipis (atas terang, bawah berwarna tema)
                             drawRoundRect(
                                 brush = Brush.verticalGradient(
                                     colorStops = arrayOf(
-                                        0.00f to Color.White.copy(alpha = (if (isDark) (0.58f + 0.14f * exp) else 0.85f) * pillVisibility),
-                                        0.45f to cyanBright.copy(alpha = (0.26f + 0.10f * exp) * pillVisibility),
-                                        1.00f to Color.White.copy(alpha = (if (isDark) 0.12f else 0.30f) * pillVisibility)
+                                        0.00f to Color.White.copy(alpha = (if (isDark) 0.62f else 0.90f) * va),
+                                        0.42f to Color.White.copy(alpha = 0.10f * va),
+                                        1.00f to cyanBright.copy(alpha = 0.36f * va)
                                     ),
-                                    startY = pillTop,
-                                    endY = pillTop + pillH
+                                    startY = lensTop,
+                                    endY = lensTop + lensH
                                 ),
-                                topLeft = Offset(pillLeft, pillTop),
-                                size = Size(pillW, pillH),
-                                cornerRadius = pillCorner,
-                                style = Stroke(width = 1.0.dp.toPx())
+                                topLeft = lensPos, size = lensSize, cornerRadius = lensCr,
+                                style = Stroke(width = 0.9.dp.toPx())
                             )
-
-                            // Kilau refleksi tipis di lengkungan atas gelembung
-                            val pillGlintInset = 12.dp.toPx().coerceAtMost(pillW * 0.25f)
-                            if (pillW > pillGlintInset * 2f) {
-                                drawLine(
-                                    brush = Brush.horizontalGradient(
-                                        colorStops = arrayOf(
-                                            0.00f to Color.Transparent,
-                                            0.50f to Color.White.copy(alpha = (if (isDark) 0.45f else 0.80f) * pillVisibility),
-                                            1.00f to Color.Transparent
-                                        ),
-                                        startX = pillLeft + pillGlintInset,
-                                        endX = pillLeft + pillW - pillGlintInset
+                            // d) kilau refleksi atas
+                            val refW = lensW * 0.70f
+                            val refH = lensH * 0.30f
+                            drawRoundRect(
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = (0.30f + 0.08f * exp) * va),
+                                        Color.Transparent
                                     ),
-                                    start = Offset(pillLeft + pillGlintInset, pillTop + 1.2.dp.toPx()),
-                                    end = Offset(pillLeft + pillW - pillGlintInset, pillTop + 1.2.dp.toPx()),
-                                    strokeWidth = 0.9.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-                            }
+                                    startY = lensTop + 2.5.dp.toPx(),
+                                    endY = lensTop + 2.5.dp.toPx() + refH
+                                ),
+                                topLeft = Offset(lensLeft + (lensW - refW) / 2f, lensTop + 2.5.dp.toPx()),
+                                size = Size(refW, refH),
+                                cornerRadius = CornerRadius(refH / 2f, refH / 2f)
+                            )
+                            // e) caustic tipis di dasar lensa
+                            val cy = lensTop + lensH - 3.dp.toPx()
+                            drawLine(
+                                brush = Brush.horizontalGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to Color.Transparent,
+                                        0.50f to cyanBright.copy(alpha = 0.34f * va),
+                                        1.00f to Color.Transparent
+                                    ),
+                                    startX = lensLeft + lensW * 0.22f,
+                                    endX = lensLeft + lensW * 0.78f
+                                ),
+                                start = Offset(lensLeft + lensW * 0.22f, cy),
+                                end = Offset(lensLeft + lensW * 0.78f, cy),
+                                strokeWidth = 1.2.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
                         }
 
                         // 3. Foreground Tab Icons & Labels
                         drawContent()
 
-                        // 4. Small Accent Neon Glow Bar beneath the active icon (fades out when collapsed)
-                        if (pillVisibility > 0.01f) {
-                            val glowBarW = (18.dp.toPx() + 6.dp.toPx() * exp)
-                                .coerceAtMost((pillW * 0.46f).coerceAtLeast(4.dp.toPx()))
-                                .coerceAtLeast(4.dp.toPx())
-                            val glowBarY = barH - 3.6.dp.toPx()
-                            val minGlowX = pillLeft + 4.dp.toPx()
-                            val maxGlowX = (pillLeft + pillW - glowBarW - 4.dp.toPx()).coerceAtLeast(minGlowX)
-                            val glowStartX = (slotCenterX - glowBarW / 2f).coerceIn(minGlowX, maxGlowX)
-                            val glowEndX = glowStartX + glowBarW
-                            val glowCenterX = (glowStartX + glowEndX) / 2f
-                            val haloRadius = (glowBarW * 0.95f).coerceAtLeast(1f)
-
-                            // Soft accent halo behind neon bar
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        cyanNeon.copy(alpha = (if (isDark) (0.44f + 0.16f * exp) else 0.28f) * pillVisibility),
-                                        cyanNeon.copy(alpha = (if (isDark) 0.14f else 0.08f) * pillVisibility),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(glowCenterX, glowBarY),
-                                    radius = haloRadius
-                                ),
-                                radius = haloRadius,
-                                center = Offset(glowCenterX, glowBarY)
-                            )
-
-                            // Crisp neon glow line
-                            drawLine(
-                                brush = Brush.horizontalGradient(
-                                    colorStops = arrayOf(
-                                        0.00f to cyanNeon.copy(alpha = 0.72f * pillVisibility),
-                                        0.50f to (if (isDark) Color(0xFFE0F2FE) else cyanDeep).copy(alpha = pillVisibility),
-                                        1.00f to cyanNeon.copy(alpha = 0.72f * pillVisibility)
-                                    ),
-                                    startX = glowStartX,
-                                    endX = glowEndX
-                                ),
-                                start = Offset(glowStartX, glowBarY),
-                                end = Offset(glowEndX, glowBarY),
-                                strokeWidth = 2.4.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                        }
                     }
                 },
             contentAlignment = Alignment.Center

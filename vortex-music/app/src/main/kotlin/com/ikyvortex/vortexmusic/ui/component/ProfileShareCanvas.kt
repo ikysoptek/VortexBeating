@@ -751,14 +751,8 @@ object ProfileShareCanvasRenderer {
         drawVerifiedSeal(canvas, infoX + measuredNameW + 24f, nameY - 15f, 18f)
 
         val badgeX = infoX + measuredNameW + 54f
-        val levelBadgeBmp: Bitmap? = try {
-            BitmapFactory.decodeResource(context.resources, data.journeyState.levelSpec.drawableResId)
-        } catch (_: Throwable) {
-            null
-        }
-        if (levelBadgeBmp != null) {
-            val badgeDst = RectF(badgeX, nameY - 33f, badgeX + 38f, nameY + 5f)
-            canvas.drawBitmap(levelBadgeBmp, null, badgeDst, null)
+        runCatching {
+            drawLevelEmblemNative(canvas, data.journeyState.levelSpec.level, badgeX + 19f, nameY - 14f, 38f, 0L)
         }
 
         textPaint.typeface = mediumTypeface
@@ -825,8 +819,10 @@ object ProfileShareCanvasRenderer {
             levelRect.centerY() + 70f
         )
 
-        var drewEmblem = false
-        if (timeMs > 0L) {
+        var drewEmblem = runCatching {
+            drawLevelEmblemNative(canvas, levelSpec.level, iconDst.centerX(), iconDst.centerY(), 140f, timeMs)
+        }.isSuccess
+        if (!drewEmblem && timeMs > 0L) {
             val loopGif = LevelGifManager.getLoopGifFile(context, levelSpec.level, ignoreEnabled = true)
             if (loopGif != null && loopGif.exists()) {
                 @Suppress("DEPRECATION")

@@ -65,7 +65,7 @@ object AppModule {
             com.ikyvortex.vortexmusic.db.MIGRATION_22_24,
             com.ikyvortex.vortexmusic.db.MIGRATION_24_25,
         )
-        .fallbackToDestructiveMigration(dropAllTables = true)
+        .fallbackToDestructiveMigration(dropAllTables = false)
         .build()
 
     @Singleton

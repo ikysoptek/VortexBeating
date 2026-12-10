@@ -2796,7 +2796,7 @@ private fun ListenerLevelsModalDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Box(
+                if (false) Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))

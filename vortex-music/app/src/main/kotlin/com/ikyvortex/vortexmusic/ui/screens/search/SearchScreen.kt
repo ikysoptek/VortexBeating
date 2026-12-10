@@ -581,12 +581,12 @@ fun SearchScreen(
                                                         .clip(RoundedCornerShape(14.dp))
                                                         .background(bgColor)
                                                         .clickable {
-                                                            if (qText == "history") {
-                                                                navController.navigate("history")
-                                                            } else if (qText == "charts") {
-                                                                navController.navigate("charts")
-                                                            } else {
-                                                                onSearchFromSuggestion(qText)
+                                                            when (qText) {
+                                                                "moods" -> navController.navigate("mood_and_genres")
+                                                                "charts" -> navController.navigate("charts_screen")
+                                                                "new releases" -> navController.navigate("new_release")
+                                                                "history" -> navController.navigate("history")
+                                                                else -> onSearchFromSuggestion(qText)
                                                             }
                                                         }
                                                         .padding(14.dp),

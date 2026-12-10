@@ -137,6 +137,25 @@ fun YouTubePlaylistMenu(
         onDismiss = { showChoosePlaylistDialog = false },
     )
 
+    val showPosterDialog = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (showPosterDialog.value) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showPosterDialog.value = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            com.ikyvortex.vortexmusic.ui.component.PosterEditorSheet(
+                title = playlist.title,
+                artist = "YouTube Playlist",
+                thumbnailUrl = playlist.thumbnail,
+                onSave = {
+                    showPosterDialog.value = false
+                    onDismiss()
+                },
+                onDismiss = { showPosterDialog.value = false }
+            )
+        }
+    }
+
     YouTubeListItem(
         item = playlist,
         trailingContent = {
@@ -600,6 +619,21 @@ fun YouTubePlaylistMenu(
                                 }
                                 context.startActivity(Intent.createChooser(intent, null))
                                 onDismiss()
+                            }
+                        )
+                    )
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(text = "Buat poster") },
+                            description = { Text(text = "Buat poster visual playlist") },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.insert_photo),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                showPosterDialog.value = true
                             }
                         )
                     )

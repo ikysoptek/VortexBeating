@@ -492,11 +492,18 @@ fun BottomSheetPlayer(
         )
     }
     if (showPosterSheet) {
-        com.ikyvortex.vortexmusic.ui.component.PosterEditorSheet(
-            title = mediaMetadata?.title ?: "",
-            artist = mediaMetadata?.artists?.joinToString { it.name } ?: "",
-            thumbnailUrl = mediaMetadata?.thumbnailUrl
-        )
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showPosterSheet = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            com.ikyvortex.vortexmusic.ui.component.PosterEditorSheet(
+                title = mediaMetadata?.title ?: "",
+                artist = mediaMetadata?.artists?.joinToString { it.name } ?: "",
+                thumbnailUrl = mediaMetadata?.thumbnailUrl,
+                onSave = { showPosterSheet = false },
+                onDismiss = { showPosterSheet = false }
+            )
+        }
     }
     if (showSleepTimerDialog) {
         com.ikyvortex.vortexmusic.ui.component.SleepTimerDialog(

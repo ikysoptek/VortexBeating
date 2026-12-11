@@ -25,4 +25,24 @@ object IconUtils {
             PackageManager.DONT_KILL_APP
         )
     }
+
+    fun recoverLauncherAliasIfPresetActive(context: Context) {
+        runCatching {
+            val pm = context.packageManager
+            val pkg = context.packageName
+            val baseAliases = listOf("$pkg.MainActivityAlias", "$pkg.MainActivityStatic")
+            val styleAliases = LauncherIconStyle.entries.map { "$pkg.LauncherStyleAlias_${it.name}" }
+            val anyEnabled = (baseAliases + styleAliases).any { cls ->
+                pm.getComponentEnabledSetting(ComponentName(pkg, cls)) ==
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            }
+            if (!anyEnabled) {
+                pm.setComponentEnabledSetting(
+                    ComponentName(pkg, "$pkg.MainActivityAlias"),
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
+        }
+    }
 }

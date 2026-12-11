@@ -14,8 +14,8 @@ import androidx.core.net.toUri
 import com.ikyvortex.vortexmusic.R
 
 object ShareLinks {
-    const val BASE_URL = "https://beatles-app.my.id"
-    const val CUSTOM_SCHEME = "nanzbeatles"
+    const val BASE_URL = "https://vortexmusic.app"
+    const val CUSTOM_SCHEME = "vortexmusic"
     private val ID_REGEX = Regex("^[A-Za-z0-9_-]{3,80}$")
 
     sealed class ShareTarget {
@@ -51,22 +51,22 @@ object ShareLinks {
 
     fun songShareText(title: String, artist: String, videoId: String): String {
         val cleanArtist = artist.trim()
-        val header = if (cleanArtist.isNotBlank()) "$title - $cleanArtist di Beatles" else "$title di Beatles"
+        val header = if (cleanArtist.isNotBlank()) "$title - $cleanArtist di Vortex Music" else "$title di Vortex Music"
         return "$header\n${playUrl(videoId)}"
     }
 
     fun albumShareText(title: String, artist: String?, browseIdOrPlaylistId: String): String {
         val cleanArtist = artist?.trim().orEmpty()
-        val header = if (cleanArtist.isNotBlank()) "$title - $cleanArtist di Beatles" else "$title di Beatles"
+        val header = if (cleanArtist.isNotBlank()) "$title - $cleanArtist di Vortex Music" else "$title di Vortex Music"
         return "$header\n${albumUrl(browseIdOrPlaylistId)}"
     }
 
     fun playlistShareText(title: String, playlistId: String): String {
-        return "$title di Beatles\n${playlistUrl(playlistId)}"
+        return "$title di Vortex Music\n${playlistUrl(playlistId)}"
     }
 
     fun artistShareText(name: String, channelId: String): String {
-        return "$name di Beatles\n${artistUrl(channelId)}"
+        return "$name di Vortex Music\n${artistUrl(channelId)}"
     }
 
     fun shareText(context: Context, text: String, chooserTitle: String? = null) {
@@ -88,14 +88,14 @@ object ShareLinks {
     /**
      * Parses an incoming deep link or custom scheme URI into a [ShareTarget].
      * Supports:
-     * - https://beatles-app.my.id/play/{videoId}
-     * - https://beatles-app.my.id/album/{browseId}
-     * - https://beatles-app.my.id/playlist/{playlistId}
-     * - https://beatles-app.my.id/artist/{channelId}
-     * - nanzbeatles://play/{videoId}
-     * - nanzbeatles://album/{browseId}
-     * - nanzbeatles://playlist/{playlistId}
-     * - nanzbeatles://artist/{channelId}
+     * - https://vortexmusic.app/play/{videoId}
+     * - https://vortexmusic.app/album/{browseId}
+     * - https://vortexmusic.app/playlist/{playlistId}
+     * - https://vortexmusic.app/artist/{channelId}
+     * - vortexmusic://play/{videoId}
+     * - vortexmusic://album/{browseId}
+     * - vortexmusic://playlist/{playlistId}
+     * - vortexmusic://artist/{channelId}
      */
     fun parseShareUri(uri: Uri?): ShareTarget? {
         if (uri == null) return null
@@ -104,7 +104,7 @@ object ShareLinks {
         val (type, id) = when (scheme) {
             "https", "http" -> {
                 val host = uri.host?.lowercase() ?: return null
-                if (host != "beatles-app.my.id" && host != "www.beatles-app.my.id") {
+                if (host != "vortexmusic.app" && host != "www.vortexmusic.app") {
                     return null
                 }
                 val segments = uri.pathSegments
@@ -133,7 +133,7 @@ object ShareLinks {
     }
 
     /**
-     * Extracts beatles-app.my.id URL from raw shared text if present (e.g. from ACTION_SEND).
+     * Extracts vortexmusic.app URL from raw shared text if present (e.g. from ACTION_SEND).
      */
     fun extractBeatlesUrl(rawText: String?): Uri? {
         if (rawText.isNullOrBlank()) return null

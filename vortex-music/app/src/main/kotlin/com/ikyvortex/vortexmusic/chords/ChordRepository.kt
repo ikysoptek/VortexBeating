@@ -15,8 +15,8 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.SimpleCache
-import com.nanzbeatles.innertube.FallbackAudioResolver
-import com.nanzbeatles.innertube.YouTube
+import com.ikyvortex.innertube.FallbackAudioResolver
+import com.ikyvortex.innertube.YouTube
 import com.ikyvortex.vortexmusic.constants.AudioQuality
 import com.ikyvortex.vortexmusic.di.DownloadCache
 import com.ikyvortex.vortexmusic.di.PlayerCache

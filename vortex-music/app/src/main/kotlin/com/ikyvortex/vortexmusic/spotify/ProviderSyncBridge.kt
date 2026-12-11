@@ -1,6 +1,6 @@
 package com.ikyvortex.vortexmusic.spotify
 
-import com.nanzbeatles.innertube.YouTube
+import com.ikyvortex.innertube.YouTube
 import com.ikyvortex.vortexmusic.constants.MusicProvider
 import timber.log.Timber
 

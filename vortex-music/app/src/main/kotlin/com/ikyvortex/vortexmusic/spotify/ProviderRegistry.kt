@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.datastore.preferences.core.edit
-import com.nanzbeatles.innertube.utils.parseCookieString
+import com.ikyvortex.innertube.utils.parseCookieString
 import com.ikyvortex.vortexmusic.constants.InnerTubeCookieKey
 import com.ikyvortex.vortexmusic.constants.MusicProvider
 import com.ikyvortex.vortexmusic.constants.ProviderRegistryJsonKey

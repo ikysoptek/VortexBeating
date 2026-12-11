@@ -1,7 +1,7 @@
 package com.ikyvortex.vortexmusic.spotify
 
-import com.nanzbeatles.innertube.YouTube
-import com.nanzbeatles.innertube.models.SongItem
+import com.ikyvortex.innertube.YouTube
+import com.ikyvortex.innertube.models.SongItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType

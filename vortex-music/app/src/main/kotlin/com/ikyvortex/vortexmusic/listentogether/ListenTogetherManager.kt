@@ -7,8 +7,8 @@ package com.ikyvortex.vortexmusic.listentogether
 import android.content.Context
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import com.nanzbeatles.innertube.YouTube
-import com.nanzbeatles.innertube.models.WatchEndpoint
+import com.ikyvortex.innertube.YouTube
+import com.ikyvortex.innertube.models.WatchEndpoint
 import com.ikyvortex.vortexmusic.constants.ListenTogetherSyncVolumeKey
 import com.ikyvortex.vortexmusic.extensions.currentMetadata
 import com.ikyvortex.vortexmusic.extensions.metadata

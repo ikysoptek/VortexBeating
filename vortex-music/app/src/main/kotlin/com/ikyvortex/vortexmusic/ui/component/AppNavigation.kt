@@ -82,8 +82,6 @@ import com.ikyvortex.vortexmusic.constants.LiquidGlassEffectKey
 import com.ikyvortex.vortexmusic.ui.screens.Screens
 import com.ikyvortex.vortexmusic.ui.theme.isMonochromeSeed
 import com.ikyvortex.vortexmusic.ui.utils.crystalLiquidGlassSurface
-import com.ikyvortex.vortexmusic.ui.utils.reactBitsGlassSurface
-import com.ikyvortex.vortexmusic.ui.utils.ReactBitsGlassSurface
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -1146,4 +1144,12 @@ fun AppNavigationBar(
             }
         }
     }
+}
+
+private fun vortexNavVector(screen: Screens): ImageVector = when (screen) {
+    Screens.Home -> Icons.Rounded.Home
+    Screens.Search -> Icons.Rounded.Search
+    Screens.Library -> Icons.Rounded.LibraryMusic
+    Screens.Profile -> Icons.Rounded.Person
+    else -> Icons.Rounded.Home
 }

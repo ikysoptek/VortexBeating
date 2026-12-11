@@ -1094,44 +1094,60 @@ internal class MotionCinemaThemes(
     
 
 
-        private fun drawCyberOrbitHud(
+    private fun drawCyberOrbitHud(
         c: Canvas, w: Int, h: Int, tMs: Float, durMs: Long, startMs: Long, m: MotionParams, cover: Bitmap?
     ) {
         val pulse = beatPulse(tMs, m)
-        val totalDur = durMs.coerceAtLeast(1000L).toFloat()
-        val prog = (tMs / totalDur).coerceIn(0f, 1f)
-        val u = min(w, h) / 720f
+        val st = resolveLyricState(tMs, durMs, startMs, m)
+        val prog = st.clipProg
+        val lineProg = st.lineProg
         val wf = w.toFloat()
         val hf = h.toFloat()
+        val isPortrait = hf > wf
+        val u = min(wf, hf) / 720f
         val cx = wf * 0.5f
         val cy = hf * 0.5f
 
-        val absMs = startMs + tMs.toLong()
-        val sortedLyrics = m.lyrics.filter { it.second.isNotBlank() }
-        val curIdx = sortedLyrics.indexOfLast { it.first <= absMs }.coerceAtLeast(0)
-        val curText = sortedLyrics.getOrElse(curIdx) { 0L to m.title }.second.trim().ifBlank { m.title }
-        val prevText = sortedLyrics.getOrNull((curIdx - 1).coerceAtLeast(0))?.second?.trim().orEmpty()
-        val nextText = sortedLyrics.getOrNull((curIdx + 1).coerceAtMost((sortedLyrics.size - 1).coerceAtLeast(0)))?.second?.trim().orEmpty()
-        val curStart = sortedLyrics.getOrNull(curIdx)?.first ?: startMs
-        val nextStart = sortedLyrics.getOrNull(curIdx + 1)?.first ?: (startMs + durMs)
-        val lineProg = ((absMs - curStart).toFloat() / (nextStart - curStart).coerceAtLeast(450L).toFloat()).coerceIn(0f, 1f)
+        val curText = st.text.ifBlank { m.title.ifBlank { "Vortex Music" } }
+        val prevText = st.lines.getOrNull((st.activeIdx - 1).coerceAtLeast(0))?.second?.trim().orEmpty()
+        val nextText = st.lines.getOrNull((st.activeIdx + 1).coerceAtMost(st.lines.lastIndex))?.second?.trim().orEmpty()
 
-        val words = curText.split(Regex("\\s+")).filter { it.isNotBlank() }
-        val wordIdx = (lineProg * words.size).toInt().coerceIn(0, (words.size - 1).coerceAtLeast(0))
-        val activeWord = words.getOrElse(wordIdx) { curText }.uppercase()
-        val activePair = if (words.size >= 2) {
-            val s = (wordIdx / 2) * 2
-            words.subList(s, min(words.size, s + 2)).joinToString(" ").uppercase()
-        } else activeWord
+        val rawWords = curText.split(Regex("\\s+")).filter { it.isNotBlank() }
+        val safeWords = if (rawWords.isEmpty()) listOf(m.title.ifBlank { "VORTEX" }) else rawWords
 
+        // Kelompokkan kata menjadi frasa 1-2 kata agar ritmis seperti THEN WHY / CAN'T / YOU? / IF I
+        val punchChunks = buildList {
+            var i = 0
+            while (i < safeWords.size) {
+                val w1 = safeWords[i]
+                val w2 = safeWords.getOrNull(i + 1)
+                if (w2 != null && (w1.length <= 4 || w2.length <= 3) && (w1.length + w2.length + 1) <= 11) {
+                    add("$w1 $w2")
+                    i += 2
+                } else {
+                    add(w1)
+                    i += 1
+                }
+            }
+        }.ifEmpty { listOf(curText) }
+
+        val chunkIdx = (lineProg * punchChunks.size).toInt().coerceIn(0, punchChunks.lastIndex)
+        val chunkProg = ((lineProg * punchChunks.size) - chunkIdx).coerceIn(0f, 1f)
+        val activeChunk = punchChunks[chunkIdx].uppercase()
+        val chunkPop = easeOutCubic((chunkProg / 0.28f).coerceIn(0f, 1f))
+
+        // Timeline fase persis video referensi:
+        // 0: Intro HUD Reticle | 1: Crimson Orbit Card | 2: Deep Space Blue Kinetic + Tickers
+        // 3: White 3D Grid + Wireframe | 4: Starry Blue Cascade | 5: Crimson 3D Grid | 6: Pure Black Punch | 7: Crimson Finale
         val phase = when {
-            prog < 0.22f -> 0
-            prog < 0.44f -> 1
-            prog < 0.58f -> 2
-            prog < 0.72f -> 3
-            prog < 0.78f -> 4
-            prog < 0.85f -> 5
-            else -> 6
+            prog < 0.055f -> 0
+            prog < 0.25f -> 1
+            prog < 0.42f -> 2
+            prog < 0.52f -> 3
+            prog < 0.68f -> 4
+            prog < 0.80f -> 5
+            prog < 0.88f -> 6
+            else -> 7
         }
 
         val bgP = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -1141,68 +1157,135 @@ internal class MotionCinemaThemes(
             typeface = sansBold
         }
 
-        fun drawStars(starCol: Int, count: Int) {
+        fun drawStars(starCol: Int, count: Int, maxAlpha: Int = 200) {
             bgP.shader = null
             for (i in 0 until count) {
-                val sx = ((i * 197 + 53) % 1000) / 1000f * wf
-                val sy = (((i * 353 + 119) % 1000) % 1000 / 1000f * hf + tMs * (0.004f + (i % 4) * 0.002f)) % hf
-                val twinkle = 0.35f + 0.65f * abs(sin(tMs * 0.0022f + i * 1.7f))
-                bgP.color = Color.argb((twinkle * 175f).toInt().coerceIn(20, 220), Color.red(starCol), Color.green(starCol), Color.blue(starCol))
-                c.drawCircle(sx, sy, (1.1f + (i % 3) * 0.65f) * u, bgP)
+                val sx = ((i * 211 + 67) % 1000) / 1000f * wf
+                val sy = (((i * 367 + 131) % 1000) / 1000f * hf + tMs * (0.0035f + (i % 4) * 0.0018f)) % hf
+                val twinkle = 0.30f + 0.70f * abs(sin(tMs * 0.0024f + i * 1.9f))
+                val a = (twinkle * maxAlpha).toInt().coerceIn(20, 240)
+                bgP.color = Color.argb(a, Color.red(starCol), Color.green(starCol), Color.blue(starCol))
+                c.drawCircle(sx, sy, (1.0f + (i % 3) * 0.7f) * u, bgP)
+            }
+        }
+
+        fun drawPerspectiveGrid(horizonY: Float, lineR: Int, lineG: Int, lineB: Int, maxAlpha: Int) {
+            val gridScroll = (tMs * 0.0019f) % 1f
+            strokeP.pathEffect = null
+            strokeP.strokeWidth = 1.35f * u
+            for (i in 0..12) {
+                val f = ((i + gridScroll) / 12f).coerceIn(0f, 1f)
+                val dy = (f * f) * (hf - horizonY)
+                strokeP.color = Color.argb((18 + f * maxAlpha).toInt().coerceIn(18, 220), lineR, lineG, lineB)
+                c.drawLine(0f, horizonY + dy, wf, horizonY + dy, strokeP)
+            }
+            strokeP.color = Color.argb((maxAlpha * 0.65f).toInt().coerceIn(25, 175), lineR, lineG, lineB)
+            for (k in -10..10) {
+                val botX = cx + k * (wf * 0.135f)
+                c.drawLine(cx, horizonY, botX, hf, strokeP)
             }
         }
 
         when (phase) {
-            0, 6 -> {
-                // === CRIMSON ORBIT HUD (Zona terpisah rapi: Teks Atas | Ring & Kartu Cover 3D | Teks Bawah) ===
-                c.drawColor(Color.rgb(8, 2, 4))
+            0 -> {
+                // === FASE 0: HUD RETICLE INTRO (01 / 99 + [ ] + Crosshair '+' + Grid Biru) ===
+                c.drawColor(Color.rgb(5, 9, 19))
                 bgP.shader = RadialGradient(
-                    cx, cy, max(wf, hf) * 0.62f,
-                    intArrayOf(Color.argb(175, 190, 18, 38), Color.argb(70, 95, 8, 22), Color.rgb(8, 2, 4)),
-                    floatArrayOf(0f, 0.48f, 1f),
+                    cx, cy * 0.94f, max(wf, hf) * 0.6f,
+                    intArrayOf(Color.argb(85, 37, 99, 235), Color.rgb(5, 9, 19)),
+                    null, Shader.TileMode.CLAMP
+                )
+                c.drawRect(0f, 0f, wf, hf, bgP)
+                bgP.shader = null
+                drawStars(Color.rgb(219, 234, 254), 56, 210)
+                drawPerspectiveGrid(hf * 0.56f, 148, 175, 225, 115)
+
+                val introP = (prog / 0.055f).coerceIn(0f, 1f)
+                val baseR = min(wf, hf) * 0.11f * (0.85f + 0.15f * easeOutCubic(introP))
+                val retY = cy * 0.96f
+
+                strokeP.pathEffect = null
+                strokeP.strokeWidth = 1.2f * u
+                strokeP.color = Color.argb(36, 147, 197, 253)
+                c.drawCircle(cx, retY, baseR * 2.2f, strokeP)
+                c.drawCircle(cx, retY, baseR * 3.3f, strokeP)
+
+                strokeP.color = Color.argb(215, 147, 197, 253)
+                strokeP.strokeWidth = 2.6f * u
+                strokeP.setShadowLayer(16f * u, 0f, 0f, Color.rgb(59, 130, 246))
+                c.drawCircle(cx, retY, baseR, strokeP)
+                strokeP.clearShadowLayer()
+
+                strokeP.strokeWidth = 1.2f * u
+                strokeP.color = Color.argb(120, 191, 219, 254)
+                c.drawCircle(cx, retY, baseR * 1.24f, strokeP)
+
+                // Crosshair '+' di tengah
+                val crossLen = 11f * u
+                strokeP.color = Color.WHITE
+                strokeP.strokeWidth = 2.0f * u
+                c.drawLine(cx - crossLen, retY, cx + crossLen, retY, strokeP)
+                c.drawLine(cx, retY - crossLen, cx, retY + crossLen, strokeP)
+
+                // Label HUD kiri atas ('01 / 99') & kanan atas ('[ ]')
+                val hudSpreadX = min(wf * 0.27f, baseR * 2.9f)
+                val hudY = retY - baseR * 2.25f
+                txtP.clearShadowLayer()
+                txtP.typeface = boldMono
+                txtP.textSize = 15f * u
+                txtP.color = Color.argb(190, 226, 232, 240)
+                txtP.textAlign = Paint.Align.CENTER
+                c.drawText("01 / 99", cx - hudSpreadX, hudY, txtP)
+                c.drawText("[  ]", cx + hudSpreadX, hudY, txtP)
+            }
+
+            1, 7 -> {
+                // === FASE 1 & 7: CRIMSON ORBIT HUD (Kartu Miring + Kata Raksasa Menimpa Kartu + Hollow Stroke Echo) ===
+                c.drawColor(Color.rgb(6, 1, 3))
+                bgP.shader = RadialGradient(
+                    cx, cy, max(wf, hf) * 0.65f,
+                    intArrayOf(Color.argb(195, 190, 18, 38), Color.argb(75, 100, 8, 22), Color.rgb(6, 1, 3)),
+                    floatArrayOf(0f, 0.45f, 1f),
                     Shader.TileMode.CLAMP
                 )
                 c.drawRect(0f, 0f, wf, hf, bgP)
                 bgP.shader = null
-                drawStars(Color.rgb(255, 185, 195), 42)
+                drawStars(Color.rgb(255, 195, 205), 48, 180)
 
-                val cardCenterY = cy * 0.98f
-                val cardW = min(wf * 0.38f, hf * 0.24f).coerceAtLeast(148f * u)
-                val cardH = cardW * 1.24f
+                val baseDim = min(wf, hf)
+                val cardCenterY = cy * 0.97f
+                val cardW = baseDim * (if (isPortrait) 0.48f else 0.39f)
+                val cardH = cardW * 1.18f
                 val cardHalfDiag = kotlin.math.hypot(cardW * 0.5f, cardH * 0.5f)
-                val ringR = (cardHalfDiag + 36f * u).coerceAtMost(min(wf, hf) * 0.42f)
+                val ringR = max(cardHalfDiag + 32f * u, baseDim * 0.39f).coerceAtMost(wf * 0.46f)
 
-                // Ring radar konsentris di luar kartu 3D
+                // Lingkaran HUD tipis di sekitar kartu
                 strokeP.pathEffect = null
-                strokeP.strokeWidth = 1.3f * u
-                strokeP.color = Color.argb(46, 255, 120, 135)
-                c.drawCircle(cx, cardCenterY, ringR * 0.88f, strokeP)
-                c.drawCircle(cx, cardCenterY, ringR * 1.09f, strokeP)
-                c.save()
-                c.rotate(-(tMs * 0.015f) % 360f, cx, cardCenterY)
-                strokeP.color = Color.argb(85, 255, 85, 105)
-                strokeP.pathEffect = DashPathEffect(floatArrayOf(18f * u, 14f * u), 0f)
-                c.drawCircle(cx, cardCenterY, ringR * 1.02f, strokeP)
-                c.restore()
-                strokeP.pathEffect = null
+                strokeP.strokeWidth = 1.2f * u
+                strokeP.color = Color.argb(52, 255, 110, 130)
+                c.drawCircle(cx, cardCenterY, ringR * 0.87f, strokeP)
+                c.drawCircle(cx, cardCenterY, ringR * 1.13f, strokeP)
 
-                // Ring teks melingkar yang dijamin muat 1 putaran penuh (tidak pernah menumpuk diri sendiri)
-                val textRingR = ringR * 0.95f
+                // Cincin teks berputar: HANYA 1 kalimat lirik aktif utuh (tidak kepotong & tanpa artist/judul)
+                val textRingR = ringR * 1.00f
                 val circumference = 2f * PI.toFloat() * textRingR
+                val rawRingPhrase = curText.uppercase().trim()
                 txtP.clearShadowLayer()
                 txtP.typeface = sansBold
                 txtP.textAlign = Paint.Align.LEFT
-                txtP.textSize = 15.5f * u
-                txtP.letterSpacing = 0.16f
-                txtP.color = Color.argb(215, 255, 232, 235)
-                val unitPiece = ((curText.uppercase().take(24)) + "  •  " + (m.artist.uppercase().take(16)) + "  •  ")
-                var orbitStr = unitPiece
-                while (txtP.measureText(orbitStr + unitPiece) < circumference * 0.86f) {
-                    orbitStr += unitPiece
+                txtP.letterSpacing = 0.22f
+                var ringFontSize = 15.5f * u
+                txtP.textSize = ringFontSize
+                while (txtP.measureText("$rawRingPhrase   ") > circumference * 0.84f && ringFontSize > 9.5f * u) {
+                    ringFontSize -= 0.8f * u
+                    txtP.textSize = ringFontSize
                 }
-                if (txtP.measureText(orbitStr) > circumference * 0.90f) {
-                    orbitStr = TextUtils.ellipsize(orbitStr, txtP, circumference * 0.88f, TextUtils.TruncateAt.END).toString()
-                }
+                val sep = "     "
+                val unit = rawRingPhrase + sep
+                val unitW = txtP.measureText(unit).coerceAtLeast(40f * u)
+                val copies = ((circumference * 0.88f) / unitW).toInt().coerceIn(1, 5)
+                val orbitStr = unit.repeat(copies).trimEnd()
+                txtP.color = Color.argb(225, 255, 238, 240)
                 val orbitPath = Path().apply {
                     addCircle(cx, cardCenterY, textRingR, Path.Direction.CW)
                 }
@@ -1212,47 +1295,36 @@ internal class MotionCinemaThemes(
                 c.restore()
                 txtP.letterSpacing = 0f
 
-                // Teks Atas BESAR strictly di atas ring luar (tidak menyentuh ring atau kartu)
-                val topWord = words.take(2).joinToString(" ").uppercase().ifBlank { m.title.uppercase() }
-                val topY = (cardCenterY - ringR * 1.24f).coerceAtLeast(86f * u)
-                val topScale = 1f + pulse * 0.045f
-                c.save()
-                c.scale(topScale, topScale, cx, topY)
-                txtP.textAlign = Paint.Align.CENTER
-                txtP.typeface = sansBold
-                txtP.color = Color.WHITE
-                txtP.setShadowLayer(20f * u, 0f, 0f, Color.rgb(239, 35, 60))
-                txtP.textSize = fitSingleLineSize(txtP, topWord, wf * 0.86f, 72f * u, 32f * u)
-                c.drawText(topWord, cx, topY, txtP)
-                c.restore()
-
-                // Kartu Pemutar Kaca 3D Melayang di Tengah (Cover Album + Judul + Bar Putar)
-                val tiltDeg = sin(tMs * 0.0015f) * 3.4f
-                val floatY = sin(tMs * 0.0021f) * 5f * u
+                // Kartu Pemutar Kaca 3D Melayang di Tengah (Miring Halus)
+                val tiltDeg = -4.2f + sin(tMs * 0.0017f) * 2.2f
+                val floatY = sin(tMs * 0.0022f) * 4f * u
+                val cardScale = 1f + pulse * 0.025f
                 c.save()
                 c.translate(0f, floatY)
+                c.scale(cardScale, cardScale, cx, cardCenterY)
                 c.rotate(tiltDeg, cx, cardCenterY)
 
                 val cardRect = RectF(cx - cardW * 0.5f, cardCenterY - cardH * 0.5f, cx + cardW * 0.5f, cardCenterY + cardH * 0.5f)
-                val cardRad = 16f * u
+                val cardRad = 18f * u
                 bgP.shader = LinearGradient(
                     cardRect.left, cardRect.top, cardRect.right, cardRect.bottom,
-                    Color.argb(235, 32, 22, 28), Color.argb(242, 14, 12, 18),
+                    Color.argb(238, 30, 18, 24), Color.argb(245, 12, 10, 16),
                     Shader.TileMode.CLAMP
                 )
-                bgP.setShadowLayer(22f * u, 0f, 10f * u, Color.argb(180, 0, 0, 0))
+                bgP.setShadowLayer(26f * u, 0f, 12f * u, Color.argb(200, 0, 0, 0))
                 c.drawRoundRect(cardRect, cardRad, cardRad, bgP)
                 bgP.clearShadowLayer()
                 bgP.shader = null
 
-                strokeP.color = Color.argb(120, 255, 255, 255)
-                strokeP.strokeWidth = 1.4f * u
+                strokeP.color = Color.argb(135, 255, 255, 255)
+                strokeP.strokeWidth = 1.5f * u
                 c.drawRoundRect(cardRect, cardRad, cardRad, strokeP)
 
                 val pad = cardW * 0.075f
-                val artSize = cardW - pad * 2f
-                val artRect = RectF(cardRect.left + pad, cardRect.top + pad, cardRect.right - pad, cardRect.top + pad + artSize * 0.78f)
-                val artClip = Path().apply { addRoundRect(artRect, 11f * u, 11f * u, Path.Direction.CW) }
+                val artW = cardW - pad * 2f
+                val artH = artW * 0.76f
+                val artRect = RectF(cardRect.left + pad, cardRect.top + pad, cardRect.right - pad, cardRect.top + pad + artH)
+                val artClip = Path().apply { addRoundRect(artRect, 12f * u, 12f * u, Path.Direction.CW) }
                 c.save()
                 c.clipPath(artClip)
                 if (cover != null && !cover.isRecycled) {
@@ -1279,214 +1351,361 @@ internal class MotionCinemaThemes(
                 }
                 c.restore()
 
-                val metaY = artRect.bottom + cardH * 0.082f
+                val metaY = artRect.bottom + cardH * 0.085f
                 txtP.clearShadowLayer()
                 txtP.textAlign = Paint.Align.LEFT
+                txtP.typeface = sansBold
                 txtP.color = Color.WHITE
                 txtP.textSize = 12.5f * u
-                val shortTitle = TextUtils.ellipsize(m.title, txtP, artRect.width() * 0.92f, TextUtils.TruncateAt.END).toString()
+                val shortTitle = TextUtils.ellipsize(m.title, txtP, artRect.width() * 0.84f, TextUtils.TruncateAt.END).toString()
                 c.drawText(shortTitle, artRect.left, metaY, txtP)
 
                 txtP.typeface = sansMed
                 txtP.color = Color.argb(175, 226, 232, 240)
-                txtP.textSize = 9.8f * u
-                val shortArtist = TextUtils.ellipsize(m.artist, txtP, artRect.width() * 0.92f, TextUtils.TruncateAt.END).toString()
+                txtP.textSize = 9.5f * u
+                val shortArtist = TextUtils.ellipsize(m.artist, txtP, artRect.width() * 0.84f, TextUtils.TruncateAt.END).toString()
                 c.drawText(shortArtist, artRect.left, metaY + 13f * u, txtP)
+
+                // Ikon hati kecil di kanan metadata kartu
+                strokeP.color = Color.argb(190, 255, 255, 255)
+                strokeP.strokeWidth = 1.4f * u
+                c.drawCircle(artRect.right - 7f * u, metaY + 3f * u, 5.5f * u, strokeP)
 
                 val barY = metaY + 23f * u
                 bgP.color = Color.argb(65, 255, 255, 255)
-                c.drawRoundRect(RectF(artRect.left, barY, artRect.right, barY + 2.8f * u), 2f * u, 2f * u, bgP)
+                c.drawRoundRect(RectF(artRect.left, barY, artRect.right, barY + 2.6f * u), 2f * u, 2f * u, bgP)
                 bgP.color = Color.WHITE
-                c.drawRoundRect(RectF(artRect.left, barY, artRect.left + artRect.width() * (0.25f + 0.65f * prog), barY + 2.8f * u), 2f * u, 2f * u, bgP)
+                c.drawRoundRect(RectF(artRect.left, barY, artRect.left + artRect.width() * (0.28f + 0.62f * prog), barY + 2.6f * u), 2f * u, 2f * u, bgP)
 
                 val ctrlY = barY + 16f * u
                 bgP.color = Color.WHITE
-                c.drawRect(cx - 4f * u, ctrlY - 5f * u, cx - 1.2f * u, ctrlY + 5f * u, bgP)
-                c.drawRect(cx + 1.2f * u, ctrlY - 5f * u, cx + 4f * u, ctrlY + 5f * u, bgP)
+                c.drawRect(cx - 4.2f * u, ctrlY - 5f * u, cx - 1.3f * u, ctrlY + 5f * u, bgP)
+                c.drawRect(cx + 1.3f * u, ctrlY - 5f * u, cx + 4.2f * u, ctrlY + 5f * u, bgP)
                 c.restore()
 
-                // Teks Bawah BESAR strictly di bawah ring luar (tidak menyentuh ring/kartu)
-                val botTextY = (cardCenterY + ringR * 1.38f).coerceAtMost(hf * 0.88f)
-                val frontScale = 1f + pulse * 0.08f
-                c.save()
-                c.scale(frontScale, frontScale, cx, botTextY)
-                txtP.textAlign = Paint.Align.CENTER
+                // === TEKS RAKSASA MENIMPA TEPI ATAS / BAWAH KARTU + HOLLOW RED STROKE ECHO ===
+                val overlapTop = (chunkIdx % 2 == 0)
+                val wordY = if (overlapTop) {
+                    cardCenterY - cardH * 0.37f
+                } else {
+                    cardCenterY + cardH * 0.49f
+                }
+                val popScale = (0.86f + 0.14f * chunkPop) * (1f + pulse * 0.055f)
                 txtP.typeface = sansBold
-                txtP.color = Color.WHITE
-                txtP.setShadowLayer(22f * u, 0f, 0f, Color.rgb(225, 29, 72))
-                txtP.textSize = fitSingleLineSize(txtP, activeWord, wf * 0.84f, 82f * u, 36f * u)
-                c.drawText(activeWord, cx, botTextY, txtP)
+                txtP.textAlign = Paint.Align.CENTER
+                val giantSize = fitSingleLineSize(txtP, activeChunk, wf * 0.90f, (if (isPortrait) 96f else 118f) * u, 38f * u)
+
+                // Lapisan 1: Hollow Red Stroke Echo di belakang huruf putih
+                c.save()
+                val echoScale = popScale * (1.07f + (1f - chunkPop) * 0.08f)
+                c.scale(echoScale, echoScale, cx, wordY - giantSize * 0.34f)
+                val echoP = TextPaint(txtP).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2.6f * u
+                    textSize = giantSize
+                    color = Color.argb((195 * chunkPop).toInt().coerceIn(30, 210), 239, 35, 60)
+                    setShadowLayer(16f * u, 0f, 0f, Color.argb(180, 225, 29, 72))
+                }
+                c.drawText(activeChunk, cx, wordY, echoP)
+                c.restore()
+
+                // Lapisan 2: Huruf Putih Tebal dengan Glow Merah di depan kartu
+                c.save()
+                c.scale(popScale, popScale, cx, wordY - giantSize * 0.34f)
+                txtP.style = Paint.Style.FILL
+                txtP.textSize = giantSize
+                txtP.color = Color.argb((255 * chunkPop).toInt().coerceIn(90, 255), 255, 255, 255)
+                txtP.setShadowLayer(26f * u, 0f, 0f, Color.rgb(225, 29, 72))
+                c.drawText(activeChunk, cx, wordY, txtP)
                 c.restore()
                 txtP.clearShadowLayer()
             }
 
-            1, 3 -> {
-                c.drawColor(Color.rgb(3, 8, 20))
+            2 -> {
+                // === FASE 2: DEEP SPACE BLUE + TICKERS + TUMPUKAN KATA KINETIK ===
+                c.drawColor(Color.rgb(3, 8, 21))
                 bgP.shader = RadialGradient(
                     cx, cy, max(wf, hf) * 0.65f,
-                    intArrayOf(Color.argb(120, 14, 78, 175), Color.rgb(3, 8, 20)),
+                    intArrayOf(Color.argb(135, 14, 78, 175), Color.rgb(3, 8, 21)),
                     null, Shader.TileMode.CLAMP
                 )
                 c.drawRect(0f, 0f, wf, hf, bgP)
                 bgP.shader = null
-                drawStars(Color.rgb(186, 230, 253), 48)
+                drawStars(Color.rgb(186, 230, 253), 50, 195)
 
-                strokeP.color = Color.argb(26, 56, 189, 248)
+                strokeP.pathEffect = null
+                strokeP.color = Color.argb(28, 56, 189, 248)
                 strokeP.strokeWidth = 1.2f * u
                 c.drawCircle(cx, cy, min(wf, hf) * 0.34f, strokeP)
                 c.drawCircle(cx, cy, min(wf, hf) * 0.50f, strokeP)
 
-                val tickerBase = listOf(prevText, curText, nextText).filter { it.isNotBlank() }.joinToString("  •  ").ifBlank { m.title }
-                val tickerStr = ("$tickerBase  •  ").repeat(4)
+                // Ticker lirik berjalan di atas & bawah (berlawanan arah)
+                val tickerBase = listOf(prevText, curText, nextText).filter { it.isNotBlank() }.joinToString("  •  ").lowercase()
+                val tickerUnit = "$tickerBase  •  "
+                val tickerStr = tickerUnit.repeat(4)
                 txtP.clearShadowLayer()
                 txtP.typeface = sansMed
                 txtP.textAlign = Paint.Align.LEFT
-                txtP.textSize = 20f * u
-                txtP.color = Color.argb(58, 125, 211, 252)
-                val tickerW = txtP.measureText("$tickerBase  •  ").coerceAtLeast(220f * u)
-                val shift1 = -((tMs * 0.055f) % tickerW)
-                val shift2 = -tickerW + ((tMs * 0.048f) % tickerW)
-                c.drawText(tickerStr, shift1, hf * 0.30f, txtP)
-                c.drawText(tickerStr, shift2, hf * 0.72f, txtP)
+                txtP.textSize = 19f * u
+                txtP.color = Color.argb(68, 148, 197, 255)
+                val tickerW = txtP.measureText(tickerUnit).coerceAtLeast(220f * u)
+                val shift1 = -((tMs * 0.062f) % tickerW)
+                val shift2 = -tickerW + ((tMs * 0.054f) % tickerW)
+                c.drawText(tickerStr, shift1, hf * (if (isPortrait) 0.25f else 0.30f), txtP)
+                c.drawText(tickerStr, shift2, hf * (if (isPortrait) 0.76f else 0.72f), txtP)
 
-                val chunks = if (words.size <= 2) {
-                    listOf(curText)
-                } else if (words.size <= 4) {
-                    listOf(words.take(2).joinToString(" "), words.drop(2).joinToString(" "))
-                } else {
-                    val c1 = words.take(2).joinToString(" ")
-                    val c2 = words.drop(2).take(2).joinToString(" ")
-                    val c3 = words.drop(4).joinToString(" ")
-                    listOf(c1, c2, c3).filter { it.isNotBlank() }
+                // Tumpukan kata bertingkat yang muncul PROGRESIF kata demi kata (bukan diam sekaligus)
+                val lines3 = when {
+                    punchChunks.size == 1 -> listOf(punchChunks[0])
+                    punchChunks.size == 2 -> listOf(punchChunks[0], punchChunks[1])
+                    else -> {
+                        val winStart = (chunkIdx - 1).coerceIn(0, (punchChunks.size - 3).coerceAtLeast(0))
+                        punchChunks.subList(winStart, min(punchChunks.size, winStart + 3))
+                    }
                 }
+                val groupTilt = sin(tMs * 0.0022f) * 3.0f
+                val groupZoom = 0.96f + 0.05f * easeOutCubic(lineProg) + pulse * 0.02f
+                c.save()
+                c.scale(groupZoom, groupZoom, cx, cy)
+                c.rotate(groupTilt, cx, cy)
 
                 txtP.typeface = sansBold
                 txtP.textAlign = Paint.Align.CENTER
-                val lineSpacing = 74f * u
-                val startY = cy - ((chunks.size - 1) * lineSpacing) * 0.5f + 16f * u
-                chunks.forEachIndexed { idx, chunk ->
-                    val xShift = when (idx % 3) {
-                        0 -> -wf * 0.05f
-                        1 -> wf * 0.05f
+                val lineSpacing = 66f * u
+                val startY = cy - ((lines3.size - 1) * lineSpacing) * 0.5f + 18f * u
+                lines3.forEachIndexed { idx, part ->
+                    val globalPartIdx = if (punchChunks.size <= 2) idx else (chunkIdx - 1).coerceIn(0, (punchChunks.size - 3).coerceAtLeast(0)) + idx
+                    if (globalPartIdx > chunkIdx) return@forEachIndexed
+                    val isCurrent = (globalPartIdx == chunkIdx)
+                    val pop = if (isCurrent) chunkPop else 1f
+                    val xOff = when (idx % 3) {
+                        0 -> -wf * 0.055f
+                        1 -> wf * 0.045f
                         else -> 0f
                     }
-                    val bobY = sin(tMs * 0.003f + idx * 1.3f) * 5f * u
-                    val isCyan = (idx + wordIdx) % 2 == 1
-                    txtP.textSize = fitSingleLineSize(txtP, chunk, wf * 0.78f, 62f * u, 30f * u)
-                    txtP.color = if (isCyan) Color.rgb(56, 189, 248) else Color.WHITE
+                    val yRise = (1f - pop) * 14f * u
+                    val isCyan = (globalPartIdx % 2 == 1) || isCurrent
+                    txtP.textSize = fitSingleLineSize(txtP, part, wf * 0.80f, 58f * u, 28f * u)
+                    val alpha = if (isCurrent) (255 * pop).toInt().coerceIn(80, 255) else 155
+                    txtP.color = if (isCyan) Color.argb(alpha, 56, 189, 248) else Color.argb(alpha, 248, 250, 252)
                     txtP.setShadowLayer(
-                        20f * u, 0f, 0f,
-                        if (isCyan) Color.argb(210, 56, 189, 248) else Color.argb(135, 186, 230, 253)
+                        if (isCurrent) 24f * u else 10f * u, 0f, 0f,
+                        if (isCyan) Color.argb(215, 56, 189, 248) else Color.argb(120, 186, 230, 253)
                     )
-                    c.drawText(chunk, cx + xShift, startY + idx * lineSpacing + bobY, txtP)
+                    c.drawText(part, cx + xOff, startY + idx * lineSpacing + yRise, txtP)
                 }
+                c.restore()
                 txtP.clearShadowLayer()
-
-                val pBarW = wf * 0.28f
-                val pBarY = hf * 0.87f
-                bgP.color = Color.argb(60, 255, 255, 255)
-                c.drawRoundRect(RectF(cx - pBarW * 0.5f, pBarY, cx + pBarW * 0.5f, pBarY + 2.5f * u), 2f * u, 2f * u, bgP)
-                bgP.color = Color.rgb(56, 189, 248)
-                c.drawRoundRect(RectF(cx - pBarW * 0.5f, pBarY, cx - pBarW * 0.5f + pBarW * prog, pBarY + 2.5f * u), 2f * u, 2f * u, bgP)
             }
 
-            2, 4 -> {
-                val isRed = (phase == 4)
-                c.drawColor(if (isRed) Color.rgb(16, 3, 7) else Color.rgb(4, 7, 15))
-                if (isRed) {
-                    bgP.shader = RadialGradient(
-                        cx, hf * 0.45f, wf * 0.75f,
-                        intArrayOf(Color.argb(145, 220, 38, 38), Color.rgb(16, 3, 7)),
-                        null, Shader.TileMode.CLAMP
-                    )
-                    c.drawRect(0f, 0f, wf, hf, bgP)
-                    bgP.shader = null
-                }
-                drawStars(if (isRed) Color.rgb(255, 190, 200) else Color.WHITE, 46)
-
+            3 -> {
+                // === FASE 3: WHITE 3D PERSPECTIVE GRID + WIREFRAME ECHO ===
+                c.drawColor(Color.rgb(3, 5, 10))
+                drawStars(Color.WHITE, 52, 210)
                 val horizonY = hf * 0.56f
-                val gridScroll = (tMs * 0.0019f) % 1f
-                strokeP.strokeWidth = 1.4f * u
-                val baseR = if (isRed) 255 else 148
-                val baseG = if (isRed) 65 else 197
-                val baseB = if (isRed) 90 else 255
+                drawPerspectiveGrid(horizonY, 175, 195, 225, 145)
 
-                for (i in 0..11) {
-                    val f = ((i + gridScroll) / 11f).coerceIn(0f, 1f)
-                    val dy = (f * f) * (hf - horizonY)
-                    strokeP.color = Color.argb((30 + f * 155f).toInt().coerceIn(25, 190), baseR, baseG, baseB)
-                    c.drawLine(0f, horizonY + dy, wf, horizonY + dy, strokeP)
-                }
-                strokeP.color = Color.argb(110, baseR, baseG, baseB)
-                for (k in -8..8) {
-                    val botX = cx + k * (wf * 0.15f)
-                    c.drawLine(cx, horizonY, botX, hf, strokeP)
-                }
-
-                val gridLabel = activePair
+                val textY = horizonY - 12f * u
                 txtP.typeface = sansBold
                 txtP.textAlign = Paint.Align.CENTER
-                val baseSize = fitSingleLineSize(txtP, gridLabel, wf * 0.86f, 88f * u, 36f * u)
-                val textY = horizonY - 16f * u
-                val echoLift = (1f - lineProg) * 18f * u + pulse * 8f * u
+                val size = fitSingleLineSize(txtP, activeChunk, wf * 0.88f, (if (isPortrait) 84f else 104f) * u, 36f * u)
+                val echoLift = (1f - chunkPop) * 18f * u + pulse * 6f * u
 
+                // Wireframe hollow echo miring di belakang huruf putih
+                c.save()
+                c.rotate(if (chunkIdx % 2 == 0) -2.8f else 2.8f, cx, textY - size * 0.3f)
+                val wfPaint = TextPaint(txtP).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 1.6f * u
+                    textSize = size
+                    color = Color.argb(95, 226, 232, 240)
+                }
+                c.drawText(activeChunk, cx, textY - 12f * u - echoLift, wfPaint)
+                c.restore()
+
+                // Pergeseran kromatik RGB tipis + huruf putih bersinar
+                txtP.style = Paint.Style.FILL
+                txtP.textSize = size
                 txtP.clearShadowLayer()
-                txtP.textSize = baseSize
-                txtP.color = Color.argb(44, 255, 255, 255)
-                c.drawText(gridLabel, cx, textY - echoLift - 12f * u, txtP)
-                txtP.color = Color.argb(26, 255, 255, 255)
-                c.drawText(gridLabel, cx, textY + echoLift + 10f * u, txtP)
+                txtP.color = Color.argb(125, 56, 189, 248)
+                c.drawText(activeChunk, cx - 3.2f * u, textY, txtP)
+                txtP.color = Color.argb(125, 244, 63, 94)
+                c.drawText(activeChunk, cx + 3.2f * u, textY, txtP)
 
+                val popScale = 0.90f + 0.10f * chunkPop + pulse * 0.03f
+                c.save()
+                c.scale(popScale, popScale, cx, textY - size * 0.3f)
                 txtP.color = Color.WHITE
-                txtP.setShadowLayer(24f * u, 0f, 0f, if (isRed) Color.rgb(244, 63, 94) else Color.argb(215, 224, 242, 254))
-                c.drawText(gridLabel, cx, textY, txtP)
+                txtP.setShadowLayer(24f * u, 0f, 0f, Color.argb(220, 224, 242, 254))
+                c.drawText(activeChunk, cx, textY, txtP)
+                c.restore()
+                txtP.clearShadowLayer()
+            }
+
+            4 -> {
+                // === FASE 4: STARRY MIDNIGHT CASCADE (Kata Dinamis Putih & Glow Cyan Tanpa Grid) ===
+                c.drawColor(Color.rgb(2, 6, 16))
+                drawStars(Color.rgb(203, 213, 225), 58, 225)
+
+                val winStart = (chunkIdx - 1).coerceIn(0, (punchChunks.size - 3).coerceAtLeast(0))
+                val visible = punchChunks.subList(winStart, min(punchChunks.size, winStart + 3))
+                val tilt = sin(tMs * 0.0025f + st.activeIdx) * 3.6f
+
+                c.save()
+                c.rotate(tilt, cx, cy)
+                txtP.typeface = sansBold
+                txtP.textAlign = Paint.Align.CENTER
+                val spacing = 68f * u
+                val baseStartY = cy - ((visible.size - 1) * spacing) * 0.5f + 16f * u
+                visible.forEachIndexed { idx, part ->
+                    val globalIdx = winStart + idx
+                    if (globalIdx > chunkIdx) return@forEachIndexed
+                    val isActive = (globalIdx == chunkIdx)
+                    val pop = if (isActive) chunkPop else 1f
+                    val isCyan = (globalIdx % 2 == 0)
+                    val xShift = if (idx == 0) -wf * 0.04f else if (idx == 1) wf * 0.03f else 0f
+                    val s = if (isActive) (0.88f + 0.12f * pop) else 1f
+                    val yPos = baseStartY + idx * spacing
+
+                    c.save()
+                    c.scale(s, s, cx + xShift, yPos)
+                    txtP.textSize = fitSingleLineSize(txtP, part, wf * 0.80f, (if (isActive) 64f else 48f) * u, 28f * u)
+                    if (isActive) {
+                        txtP.color = Color.argb(42, 56, 189, 248)
+                        txtP.clearShadowLayer()
+                        c.drawText(part, cx + xShift, yPos - 10f * u * (1f - pop), txtP)
+                    }
+                    txtP.color = if (isCyan) Color.rgb(56, 189, 248) else Color.WHITE
+                    txtP.setShadowLayer(
+                        if (isActive) 22f * u else 12f * u, 0f, 0f,
+                        if (isCyan) Color.argb(220, 56, 189, 248) else Color.argb(145, 191, 219, 254)
+                    )
+                    c.drawText(part, cx + xShift, yPos, txtP)
+                    c.restore()
+                }
+                c.restore()
+                txtP.clearShadowLayer()
+            }
+
+            5 -> {
+                // === FASE 5: CRIMSON 3D PERSPECTIVE GRID (Glow + Red Stroke Agresif) ===
+                c.drawColor(Color.rgb(12, 2, 5))
+                bgP.shader = RadialGradient(
+                    cx, hf * 0.44f, wf * 0.78f,
+                    intArrayOf(Color.argb(145, 220, 38, 38), Color.rgb(12, 2, 5)),
+                    null, Shader.TileMode.CLAMP
+                )
+                c.drawRect(0f, 0f, wf, hf, bgP)
+                bgP.shader = null
+                drawStars(Color.rgb(255, 190, 200), 46, 190)
+
+                val horizonY = hf * 0.56f
+                drawPerspectiveGrid(horizonY, 244, 63, 94, 175)
+
+                val textY = horizonY - 12f * u
+                val size = fitSingleLineSize(txtP, activeChunk, wf * 0.88f, (if (isPortrait) 88f else 108f) * u, 38f * u)
+                val popScale = 0.88f + 0.12f * chunkPop + pulse * 0.04f
+
+                c.save()
+                c.scale(popScale, popScale, cx, textY - size * 0.32f)
+                c.rotate(if (chunkIdx % 2 == 0) -1.8f else 1.8f, cx, textY - size * 0.32f)
+                txtP.typeface = sansBold
+                txtP.textAlign = Paint.Align.CENTER
+
+                // Bayangan duplikat merah redup di belakang
+                txtP.clearShadowLayer()
+                txtP.style = Paint.Style.FILL
+                txtP.textSize = size * 1.08f
+                txtP.color = Color.argb(38, 244, 63, 94)
+                c.drawText(activeChunk, cx, textY - 8f * u, txtP)
+
+                // Stroke merah luar + isi putih neon merah
+                val redStroke = TextPaint(txtP).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 5.5f * u
+                    textSize = size
+                    color = Color.rgb(225, 29, 72)
+                    setShadowLayer(26f * u, 0f, 0f, Color.rgb(244, 63, 94))
+                }
+                c.drawText(activeChunk, cx, textY, redStroke)
+
+                txtP.textSize = size
+                txtP.color = Color.WHITE
+                txtP.setShadowLayer(18f * u, 0f, 0f, Color.rgb(251, 113, 133))
+                c.drawText(activeChunk, cx, textY, txtP)
+                c.restore()
                 txtP.clearShadowLayer()
             }
 
             else -> {
+                // === FASE 6: PURE BLACK LOWERCASE PUNCH ===
                 c.drawColor(Color.BLACK)
-                val subProg = ((prog - 0.78f) / 0.07f).coerceIn(0f, 1f)
-                if (subProg < 0.22f) {
-                    val flashA = ((1f - subProg / 0.22f) * 190f).toInt().coerceIn(0, 190)
-                    bgP.shader = RadialGradient(
-                        cx, cy, min(wf, hf) * 0.35f,
-                        intArrayOf(Color.argb(flashA, 255, 45, 70), Color.TRANSPARENT),
-                        null, Shader.TileMode.CLAMP
-                    )
-                    c.drawCircle(cx, cy, min(wf, hf) * 0.35f, bgP)
-                    bgP.shader = null
-                }
-
-                val minText = activePair.lowercase()
-                val popScale = 0.92f + pulse * 0.08f
+                val minText = activeChunk.lowercase()
+                val tilt = sin(chunkIdx * 1.4f + st.activeIdx) * 3.8f
+                val popScale = 0.88f + 0.12f * chunkPop + pulse * 0.05f
                 c.save()
                 c.scale(popScale, popScale, cx, cy)
+                c.rotate(tilt, cx, cy)
                 txtP.typeface = sansBold
                 txtP.textAlign = Paint.Align.CENTER
+                val size = fitSingleLineSize(txtP, minText, wf * 0.84f, (if (isPortrait) 82f else 98f) * u, 36f * u)
+                val baseY = cy + size * 0.30f
+
+                txtP.clearShadowLayer()
+                txtP.textSize = size
+                txtP.color = Color.argb(115, 56, 189, 248)
+                c.drawText(minText, cx - 2.6f * u, baseY, txtP)
+                txtP.color = Color.argb(115, 244, 63, 94)
+                c.drawText(minText, cx + 2.6f * u, baseY, txtP)
+
                 txtP.color = Color.WHITE
-                txtP.setShadowLayer(22f * u, 0f, 0f, Color.argb(180, 255, 255, 255))
-                txtP.textSize = fitSingleLineSize(txtP, minText, wf * 0.84f, 82f * u, 36f * u)
-                c.drawText(minText, cx, cy + txtP.textSize * 0.32f, txtP)
+                txtP.setShadowLayer(22f * u, 0f, 0f, Color.argb(200, 255, 255, 255))
+                c.drawText(minText, cx, baseY, txtP)
                 c.restore()
                 txtP.clearShadowLayer()
             }
         }
 
+        // === EQUALIZER BAR SIMETRIS DI ATAS WATERMARK (TAMPIL DI SEMUA FASE) ===
+        val eqBars = 33
+        val eqHalf = eqBars / 2
+        val barW = 2.4f * u
+        val barGap = 3.2f * u
+        val step = barW + barGap
+        val eqCenterY = hf * 0.905f
+        bgP.shader = null
+        bgP.clearShadowLayer()
+        for (i in 0 until eqBars) {
+            val distNorm = abs(i - eqHalf).toFloat() / eqHalf.toFloat()
+            val env = (1f - distNorm * 0.78f).coerceIn(0.18f, 1f)
+            val wave = 0.38f + 0.62f * abs(sin(tMs * 0.011f + i * 0.62f))
+            val barH = (3.5f + 22f * env * wave * (0.45f + 0.75f * pulse)) * u
+            val bx = cx + (i - eqHalf) * step - barW * 0.5f
+            bgP.color = Color.argb((150 + 95 * env).toInt().coerceIn(130, 245), 255, 255, 255)
+            c.drawRoundRect(RectF(bx, eqCenterY - barH * 0.5f, bx + barW, eqCenterY + barH * 0.5f), barW * 0.5f, barW * 0.5f, bgP)
+        }
+
+        // === KAPSUL WATERMARK VORTEX MUSIC ===
         val wmText = m.watermark.ifBlank { "Vortex Music" }
         txtP.clearShadowLayer()
+        txtP.style = Paint.Style.FILL
         txtP.typeface = sansMed
         txtP.textAlign = Paint.Align.LEFT
-        txtP.textSize = 14f * u
-        txtP.color = Color.argb(185, 241, 245, 249)
+        txtP.textSize = 13.5f * u
         val wmW = txtP.measureText(wmText)
-        val iconS = if (logo != null) 16f * u else 0f
+        val iconS = if (logo != null) 15f * u else 0f
         val gap = if (logo != null) 6f * u else 0f
         val totalW = iconS + gap + wmW
         val sx = cx - totalW * 0.5f
         val sy = hf * 0.955f
+        val pillPadX = 12f * u
+        val pillPadY = 6f * u
+        bgP.color = Color.argb(120, 15, 23, 42)
+        c.drawRoundRect(RectF(sx - pillPadX, sy - 11f * u - pillPadY, sx + totalW + pillPadX, sy + 11f * u + pillPadY), 999f, 999f, bgP)
         logo?.let {
-            c.drawBitmap(it, null, RectF(sx, sy - iconS * 0.5f, sx + iconS, sy + iconS * 0.5f), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = 210 })
+            c.drawBitmap(it, null, RectF(sx, sy - iconS * 0.5f, sx + iconS, sy + iconS * 0.5f), Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = 225 })
         }
+        txtP.color = Color.argb(235, 248, 250, 252)
         c.drawText(wmText, sx + iconS + gap, sy + txtP.textSize * 0.34f, txtP)
     }
 

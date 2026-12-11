@@ -153,6 +153,7 @@ import com.ikyvortex.vortexmusic.LocalListenTogetherManager
 import com.ikyvortex.vortexmusic.LocalPlayerConnection
 import com.ikyvortex.vortexmusic.R
 import com.ikyvortex.vortexmusic.constants.AudioStyleMode
+import com.ikyvortex.vortexmusic.constants.CanvasArtEnabledKey
 import com.ikyvortex.vortexmusic.constants.CropAlbumArtKey
 import com.ikyvortex.vortexmusic.constants.DarkModeKey
 import com.ikyvortex.vortexmusic.constants.HidePlayerThumbnailKey

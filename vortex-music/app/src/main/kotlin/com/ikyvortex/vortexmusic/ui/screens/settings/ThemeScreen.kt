@@ -4,6 +4,32 @@
 
 package com.ikyvortex.vortexmusic.ui.screens.settings
 
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.ikyvortex.vortexmusic.constants.StyledThemeEffectBeatReactKey
+import com.ikyvortex.vortexmusic.constants.StyledThemeEffectEnabledKey
+import com.ikyvortex.vortexmusic.constants.StyledThemeEffectIntensityKey
+import com.ikyvortex.vortexmusic.constants.StyledThemeEffectMusicOnlyKey
+import com.ikyvortex.vortexmusic.constants.StyledThemeEffectPauseBatteryKey
+import com.ikyvortex.vortexmusic.constants.StyledThemeEffectSpeedKey
+import com.ikyvortex.vortexmusic.constants.StyledThemeIdKey
+import com.ikyvortex.vortexmusic.ui.component.VortexGlassLogoBadge
+import com.ikyvortex.vortexmusic.ui.theme.contrastRatio
+import com.ikyvortex.vortexmusic.ui.theme.styled.EffectIntensity
+import com.ikyvortex.vortexmusic.ui.theme.styled.EffectSpeed
+import com.ikyvortex.vortexmusic.ui.theme.styled.ThemeAppearanceMode
+import com.ikyvortex.vortexmusic.ui.theme.styled.ThemeBackdropLayer
+import com.ikyvortex.vortexmusic.ui.theme.styled.ThemeCatalog
+import com.ikyvortex.vortexmusic.ui.theme.styled.ThemeEffectCanvas
+import com.ikyvortex.vortexmusic.ui.theme.styled.ThemeSpec
+import com.ikyvortex.vortexmusic.ui.theme.styled.ThemeStateManager
+import kotlinx.coroutines.launch
+
 import android.content.res.Configuration
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring

@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
@@ -485,10 +486,26 @@ private fun SystemDynamicIslandContent(
         ).show()
     }
 
+    val (islandTopOffset, _) = rememberPreference(
+        com.ikyvortex.vortexmusic.constants.DynamicIslandTopOffsetKey, defaultValue = 0
+    )
+    val (islandOffsetX, _) = rememberPreference(
+        com.ikyvortex.vortexmusic.constants.DynamicIslandOffsetXKey, defaultValue = 0
+    )
+    val (islandScale, _) = rememberPreference(
+        com.ikyvortex.vortexmusic.constants.DynamicIslandScaleKey, defaultValue = 1f
+    )
     Box(
         modifier = Modifier
             .wrapContentSize()
-            .padding(top = 4.dp, bottom = 4.dp),
+            .padding(top = 4.dp + islandTopOffset.coerceIn(0, 120).dp, bottom = 4.dp)
+            .graphicsLayer {
+                val sc = islandScale.coerceIn(0.7f, 1.4f)
+                scaleX = sc
+                scaleY = sc
+                translationX = islandOffsetX.coerceIn(-160, 160) * density
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+            },
         contentAlignment = Alignment.TopCenter
     ) {
         DynamicIslandCapsuleSurface(

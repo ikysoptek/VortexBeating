@@ -587,21 +587,6 @@ fun PlaylistMenu(
                             )
                         )
                     }
-                    add(
-                        Material3MenuItemData(
-                            title = { Text(text = "Buat poster") },
-                            description = { Text(text = "Buat poster visual playlist") },
-                            icon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.insert_photo),
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                showPosterDialog.value = true
-                            }
-                        )
-                    )
                     playlist.playlist.shareLink?.let { shareLink ->
                         add(
                             Material3MenuItemData(

@@ -5,6 +5,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -180,7 +183,7 @@ internal fun ToolsHubList(
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 140.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 220.dp)) {
         if (sections.isEmpty()) {
             item(key = "tools_empty") {
                 Column(
@@ -196,6 +199,27 @@ internal fun ToolsHubList(
                 }
             }
         } else {
+            if (showFeatured) {
+                item(key = "tools_editorial_header") {
+                    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp)) {
+                        Text(
+                            text = "KOLEKSI",
+                            color = accent.copy(alpha = 0.9f), fontFamily = SoftMonoFont, fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp, letterSpacing = 2.sp
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Alat",
+                            color = vxFg(), fontFamily = SoftDisplayFont, fontWeight = FontWeight.ExtraBold,
+                            fontSize = 36.sp
+                        )
+                        Text(
+                            text = "${tools.size} alat siap pakai",
+                            color = vxSub(), fontFamily = SoftSansFont, fontSize = 13.sp
+                        )
+                    }
+                }
+            }
             if (featured.isNotEmpty()) {
                 item(key = "tools_featured") {
                     Column(Modifier.padding(top = 6.dp, bottom = 4.dp)) {
@@ -236,9 +260,16 @@ internal fun ToolsHubList(
                         )
                     }
                 }
-                items(list.size, key = { i -> "tool_${list[i].id}" }) { i ->
-                    ToolListRow(list[i], last = i == list.lastIndex, tileBg = tileBg, hairline = hairline) {
-                        navController.navigate("tools/${list[i].id}")
+                val pairs = list.chunked(2)
+                items(pairs.size, key = { r -> "toolrow_${g.name}_${pairs[r].first().id}" }) { r ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pairs[r].forEach { t ->
+                            ToolGlassCard(t, accent, Modifier.weight(1f)) { navController.navigate("tools/${t.id}") }
+                        }
+                        if (pairs[r].size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -256,8 +287,13 @@ private fun FeaturedToolCard(
             .width(264.dp)
             .height(136.dp)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(tileTop, tileBg)))
-            .border(0.8.dp, hairline, shape)
+            .background(Brush.linearGradient(listOf(tileTop.copy(alpha = 0.92f), tileBg.copy(alpha = 0.78f))))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent)))
+            .border(
+                0.8.dp,
+                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.05f))),
+                shape
+            )
             .clickable(onClick = onClick)
     ) {
         ToolGroupGlyph(
@@ -479,6 +515,60 @@ internal fun ToolActionBar(enabled: Boolean, label: String, hint: String, onClic
             Text(
                 text = hint, color = vxSub(), fontFamily = SoftMonoFont, fontSize = 11.sp,
                 textAlign = TextAlign.Center, maxLines = 2
+            )
+        }
+    }
+}
+
+
+/** Kartu Liquid Glass alat: ikon kaca, judul, deskripsi singkat, efek tekan spring. */
+@Composable
+private fun ToolGlassCard(tool: ToolDef, accent: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed) 0.965f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 520f),
+        label = "toolCardPress"
+    )
+    Column(
+        modifier = modifier
+            .height(138.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(shape)
+            .background(Color(0xFF0D0F14).copy(alpha = 0.82f))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.09f), Color.Transparent, Color.Black.copy(alpha = 0.10f))))
+            .border(
+                0.8.dp,
+                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.04f))),
+                shape
+            )
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Box(
+            Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(accent.copy(alpha = 0.14f))
+                .border(0.7.dp, Color.White.copy(alpha = 0.18f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            ToolGroupGlyph(tool.group, Color.White.copy(alpha = 0.92f), Modifier.size(20.dp))
+        }
+        Column {
+            Text(
+                text = tool.title,
+                color = vxFg(), fontFamily = SoftSansFont, fontWeight = FontWeight.Bold,
+                fontSize = 14.5.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = tool.desc,
+                color = vxSub(), fontFamily = SoftSansFont, fontSize = 11.5.sp, lineHeight = 15.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis
             )
         }
     }

@@ -4,6 +4,7 @@
 
 package com.ikyvortex.vortexmusic.ui.screens
 
+import com.ikyvortex.vortexmusic.ui.screens.settings.vx.*
 import android.app.Activity
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -405,6 +406,11 @@ fun NavGraphBuilder.navigationBuilder(
         AlarmSettingsScreen(navController, scrollBehavior)
     }
 
+    composable("settings/display") { DisplayScreen(navController) }
+    composable("settings/performance") { PerformanceScreen(navController) }
+    composable("settings/data") { DataHubScreen(navController) }
+    composable("settings/lyrics_style") { LyricsStyleScreen(navController) }
+    composable("settings/island") { IslandSettingsScreen(navController) }
     composable("settings/storage") {
         StorageSettings(navController, scrollBehavior)
     }

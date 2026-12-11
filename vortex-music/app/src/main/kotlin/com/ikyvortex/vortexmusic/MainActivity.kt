@@ -1225,6 +1225,32 @@ class MainActivity : ComponentActivity() {
                                 val miniDropTarget = navPadding + (if (useNewMiniPlayerDesign) MiniPlayerBottomSpacing else 0.dp)
 
                                 Box(modifier = Modifier.graphicsLayer { clip = false }) {
+                                    // Frosted scrim di belakang MiniPlayer + navigasi Bubble Glass agar konten
+                                    // daftar (mis. "Pilihan cepat" / "Putar semua") tidak tembus mengganggu keterbacaan.
+                                    if (shouldShowNavigationBar) {
+                                        val scrimBase = MaterialTheme.colorScheme.background
+                                        val scrimHeight = bottomInset + NavigationBarHeight +
+                                            (if (!playerBottomSheetState.isDismissed) MiniPlayerHeight else 0.dp) + 34.dp
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .fillMaxWidth()
+                                                .height(scrimHeight)
+                                                .graphicsLayer {
+                                                    alpha = (1f - sheetProgress * 4f).coerceIn(0f, 1f) *
+                                                        (1f - effectiveNavCollapse * 0.6f)
+                                                }
+                                                .background(
+                                                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                        colors = listOf(
+                                                            Color.Transparent,
+                                                            scrimBase.copy(alpha = 0.82f),
+                                                            scrimBase.copy(alpha = 0.96f)
+                                                        )
+                                                    )
+                                                )
+                                        )
+                                    }
                                     BottomSheetPlayer(
                                         state = playerBottomSheetState,
                                         navController = navController,

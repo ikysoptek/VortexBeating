@@ -645,7 +645,7 @@ fun AppNavigationBar(
 
                         // 1. Translucent Frosted Glass Capsule Body
                         val dockBg = if (isDark) {
-                            Color(0xFF0B0C10).copy(alpha = if (isGlass) 0.74f else 0.94f)
+                            Color(0xFF0B0C10).copy(alpha = if (isGlass) 0.88f else 0.96f)
                         } else {
                             Color.White.copy(alpha = if (isGlass) 0.80f else 0.94f)
                         }

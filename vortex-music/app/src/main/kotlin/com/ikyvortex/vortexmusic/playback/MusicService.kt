@@ -492,6 +492,13 @@ class MusicService :
     private val playerReverbProcessors = java.util.concurrent.ConcurrentHashMap<Player, ReverbAudioProcessor>()
 
     val audioStyleMode = MutableStateFlow(AudioStyleMode.NORMAL)
+    val roomAmount = MutableStateFlow(0f)
+
+    fun setRoomAmount(amount: Float) {
+        val a = amount.coerceIn(0f, 1f)
+        roomAmount.value = a
+        playerReverbProcessors.values.forEach { it.roomAmount = a }
+    }
 
     val vocalRemoverState = RemoveMusicVocalRemover.state
 
@@ -1589,6 +1596,7 @@ class MusicService :
 
         playerSilenceProcessors[player] = silenceProcessor
         playerReverbProcessors[player] = reverbProcessor
+        reverbProcessor.roomAmount = roomAmount.value
 
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()

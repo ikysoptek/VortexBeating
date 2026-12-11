@@ -622,21 +622,6 @@ fun YouTubePlaylistMenu(
                             }
                         )
                     )
-                    add(
-                        Material3MenuItemData(
-                            title = { Text(text = "Buat poster") },
-                            description = { Text(text = "Buat poster visual playlist") },
-                            icon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.insert_photo),
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                showPosterDialog.value = true
-                            }
-                        )
-                    )
                     if (canSelect) {
                         add(
                             Material3MenuItemData(

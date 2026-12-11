@@ -45,6 +45,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -412,6 +414,19 @@ fun SearchScreen(
                     }
                 }
 
+                // Pill hasil live: menyembul dari kanan atas bar pencarian (spring)
+                val liveLocalCount by database
+                    .searchSongs(query.text.trim().ifEmpty { "\u0000" })
+                    .collectAsState(initial = emptyList())
+                Box(modifier = Modifier.fillMaxWidth().height(0.dp)) {
+                    com.ikyvortex.vortexmusic.ui.screens.settings.vx.VxLiveResultPill(
+                        count = liveLocalCount.size,
+                        visible = query.text.isNotBlank(),
+                        label = if (searchSource == SearchSource.LOCAL) "${liveLocalCount.size} hasil" else "Online",
+                        modifier = Modifier.align(Alignment.TopEnd).offset(x = (-10).dp, y = (-62).dp)
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Full-width Online / Pustaka Segmented Tab Bar right below Search Bar
@@ -560,44 +575,56 @@ fun SearchScreen(
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(bottom = 12.dp)
                                 )
+                                data class QuickCard(val label: String, val color: Color, val route: String, val icon: Int)
                                 val quickCards = listOf(
-                                    Triple("Suasana dan gaya musik", Color(0xFF0E6B5E), "moods"),
-                                    Triple("Jelajahi Mix", Color(0xFF262936), "mix"),
-                                    Triple("Rilis baru", Color(0xFF5B35B5), "new releases"),
-                                    Triple("Yang sudah kamu dengar", Color(0xFF1558B0), "history")
+                                    QuickCard("Suasana dan gaya musik", Color(0xFF0E7060), "mood_and_genres", R.drawable.explore_outlined),
+                                    QuickCard("Tangga lagu", Color(0xFFB3261E), "charts_screen", R.drawable.trending_up),
+                                    QuickCard("Rilis baru", Color(0xFF5B2EB8), "new_releases", R.drawable.new_releases),
+                                    QuickCard("Yang sudah kamu dengar", Color(0xFF1F5CC9), "history", R.drawable.history)
                                 )
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     for (rowIdx in 0..1) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                                         ) {
                                             for (colIdx in 0..1) {
-                                                val (label, bgColor, qText) = quickCards[rowIdx * 2 + colIdx]
+                                                val card = quickCards[rowIdx * 2 + colIdx]
+                                                val cardShape = RoundedCornerShape(22.dp)
                                                 Box(
                                                     modifier = Modifier
                                                         .weight(1f)
-                                                        .height(88.dp)
-                                                        .clip(RoundedCornerShape(14.dp))
-                                                        .background(bgColor)
-                                                        .clickable {
-                                                            when (qText) {
-                                                                "moods" -> navController.navigate("mood_and_genres")
-                                                                "charts" -> navController.navigate("charts_screen")
-                                                                "new releases" -> navController.navigate("new_release")
-                                                                "history" -> navController.navigate("history")
-                                                                else -> onSearchFromSuggestion(qText)
-                                                            }
-                                                        }
-                                                        .padding(14.dp),
+                                                        .height(98.dp)
+                                                        .clip(cardShape)
+                                                        .background(card.color.copy(alpha = 0.92f))
+                                                        .background(
+                                                            Brush.verticalGradient(
+                                                                listOf(Color.White.copy(alpha = 0.20f), Color.Transparent, Color.Black.copy(alpha = 0.16f))
+                                                            )
+                                                        )
+                                                        .border(
+                                                            0.8.dp,
+                                                            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.06f))),
+                                                            cardShape
+                                                        )
+                                                        .clickable { navController.navigate(card.route) }
+                                                        .padding(16.dp),
                                                     contentAlignment = Alignment.TopStart
                                                 ) {
+                                                    Icon(
+                                                        painter = painterResource(card.icon),
+                                                        contentDescription = null,
+                                                        tint = Color.White.copy(alpha = 0.30f),
+                                                        modifier = Modifier
+                                                            .align(Alignment.BottomEnd)
+                                                            .size(46.dp)
+                                                    )
                                                     Text(
-                                                        text = label,
+                                                        text = card.label,
                                                         color = Color.White,
-                                                        fontSize = 14.sp,
+                                                        fontSize = 16.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        lineHeight = 18.sp
+                                                        lineHeight = 20.sp
                                                     )
                                                 }
                                             }

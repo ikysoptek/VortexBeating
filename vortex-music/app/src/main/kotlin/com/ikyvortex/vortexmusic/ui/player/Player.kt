@@ -315,6 +315,7 @@ fun BottomSheetPlayer(
 
     // Video mode state
     val videoModeEnabled by playerConnection.videoModeEnabled.collectAsState()
+    val isVideoAvailableForPill = true
     val videoFetchError by playerConnection.videoFetchError.collectAsState()
     val videoModeMessage by playerConnection.videoModeMessage.collectAsState()
 
@@ -478,16 +479,85 @@ fun BottomSheetPlayer(
     var showTopMoreDropdown by remember { mutableStateOf(false) }
     var showPosterSheet by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
+    var showOutputSheet by remember { mutableStateOf(false) }
+    var showHardwareIntegrationDialog by remember { mutableStateOf(false) }
+    var showListenTogetherFromOutput by remember { mutableStateOf(false) }
+    var showShareSheet by remember { mutableStateOf(false) }
+    var showShareBloom by remember { mutableStateOf(false) }
+    var showInlineLyricsState by rememberSaveable { mutableStateOf(false) }
 
-        if (showAudioStyleDialog) {
+    if (showAudioStyleDialog) {
         AudioStyleDialog(
             onDismiss = { showAudioStyleDialog = false }
+        )
+    }
+    if (showOutputSheet) {
+        PlayerOutputSheet(
+            onDismiss = { showOutputSheet = false },
+            onSwitchDevice = {
+                showOutputSheet = false
+                showHardwareIntegrationDialog = true
+            },
+            onListenTogether = {
+                showOutputSheet = false
+                showListenTogetherFromOutput = true
+            },
+            onSleepTimer = {
+                showOutputSheet = false
+                showSleepTimerDialog = true
+            }
+        )
+    }
+    if (showListenTogetherFromOutput) {
+        com.ikyvortex.vortexmusic.ui.menu.ListenTogetherDialog(
+            visible = true,
+            mediaMetadata = mediaMetadata,
+            onDismiss = { showListenTogetherFromOutput = false }
+        )
+    }
+    if (showTopMoreDropdown) {
+        val menuMeta = mediaMetadata
+        if (menuMeta != null) {
+            PlayerTopMenu(
+                meta = menuMeta,
+                navController = navController,
+                onDismiss = { showTopMoreDropdown = false },
+                onCollapsePlayer = { state.collapseSoft() },
+                onAdjustSound = { showAudioStyleDialog = true },
+                onAmbient = { showAmbientMode = true },
+                onShare = { showShareSheet = true },
+                onPoster = { showPosterSheet = true }
+            )
+        } else {
+            showTopMoreDropdown = false
+        }
+    }
+    if (showShareBloom) {
+        val bloomCtx = LocalContext.current
+        com.ikyvortex.vortexmusic.ui.screens.settings.vx.VxShareBloom(
+            actions = listOf(
+                com.ikyvortex.vortexmusic.ui.screens.settings.vx.VxBloomAction("Salin", "\u29C9") {
+                    mediaMetadata?.let { m ->
+                        val cm = bloomCtx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Vortex Music", "https://music.youtube.com/watch?v=${m.id}"))
+                        android.widget.Toast.makeText(bloomCtx, "Tautan tersalin", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                },
+                com.ikyvortex.vortexmusic.ui.screens.settings.vx.VxBloomAction("Poster", "\u25A3") { showPosterSheet = true },
+                com.ikyvortex.vortexmusic.ui.screens.settings.vx.VxBloomAction("Code", "</>") {
+                    showInlineLyricsState = true
+                    android.widget.Toast.makeText(bloomCtx, "Pilih baris lirik lalu ketuk Code Studio", android.widget.Toast.LENGTH_LONG).show()
+                },
+                com.ikyvortex.vortexmusic.ui.screens.settings.vx.VxBloomAction("Lainnya", "\u22EF") { showShareSheet = true },
+            ),
+            onClose = { showShareBloom = false }
         )
     }
     if (showAmbientMode) {
         AmbientModeOverlay(
             songTitle = mediaMetadata?.title ?: "",
             artistName = mediaMetadata?.artists?.joinToString { it.name } ?: "",
+            thumbnailUrl = mediaMetadata?.thumbnailUrl,
             onDismiss = { showAmbientMode = false }
         )
     }
@@ -500,6 +570,23 @@ fun BottomSheetPlayer(
                 title = mediaMetadata?.title ?: "",
                 artist = mediaMetadata?.artists?.joinToString { it.name } ?: "",
                 thumbnailUrl = mediaMetadata?.thumbnailUrl,
+                songs = run {
+                    val pl = playerConnection.player
+                    val start = pl.currentMediaItemIndex.coerceAtLeast(0)
+                    val total = pl.mediaItemCount
+                    (start until minOf(total, start + 6)).mapNotNull { idx ->
+                        val item = pl.getMediaItemAt(idx)
+                        val md = item.mediaMetadata
+                        val title = md.title?.toString() ?: return@mapNotNull null
+                        com.ikyvortex.vortexmusic.poster.PosterSong(
+                            id = item.mediaId,
+                            title = title,
+                            artist = md.artist?.toString().orEmpty().ifBlank { "Artis tidak diketahui" },
+                            durationSec = 200,
+                            thumbnailUrl = md.artworkUri?.toString(),
+                        )
+                    }
+                },
                 onSave = { showPosterSheet = false },
                 onDismiss = { showPosterSheet = false }
             )
@@ -511,19 +598,15 @@ fun BottomSheetPlayer(
         )
     }
 
-    var showHardwareIntegrationDialog by remember { mutableStateOf(false) }
-
     if (showHardwareIntegrationDialog) {
         com.ikyvortex.vortexmusic.ui.component.HardwareIntegrationDialog(
             onDismiss = { showHardwareIntegrationDialog = false },
         )
     }
 
-    var showInlineLyricsState by rememberSaveable { mutableStateOf(false) }
     val showInlineLyrics = showInlineLyricsState
     val onShowInlineLyricsChange: (Boolean) -> Unit = { showInlineLyricsState = it }
     var isFullScreen by rememberSaveable { mutableStateOf(false) }
-    var showShareSheet by remember { mutableStateOf(false) }
 
     // Exit fullscreen lyrics if player sheet collapses
     LaunchedEffect(state.isExpanded) {
@@ -998,9 +1081,9 @@ fun BottomSheetPlayer(
         }
 
         val controlsContent: @Composable ColumnScope.(MediaMetadata) -> Unit = { meta ->
-            // 1. Song Title, Artist & 2 Circular Action Buttons (Offline/Download + Favorite/Heart)
+            // 1. Judul, artis, 1 baris lirik aktif real-time, dan tombol Suka
+            val latestPosition = rememberUpdatedState(sliderPosition ?: effectivePosition)
             Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1018,256 +1101,96 @@ fun BottomSheetPlayer(
                     ) { title ->
                         Text(
                             text = title,
-                            fontSize = 24.sp,
+                            fontSize = 26.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Clip,
                             color = TextBackgroundColor,
                             modifier = Modifier
-                                .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2500, spacing = MarqueeSpacing(48.dp), velocity = 30.dp)
-                                .combinedClickable(
-                                    enabled = true,
-                                    indication = null,
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    onClick = {
-                                        if (meta.album != null) {
-                                            navController.navigate("album/${meta.album.id}")
-                                            state.collapseSoft()
-                                        }
-                                    },
-                                    onLongClick = {
-                                        val clip = ClipData.newPlainText(context.getString(R.string.copied_title), title)
-                                        clipboardManager.setPrimaryClip(clip)
-                                        Toast
-                                            .makeText(context, context.getString(R.string.copied_title), Toast.LENGTH_SHORT)
-                                            .show()
-                                    }
-                                ),
+                                .fillMaxWidth()
+                                .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2500, spacing = MarqueeSpacing(48.dp))
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (meta.explicit) MIcon.Explicit()
-
-                        if (meta.artists.any { it.name.isNotBlank() }) {
-                            val annotatedString = buildAnnotatedString {
-                                meta.artists.forEachIndexed { index, artist ->
-                                    val tag = "artist_${artist.id.orEmpty()}"
-                                    pushStringAnnotation(tag = tag, annotation = artist.id.orEmpty())
-                                    withStyle(SpanStyle(color = TextBackgroundColor.copy(alpha = 0.72f), fontSize = 15.sp)) {
-                                        append(artist.name)
-                                    }
-                                    pop()
-                                    if (index != meta.artists.lastIndex) append(", ")
-                                }
-                                meta.album?.title?.takeIf { it.isNotBlank() }?.let { albumTitle ->
-                                    withStyle(SpanStyle(color = TextBackgroundColor.copy(alpha = 0.56f), fontSize = 14.sp)) {
-                                        append(" • $albumTitle")
-                                    }
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2500, spacing = MarqueeSpacing(48.dp), velocity = 30.dp)
-                            ) {
-                                var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-                                var clickOffset by remember { mutableStateOf<Offset?>(null) }
-                                Text(
-                                    text = annotatedString,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        color = TextBackgroundColor.copy(alpha = 0.72f),
-                                        fontSize = 15.sp
-                                    ),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Clip,
-                                    onTextLayout = { layoutResult = it },
-                                    modifier = Modifier
-                                        .pointerInput(Unit) {
-                                            awaitPointerEventScope {
-                                                while (true) {
-                                                    val event = awaitPointerEvent()
-                                                    val tapPosition = event.changes.firstOrNull()?.position
-                                                    if (tapPosition != null) {
-                                                        clickOffset = tapPosition
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        .combinedClickable(
-                                            enabled = true,
-                                            indication = null,
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            onClick = {
-                                                val tapPosition = clickOffset
-                                                val layout = layoutResult
-                                                if (tapPosition != null && layout != null) {
-                                                    val offset = layout.getOffsetForPosition(tapPosition)
-                                                    annotatedString
-                                                        .getStringAnnotations(offset, offset)
-                                                        .firstOrNull()
-                                                        ?.let { ann ->
-                                                            val artistId = ann.item
-                                                            if (artistId.isNotBlank()) {
-                                                                navController.navigate("artist/$artistId")
-                                                                state.collapseSoft()
-                                                            }
-                                                        }
-                                                }
-                                            },
-                                            onLongClick = {
-                                                val clip = ClipData.newPlainText(
-                                                    context.getString(R.string.copied_artist),
-                                                    annotatedString
-                                                )
-                                                clipboardManager.setPrimaryClip(clip)
-                                                Toast
-                                                    .makeText(
-                                                        context,
-                                                        context.getString(R.string.copied_artist),
-                                                        Toast.LENGTH_SHORT
-                                                    )
-                                                    .show()
-                                            }
-                                        )
-                                )
+                    val firstArtist = meta.artists.firstOrNull()
+                    Text(
+                        text = meta.artists.joinToString { it.name },
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = TextBackgroundColor.copy(alpha = 0.66f),
+                        modifier = Modifier.clickable(enabled = firstArtist?.id != null) {
+                            firstArtist?.id?.let {
+                                navController.navigate("artist/$it")
+                                state.collapseSoft()
                             }
                         }
-                    }
+                    )
+                    PlayerActiveLyricLine(
+                        positionProvider = { latestPosition.value },
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
                 }
-
-                // Right circular buttons: ONLY 3-dot (...) and Like (Heart)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                val isLiked = currentSong?.song?.liked == true
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isLiked) Color(0xFFFF4D67).copy(alpha = 0.18f) else Color.White.copy(alpha = 0.10f),
+                            CircleShape
+                        )
+                        .clickable { playerConnection.toggleLike() },
+                    contentAlignment = Alignment.Center
                 ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(0.8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                                .clickable { showAmbientMode = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.bedtime),
-                                contentDescription = "Mode Ambient",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(0.8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                                .clickable { showAudioStyleDialog = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.volume_up),
-                                contentDescription = "Atur suara",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f), CircleShape)
-                            .border(0.8.dp, Color.White.copy(alpha = 0.14f), CircleShape)
-                            .clickable {
-                                if (showInlineLyrics) {
-                                    openLyricsMenu()
-                                } else {
-                                    openPlayerMoreMenu(meta)
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = stringResource(R.string.more_options),
-                            tint = TextBackgroundColor.copy(alpha = 0.92f),
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    val isLiked = currentSong?.song?.liked == true
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isLiked) Color(0xFFFF4D67).copy(alpha = 0.18f) else Color.White.copy(alpha = 0.08f),
-                                CircleShape
-                            )
-                            .border(
-                                0.8.dp,
-                                if (isLiked) Color(0xFFFF4D67).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.14f),
-                                CircleShape
-                            )
-                            .clickable { playerConnection.toggleLike() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(
-                                if (isLiked) R.drawable.favorite else R.drawable.favorite_border
-                            ),
-                            contentDescription = stringResource(R.string.like),
-                            tint = if (isLiked) Color(0xFFFF4D67) else TextBackgroundColor.copy(alpha = 0.92f),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    Icon(
+                        painter = painterResource(
+                            if (isLiked) R.drawable.favorite else R.drawable.favorite_border
+                        ),
+                        contentDescription = stringResource(R.string.like),
+                        tint = if (isLiked) Color(0xFFFF4D67) else TextBackgroundColor.copy(alpha = 0.92f),
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
-            // 2. Inline Seekbar Row (0:03 — Slider — 3:32)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            // 2. Seekbar penuh + baris waktu: kiri 1:41 | pill kualitas | kanan -3:23
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = PlayerHorizontalPadding),
+                    .padding(horizontal = PlayerHorizontalPadding)
+            ) {
+                seekSliderContent(Modifier.fillMaxWidth())
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PlayerHorizontalPadding + 4.dp),
             ) {
                 Text(
                     text = makeTimeString(sliderPosition ?: effectivePosition),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextBackgroundColor.copy(alpha = 0.72f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextBackgroundColor.copy(alpha = 0.75f),
                     maxLines = 1,
-                    modifier = Modifier.widthIn(min = 36.dp)
+                    modifier = Modifier.widthIn(min = 44.dp)
                 )
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 6.dp)
-                ) {
-                    seekSliderContent(Modifier.fillMaxWidth())
-                }
-
+                PlayerQualityPill()
                 Text(
-                    text = if (duration != C.TIME_UNSET && duration > 0L) makeTimeString(duration) else "0:00",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextBackgroundColor.copy(alpha = 0.72f),
+                    text = if (duration != C.TIME_UNSET && duration > 0L) {
+                        "-" + makeTimeString((duration - (sliderPosition ?: effectivePosition)).coerceAtLeast(0L))
+                    } else "-0:00",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextBackgroundColor.copy(alpha = 0.75f),
                     maxLines = 1,
                     textAlign = TextAlign.End,
-                    modifier = Modifier.widthIn(min = 36.dp)
+                    modifier = Modifier.widthIn(min = 44.dp)
                 )
             }
 
@@ -1546,7 +1469,7 @@ fun BottomSheetPlayer(
 
             Spacer(Modifier.height(10.dp))
 
-            // 4. Kontrol Pemutaran Bersih: Shuffle, Prev, Play/Pause Putih Solid Besar, Next, Repeat
+            // 4. Kontrol utama: Lirik (kiri ujung) | Prev / Play-Pause / Next | Suara (kanan ujung)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1554,139 +1477,113 @@ fun BottomSheetPlayer(
                     .fillMaxWidth()
                     .padding(horizontal = PlayerHorizontalPadding, vertical = 4.dp),
             ) {
-                // Shuffle
-                val isShuffleSelected = shuffleModeEnabled && !isListenTogetherGuest
                 IconButton(
-                    onClick = {
-                        if (!isListenTogetherGuest) {
-                            playerConnection.player.shuffleModeEnabled = !playerConnection.player.shuffleModeEnabled
-                        }
-                    },
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(
-                            if (shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle
-                        ),
-                        contentDescription = stringResource(R.string.shuffle),
-                        tint = if (isShuffleSelected) Color.White else TextBackgroundColor.copy(alpha = 0.58f),
-                        modifier = Modifier
-                            .size(22.dp)
-                            .alpha(if (isListenTogetherGuest) 0.45f else 1f)
-                    )
-                }
-
-                // Previous
-                IconButton(
-                    onClick = {
-                        if (canSkipPrevious && !isListenTogetherGuest) {
-                            playerConnection.seekToPrevious()
-                        }
-                    },
+                    onClick = { onShowInlineLyricsChange(!showInlineLyrics) },
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.skip_previous),
-                        contentDescription = stringResource(R.string.previous),
-                        tint = TextBackgroundColor,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .alpha(if (canSkipPrevious && !isListenTogetherGuest) 1f else 0.40f)
+                        painter = painterResource(R.drawable.lyrics),
+                        contentDescription = "Lirik",
+                        tint = if (showInlineLyrics) Color.White else TextBackgroundColor.copy(alpha = 0.78f),
+                        modifier = Modifier.size(26.dp)
                     )
                 }
-
-                // Play/Pause Lingkaran Putih Solid Besar dengan Ikon Gelap
-                Box(
-                    modifier = Modifier
-                        .size(68.dp)
-                        .clip(CircleShape)
-                        .background(Color.White, CircleShape)
-                        .clickable {
-                            if (isListenTogetherGuest) {
-                                playerConnection.toggleMute()
-                                return@clickable
-                            }
-                            if (isCasting) {
-                                if (castIsPlaying) {
-                                    castHandler?.pause()
-                                } else {
-                                    castHandler?.play()
-                                }
-                            } else if (playbackState == STATE_ENDED) {
-                                playerConnection.player.seekTo(0, 0)
-                                playerConnection.player.playWhenReady = true
-                            } else {
-                                playerConnection.player.togglePlayPause()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    IconButton(
+                        onClick = {
+                            if (canSkipPrevious && !isListenTogetherGuest) {
+                                playerConnection.seekToPrevious()
                             }
                         },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(
-                            if (isListenTogetherGuest) {
-                                if (isMuted) R.drawable.volume_off else R.drawable.volume_up
-                            } else if (playbackState == STATE_ENDED) {
-                                R.drawable.replay
-                            } else if (effectiveIsPlaying) {
-                                R.drawable.pause
-                            } else {
-                                R.drawable.play
+                        modifier = Modifier.size(54.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.skip_previous),
+                            contentDescription = stringResource(R.string.previous),
+                            tint = TextBackgroundColor,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .alpha(if (canSkipPrevious && !isListenTogetherGuest) 1f else 0.40f)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(CircleShape)
+                            .background(Color.White, CircleShape)
+                            .clickable {
+                                if (isListenTogetherGuest) {
+                                    playerConnection.toggleMute()
+                                    return@clickable
+                                }
+                                if (isCasting) {
+                                    if (castIsPlaying) {
+                                        castHandler?.pause()
+                                    } else {
+                                        castHandler?.play()
+                                    }
+                                } else if (playbackState == STATE_ENDED) {
+                                    playerConnection.player.seekTo(0, 0)
+                                    playerConnection.player.playWhenReady = true
+                                } else {
+                                    playerConnection.player.togglePlayPause()
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (isListenTogetherGuest) {
+                                    if (isMuted) R.drawable.volume_off else R.drawable.volume_up
+                                } else if (playbackState == STATE_ENDED) {
+                                    R.drawable.replay
+                                } else if (effectiveIsPlaying) {
+                                    R.drawable.pause
+                                } else {
+                                    R.drawable.play
+                                }
+                            ),
+                            contentDescription = if (effectiveIsPlaying) stringResource(R.string.pause) else stringResource(R.string.play),
+                            tint = Color(0xFF080A0F),
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            if (canSkipNext && !isListenTogetherGuest) {
+                                playerConnection.seekToNext()
                             }
-                        ),
-                        contentDescription = if (effectiveIsPlaying) stringResource(R.string.pause) else stringResource(R.string.play),
-                        tint = Color(0xFF080A0F),
-                        modifier = Modifier.size(32.dp),
-                    )
+                        },
+                        modifier = Modifier.size(54.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.skip_next),
+                            contentDescription = stringResource(R.string.next),
+                            tint = TextBackgroundColor,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .alpha(if (canSkipNext && !isListenTogetherGuest) 1f else 0.40f)
+                        )
+                    }
                 }
-
-                // Next
                 IconButton(
-                    onClick = {
-                        if (canSkipNext && !isListenTogetherGuest) {
-                            playerConnection.seekToNext()
-                        }
-                    },
+                    onClick = { showAudioStyleDialog = true },
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.skip_next),
-                        contentDescription = stringResource(R.string.next),
-                        tint = TextBackgroundColor,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .alpha(if (canSkipNext && !isListenTogetherGuest) 1f else 0.40f)
-                    )
-                }
-
-                // Repeat
-                val isRepeatSelected = repeatMode != Player.REPEAT_MODE_OFF && !isListenTogetherGuest
-                IconButton(
-                    onClick = {
-                        if (!isListenTogetherGuest) {
-                            playerConnection.player.toggleRepeatMode()
-                        }
-                    },
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(
-                            when (repeatMode) {
-                                Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                                else -> R.drawable.repeat
-                            }
-                        ),
-                        contentDescription = stringResource(R.string.repeat),
-                        tint = if (isRepeatSelected) Color.White else TextBackgroundColor.copy(alpha = 0.58f),
-                        modifier = Modifier
-                            .size(22.dp)
-                            .alpha(if (isListenTogetherGuest) 0.45f else 1f)
+                        painter = painterResource(R.drawable.tune),
+                        contentDescription = "Suara",
+                        tint = TextBackgroundColor.copy(alpha = 0.78f),
+                        modifier = Modifier.size(26.dp)
                     )
                 }
             }
-
             Spacer(Modifier.height(14.dp))
 
-            // 5. Bagian Paling Bawah: Bar Kapsul Kaca dengan 3 Tab Ikon di Atas Teks ("Waktu tidur" | "Lirik" | "Antrean")
+            // 5. Bar bawah: "Setelah ini" + Shuffle & Repeat dalam satu pill Liquid Glass
             LaunchedEffect(showInlineLyrics, isFullScreen) {
                 if (showInlineLyrics || isFullScreen) {
                     com.ikyvortex.vortexmusic.streak.MusicJourneyManager.recordDailyMissionProgress(
@@ -1695,104 +1592,10 @@ fun BottomSheetPlayer(
                     )
                 }
             }
-            val isSleepTimerActive = playerConnection.service.sleepTimer.isActive
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = PlayerHorizontalPadding)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Color(0xFF0B0D12).copy(alpha = 0.78f), RoundedCornerShape(28.dp))
-                    .border(0.7.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
-                    .padding(5.dp)
-            ) {
-                // Tab 1: Waktu tidur
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(
-                            if (isSleepTimerActive) Color.White.copy(alpha = 0.18f) else Color.Transparent,
-                            RoundedCornerShape(26.dp)
-                        )
-                        .clickable { showSleepTimerDialog = true },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.bedtime),
-                        contentDescription = "Waktu tidur",
-                        tint = if (isSleepTimerActive) Color.White else Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = "Waktu tidur",
-                        fontSize = 11.sp,
-                        fontWeight = if (isSleepTimerActive) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSleepTimerActive) Color.White else Color.White.copy(alpha = 0.85f),
-                        maxLines = 1
-                    )
-                }
-
-                // Tab 2: Lirik
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(
-                            if (showInlineLyrics) Color.White.copy(alpha = 0.22f) else Color.Transparent,
-                            RoundedCornerShape(26.dp)
-                        )
-                        .clickable { onShowInlineLyricsChange(!showInlineLyrics) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.lyrics),
-                        contentDescription = "Lirik",
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = "Lirik",
-                        fontSize = 11.sp,
-                        fontWeight = if (showInlineLyrics) FontWeight.Bold else FontWeight.Medium,
-                        color = Color.White,
-                        maxLines = 1
-                    )
-                }
-
-                // Tab 3: Antrean
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(26.dp))
-                        .clickable { queueSheetState.expandSoft() },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.queue_music),
-                        contentDescription = "Antrean",
-                        tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = "Antrean",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.85f),
-                        maxLines = 1
-                    )
-                }
-            }
+            PlayerNextUpBar(
+                onOpenQueue = { queueSheetState.expandSoft() },
+                modifier = Modifier.padding(horizontal = PlayerHorizontalPadding)
+            )
         }
 
         // Fullscreen Lyrics View vs Normal Player View
@@ -2074,130 +1877,16 @@ fun BottomSheetPlayer(
                                     .padding(bottom = 14.dp)
                                     .animateContentSize(),
                             ) {
-                                // 1. BAR ATAS SUPER MINIMALIS: Panah turun kiri | "SEDANG DIPUTAR / Vortex Music" tengah | Bagikan kanan
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                                ) {
-                                    IconButton(
-                                        onClick = { state.collapseSoft() },
-                                        modifier = Modifier.size(40.dp)
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.expand_more),
-                                            contentDescription = "Tutup Pemutar",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(26.dp)
-                                        )
-                                    }
-
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            text = if (listenTogetherRoleState?.value != RoomRole.NONE && listenTogetherRoleState?.value != null) "DENGAR BERSAMA" else "SEDANG DIPUTAR",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 1.8.sp,
-                                            color = Color.White.copy(alpha = 0.64f),
-                                            maxLines = 1
-                                        )
-                                        Text(
-                                            text = mediaMetadata?.title ?: "Vortex Music",
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color.White,
-                                            maxLines = 1
-                                        )
-                                    }
-
-                                    Box {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                            modifier = Modifier
-                                                .clip(CircleShape)
-                                                .background(Color.White.copy(alpha = 0.12f))
-                                                .border(0.8.dp, Color.White.copy(alpha = 0.22f), CircleShape)
-                                                .padding(horizontal = 4.dp, vertical = 2.dp)
-                                        ) {
-                                            IconButton(
-                                                onClick = { showAudioStyleDialog = true },
-                                                modifier = Modifier.size(34.dp)
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.volume_up),
-                                                    contentDescription = "Atur suara",
-                                                    tint = Color.White.copy(alpha = 0.95f),
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                            IconButton(
-                                                onClick = { showShareSheet = true },
-                                                modifier = Modifier.size(34.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Share,
-                                                    contentDescription = "Bagikan",
-                                                    tint = Color.White.copy(alpha = 0.95f),
-                                                    modifier = Modifier.size(17.dp)
-                                                )
-                                            }
-                                            IconButton(
-                                                onClick = { showTopMoreDropdown = true },
-                                                modifier = Modifier.size(34.dp)
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(R.drawable.more_vert),
-                                                    contentDescription = "Menu lainnya",
-                                                    tint = Color.White.copy(alpha = 0.95f),
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        }
-                                        androidx.compose.material3.DropdownMenu(
-                                            expanded = showTopMoreDropdown,
-                                            onDismissRequest = { showTopMoreDropdown = false },
-                                            modifier = Modifier
-                                                .background(Color(0xE614161C))
-                                                .border(0.8.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
-                                        ) {
-                                            androidx.compose.material3.DropdownMenuItem(
-                                                text = { Text("Atur suara", color = Color.White, fontWeight = FontWeight.Medium) },
-                                                onClick = {
-                                                    showTopMoreDropdown = false
-                                                    showAudioStyleDialog = true
-                                                }
-                                            )
-                                            androidx.compose.material3.DropdownMenuItem(
-                                                text = { Text("Mode ambient", color = Color.White, fontWeight = FontWeight.Medium) },
-                                                onClick = {
-                                                    showTopMoreDropdown = false
-                                                    showAmbientMode = true
-                                                }
-                                            )
-                                            androidx.compose.material3.DropdownMenuItem(
-                                                text = { Text("Buat poster", color = Color.White, fontWeight = FontWeight.Medium) },
-                                                onClick = {
-                                                    showTopMoreDropdown = false
-                                                    showPosterSheet = true
-                                                }
-                                            )
-                                            androidx.compose.material3.DropdownMenuItem(
-                                                text = { Text("Menu lengkap", color = Color.White.copy(alpha = 0.85f)) },
-                                                onClick = {
-                                                    showTopMoreDropdown = false
-                                                    mediaMetadata?.let { openPlayerMoreMenu(it) }
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
+                                // 1. HEADER LIQUID GLASS: drag handle | "Lagu sekarang" + sumber | kapsul (Output, Bagikan, Titik 3)
+                                PlayerGlassHeader(
+                                    sourceName = queueTitle?.takeIf { it.isNotBlank() }
+                                        ?: mediaMetadata?.title
+                                        ?: "Vortex Music",
+                                    onOutput = { showOutputSheet = true },
+                                    onShare = { showShareBloom = true },
+                                    onMore = { showTopMoreDropdown = true },
+                                    modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
+                                )
 
                                 // 2. AREA TENGAH: Cover Album Kotak Besar Membulat (rounded 24.dp) BERSIH TOTAL <-> Lirik dengan 2 Piringan Vinyl Berputar
                                 Box(
@@ -2263,6 +1952,14 @@ fun BottomSheetPlayer(
                                                             modifier = Modifier.size(64.dp)
                                                         )
                                                     }
+                                                }
+                                                if (isVideoAvailableForPill) {
+                                                    PlayerAudioVideoPill(
+                                                        videoMode = videoModeEnabled,
+                                                        onAudio = { if (videoModeEnabled) playerConnection.toggleVideoMode() },
+                                                        onVideo = { if (!videoModeEnabled) playerConnection.toggleVideoMode() },
+                                                        modifier = Modifier.align(Alignment.BottomCenter)
+                                                    )
                                                 }
                                             }
                                         }

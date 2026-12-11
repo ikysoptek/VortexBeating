@@ -55,43 +55,51 @@ fun VortexAtmosphereParticles(
     isDarkTheme: Boolean = isSystemInDarkTheme(),
     modifier: Modifier = Modifier,
 ) {
+    // Dihormati oleh pengaturan Performa (efek "Partikel atmosfer").
+    if (!com.ikyvortex.vortexmusic.ui.screens.settings.vx.rememberPerfEffect(
+            com.ikyvortex.vortexmusic.ui.screens.settings.vx.PerfEffect.PARTICLES
+        )
+    ) return
     var frameTimeSec by remember { mutableLongStateOf(0L) }
     val stars = remember {
-        List(70) {
+        // Grid-jitter: bagi layar ke 14x10 sel lalu acak di dalam sel agar merata kiri-kanan-atas-bawah.
+        List(140) { i ->
+            val col = i % 14
+            val row = (i / 14) % 10
             StarNode(
-                xRatio = Random.nextFloat(),
-                yRatio = Random.nextFloat() * 0.92f,
-                radius = 1.0f + Random.nextFloat() * 2.0f,
+                xRatio = ((col + Random.nextFloat()) / 14f).coerceIn(0f, 1f),
+                yRatio = ((row + Random.nextFloat()) / 10f).coerceIn(0f, 1f),
+                radius = 0.9f + Random.nextFloat() * 2.1f,
                 phase = Random.nextFloat() * 6.28f,
                 speed = 0.8f + Random.nextFloat() * 1.6f
             )
         }
     }
     val meteors = remember {
-        List(12) { idx ->
+        List(16) { idx ->
             MeteorNode(
-                xRatio = 0.05f + Random.nextFloat() * 1.15f,
-                yRatio = -0.05f - (idx % 4) * 0.18f,
+                xRatio = (idx + Random.nextFloat()) / 16f * 1.3f,
+                yRatio = Random.nextFloat() * 0.9f,
                 speedX = -0.18f - Random.nextFloat() * 0.14f,
                 speedY = 0.25f + Random.nextFloat() * 0.16f,
                 length = 75f + Random.nextFloat() * 85f,
                 alpha = 0.45f + Random.nextFloat() * 0.40f,
-                delaySec = idx * 0.55f
+                delaySec = Random.nextFloat() * 1.5f
             )
         }
     }
     val petals = remember {
-        List(42) {
+        List(80) {
             SakuraPetal(
                 xRatio = Random.nextFloat(),
                 yRatio = Random.nextFloat(),
-                size = 7f + Random.nextFloat() * 6f,
+                size = 8f + Random.nextFloat() * 8f,
                 fallSpeed = 0.035f + Random.nextFloat() * 0.035f,
                 swayAmp = 0.02f + Random.nextFloat() * 0.025f,
                 swayFreq = 1.2f + Random.nextFloat() * 1.0f,
                 angle = Random.nextFloat() * 360f,
                 rotSpeed = (Random.nextFloat() - 0.5f) * 45f,
-                alpha = 0.35f + Random.nextFloat() * 0.38f
+                alpha = 0.45f + Random.nextFloat() * 0.40f
             )
         }
     }
@@ -114,9 +122,15 @@ fun VortexAtmosphereParticles(
                             m.xRatio += m.speedX * dt
                             m.yRatio += m.speedY * dt
                             if (m.yRatio > 1.15f || m.xRatio < -0.25f) {
-                                m.xRatio = 0.10f + Random.nextFloat() * 1.15f
-                                m.yRatio = -0.10f
-                                m.delaySec = 0.4f + Random.nextFloat() * 1.8f
+                                if (Random.nextFloat() < 0.4f) {
+                                    // masuk dari tepi kanan agar sisi kanan/tengah juga terisi
+                                    m.xRatio = 1.10f
+                                    m.yRatio = Random.nextFloat() * 0.6f
+                                } else {
+                                    m.xRatio = 0.15f + Random.nextFloat() * 1.20f
+                                    m.yRatio = -0.10f
+                                }
+                                m.delaySec = 0.2f + Random.nextFloat() * 1.2f
                             }
                         }
                     }
@@ -143,7 +157,7 @@ fun VortexAtmosphereParticles(
             stars.forEach { s ->
                 val twinkle = 0.25f + 0.65f * ((sin(t * s.speed + s.phase) + 1f) * 0.5f)
                 drawCircle(
-                    color = Color.White.copy(alpha = twinkle * 0.65f),
+                    color = Color.White.copy(alpha = twinkle * 0.85f),
                     radius = s.radius,
                     center = Offset(s.xRatio * w, s.yRatio * h)
                 )
@@ -164,7 +178,7 @@ fun VortexAtmosphereParticles(
                         ),
                         start = head,
                         end = tail,
-                        strokeWidth = 2.4f,
+                        strokeWidth = 3f,
                         cap = StrokeCap.Round
                     )
                     drawCircle(

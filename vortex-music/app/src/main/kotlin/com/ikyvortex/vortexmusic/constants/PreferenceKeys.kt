@@ -17,6 +17,7 @@ val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
 val SelectedThemeColorKey = intPreferencesKey("selectedThemeColor")
 val AppLogoThemeKey = stringPreferencesKey("appLogoTheme")
+val LogoStyleKey = stringPreferencesKey("logoStyle")
 val MiniPlayerSpinArtKey = booleanPreferencesKey("miniPlayerSpinArt")
 val ReduceMotionKey = booleanPreferencesKey("reduceMotion")
 val HideSystemNavBarKey = booleanPreferencesKey("hideSystemNavBar")
@@ -938,3 +939,13 @@ object DeveloperDetector {
         return email?.trim()?.equals(DEV_EMAIL, ignoreCase = true) == true
     }
 }
+
+// ---- Dynamic Island: letak, ukuran, preset ----
+val DynamicIslandTopOffsetKey = intPreferencesKey("dynamicIslandTopOffset")
+val DynamicIslandOffsetXKey = intPreferencesKey("dynamicIslandOffsetX")
+val DynamicIslandScaleKey = floatPreferencesKey("dynamicIslandScale")
+val DynamicIslandPresetKey = stringPreferencesKey("dynamicIslandPreset")
+val DynamicIslandHapticKey = booleanPreferencesKey("dynamicIslandHaptic")
+
+// ---- Performa ----
+val PerformanceModeKey = stringPreferencesKey("performanceMode")

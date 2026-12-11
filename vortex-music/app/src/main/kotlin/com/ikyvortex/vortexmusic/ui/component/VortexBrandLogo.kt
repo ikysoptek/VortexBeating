@@ -36,6 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme
 import com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme
+import com.ikyvortex.vortexmusic.constants.LogoStyleKey
+import com.ikyvortex.vortexmusic.utils.LauncherIconStyle
+import com.ikyvortex.vortexmusic.utils.rememberEnumPreference
 
 /**
  * Emblem sayap modern simetris Vortex Music (HD vector path, tanpa huruf V).
@@ -112,6 +115,17 @@ fun VortexGlassLogoBadge(
         label = "vortexBadgePrimary"
     )
     val shape = RoundedCornerShape(cornerRadius)
+    // Theme Logo (gaya ikon) real-time: berubah seketika saat dipilih di layar Theme Logo.
+    val (logoStyle, _) = rememberEnumPreference(LogoStyleKey, LauncherIconStyle.MONOCHROME)
+    if (logoStyle != LauncherIconStyle.MONOCHROME) {
+        VortexStyledLogoBadge(
+            style = logoStyle,
+            badgeSize = badgeSize,
+            cornerRadius = cornerRadius,
+            modifier = modifier
+        )
+        return
+    }
 
     Box(
         modifier = modifier

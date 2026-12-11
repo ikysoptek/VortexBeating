@@ -1082,6 +1082,36 @@ private fun PrivacyStorageSettingsContent(
                 onClick = { navController.navigate("settings/storage") }
             ),
             Material3SettingsItem(
+                icon = painterResource(R.drawable.palette),
+                title = { Text("Tampilan") },
+                description = { Text("Mode terang/gelap, tema, dan ikon") },
+                onClick = { navController.navigate("settings/display") }
+            ),
+            Material3SettingsItem(
+                icon = painterResource(R.drawable.storage),
+                title = { Text("Data") },
+                description = { Text("Pemakaian penyimpanan, cache, cadangan") },
+                onClick = { navController.navigate("settings/data") }
+            ),
+            Material3SettingsItem(
+                icon = painterResource(R.drawable.speed),
+                title = { Text("Performa") },
+                description = { Text("Mode efek visual dan tes ponsel") },
+                onClick = { navController.navigate("settings/performance") }
+            ),
+            Material3SettingsItem(
+                icon = painterResource(R.drawable.lyrics),
+                title = { Text("Lirik") },
+                description = { Text("Susunan, ukuran, dan perilaku lirik") },
+                onClick = { navController.navigate("settings/lyrics_style") }
+            ),
+            Material3SettingsItem(
+                icon = painterResource(R.drawable.tune),
+                title = { Text("Dynamic Island dan widget") },
+                description = { Text("Kapsul lirik, preset, letak, dan widget") },
+                onClick = { navController.navigate("settings/island") }
+            ),
+            Material3SettingsItem(
                 icon = painterResource(R.drawable.restore),
                 title = { Text(stringResource(R.string.backup_restore)) },
                 description = { Text(stringResource(R.string.backup_restore_settings_desc)) },

@@ -801,7 +801,13 @@ fun OriginalLyrics(
         }
     }
     var isSelectionModeActive by rememberSaveable { mutableStateOf(false) }
-    val selectedIndices = remember { mutableStateListOf<Int>() }
+    // Pilihan baris lirik disimpan (saveable) agar TIDAK reset saat kembali dari Poster / Code Studio.
+    val selectedIndices = rememberSaveable(
+        saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<Int>, Int>(
+            save = { it.toList() },
+            restore = { restored -> mutableStateListOf<Int>().also { l -> l.addAll(restored) } }
+        )
+    ) { mutableStateListOf<Int>() }
     var showMaxSelectionToast by remember { mutableStateOf(false) }
 
     val lazyListState = rememberLazyListState()
@@ -858,9 +864,14 @@ fun OriginalLyrics(
         }
     }
 
-    LaunchedEffect(lines) {
-        isSelectionModeActive = false
-        selectedIndices.clear()
+    // Reset pilihan hanya saat ganti lagu, bukan saat komposisi ulang / kembali dari studio.
+    var selectionSongId by rememberSaveable { mutableStateOf(mediaMetadata?.id) }
+    LaunchedEffect(mediaMetadata?.id) {
+        if (selectionSongId != mediaMetadata?.id) {
+            selectionSongId = mediaMetadata?.id
+            isSelectionModeActive = false
+            selectedIndices.clear()
+        }
     }
 
     LaunchedEffect(lyrics) {
@@ -2041,8 +2052,6 @@ fun OriginalLyrics(
                                     codeOnly = false,
                                 )
                             )
-                            isSelectionModeActive = false
-                            selectedIndices.clear()
                         }
                     },
                     enabled = selectedIndices.isNotEmpty()
@@ -2077,8 +2086,6 @@ fun OriginalLyrics(
                                         codeOnly = true,
                                     )
                                 )
-                                isSelectionModeActive = false
-                                selectedIndices.clear()
                             }
                         }
                     },
@@ -2115,8 +2122,6 @@ fun OriginalLyrics(
                                         cinemaOnly = true,
                                     )
                                 )
-                                isSelectionModeActive = false
-                                selectedIndices.clear()
                             }
                         }
                     },

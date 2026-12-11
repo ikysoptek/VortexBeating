@@ -562,6 +562,11 @@ import timber.log.Timber
     }
 
     val audioStyleMode = service.audioStyleMode
+    val roomAmount = service.roomAmount
+
+    fun setRoomAmount(amount: Float) {
+        service.setRoomAmount(amount)
+    }
     val vocalRemoverState = service.vocalRemoverState
 
     fun setAudioStyleMode(mode: com.ikyvortex.vortexmusic.constants.AudioStyleMode) {

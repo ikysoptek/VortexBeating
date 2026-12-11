@@ -48,121 +48,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.ikyvortex.vortexmusic.constants.AppLogoThemeKey
-import com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme
+import com.ikyvortex.vortexmusic.constants.LogoStyleKey
+import com.ikyvortex.vortexmusic.ui.component.VortexStyledEmblem
+import com.ikyvortex.vortexmusic.ui.component.drawLogoStyleBackground
 import com.ikyvortex.vortexmusic.utils.LauncherIconManager
 import com.ikyvortex.vortexmusic.utils.LauncherIconStyle
 import com.ikyvortex.vortexmusic.utils.rememberEnumPreference
 
-/** Emblem Vortex baru (tanpa sayap): dua cincin orbit terbuka + cakram inti + satu titik orbit. */
-@Composable
-private fun LogoEmblemPreview(style: LauncherIconStyle, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val u = size.width / 108f
-        val c = Offset(54f * u, 54f * u)
-        fun pt(r: Float, deg: Float): Offset {
-            val a = Math.toRadians(deg.toDouble())
-            return Offset(c.x + (r * u * Math.cos(a)).toFloat(), c.y + (r * u * Math.sin(a)).toFloat())
-        }
-        drawArc(
-            color = style.fgPrimary, startAngle = -90f, sweepAngle = 290f, useCenter = false,
-            topLeft = Offset(c.x - 26f * u, c.y - 26f * u), size = Size(52f * u, 52f * u),
-            style = Stroke(width = 2.6f * u, cap = StrokeCap.Round)
-        )
-        drawArc(
-            color = style.fgSecondary, startAngle = 90f, sweepAngle = 250f, useCenter = false,
-            topLeft = Offset(c.x - 17f * u, c.y - 17f * u), size = Size(34f * u, 34f * u),
-            style = Stroke(width = 2f * u, cap = StrokeCap.Round)
-        )
-        if (style.isOutline) {
-            drawCircle(style.fgPrimary.copy(alpha = 0.2f), radius = 9f * u, center = c)
-            drawCircle(style.fgPrimary, radius = 9f * u, center = c, style = Stroke(width = 2f * u))
-        } else {
-            drawCircle(style.fgPrimary, radius = 9f * u, center = c)
-        }
-        drawCircle(style.bgStart, radius = 2.6f * u, center = c)
-        drawCircle(style.fgSecondary, radius = 2.4f * u, center = pt(26f, -90f))
-    }
-}
-
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogoStyleBackground(
-    themeName: String,
-    primary: Color,
-    secondary: Color
-) {
-    val w = size.width
-    val h = size.height
-    val name = themeName.lowercase()
-    when {
-        "cyber" in name || "neon" in name || "aurora" in name -> {
-            // Cyberpunk / Neon grid + glow
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(primary.copy(alpha = 0.45f), Color.Transparent),
-                    center = Offset(w * 0.5f, h * 0.5f),
-                    radius = w * 0.65f
-                )
-            )
-            val step = w / 6f
-            for (i in 1..5) {
-                drawLine(Color.White.copy(alpha = 0.08f), Offset(step * i, 0f), Offset(step * i, h), 1f)
-                drawLine(Color.White.copy(alpha = 0.08f), Offset(0f, step * i), Offset(w, step * i), 1f)
-            }
-        }
-        "chrome" in name || "silver" in name || "gold" in name || "brass" in name || "luxury" in name -> {
-            // Metallic diagonal sheen
-            drawRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.22f),
-                        Color.Transparent,
-                        Color.White.copy(alpha = 0.16f),
-                        Color.Transparent
-                    ),
-                    start = Offset(0f, 0f),
-                    end = Offset(w, h)
-                )
-            )
-        }
-        "glass" in name || "frosted" in name || "liquid" in name -> {
-            // Glassmorphism diagonal highlight
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.28f), Color.Transparent),
-                    center = Offset(w * 0.25f, h * 0.22f),
-                    radius = w * 0.55f
-                )
-            )
-        }
-        "vintage" in name || "retro" in name || "sepia" in name || "ivory" in name -> {
-            // Retro corner vignette
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
-                    center = Offset(w * 0.5f, h * 0.5f),
-                    radius = w * 0.72f
-                )
-            )
-        }
-        else -> {
-            // Subtle editorial top-left sheen
-            drawRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
-                    start = Offset(0f, 0f),
-                    end = Offset(w * 0.8f, h * 0.8f)
-                )
-            )
-        }
-    }
-}
-
 @Composable
 fun LogoThemeScreen(navController: NavController) {
     val context = LocalContext.current
-    var activeStyle by remember { mutableStateOf(LauncherIconManager.getCurrentStyle(context)) }
-    val (_, setLogoAccent) = rememberEnumPreference(AppLogoThemeKey, AppLogoTheme.MONOCHROME_WHITE)
+    // Disimpan di LogoStyleKey (terpisah dari warna aksen tema) -> logo header ikut berubah real-time.
+    val (activeStyle, setActiveStyle) = rememberEnumPreference(LogoStyleKey, LauncherIconManager.getCurrentStyle(context))
     val groups = remember { LauncherIconStyle.entries.groupBy { it.group } }
     val accent = Color(0xFFE8EAF0)
 
@@ -244,7 +141,7 @@ fun LogoThemeScreen(navController: NavController) {
                                 shape = shape
                             )
                             .clickable {
-                                activeStyle = style
+                                setActiveStyle(style)
                                 LauncherIconManager.applyLauncherStyle(context, style)
                                 // Accent dipisah: ganti logo tidak mengubah warna tema aplikasi
                                 Toast.makeText(context, "Theme Logo: ${style.displayName}", Toast.LENGTH_SHORT).show()
@@ -260,7 +157,8 @@ fun LogoThemeScreen(navController: NavController) {
                                 .border(0.7.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            LogoEmblemPreview(style, Modifier.fillMaxSize())
+                            Canvas(modifier = Modifier.fillMaxSize()) { drawLogoStyleBackground(style) }
+                            VortexStyledEmblem(style, Modifier.fillMaxSize())
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(

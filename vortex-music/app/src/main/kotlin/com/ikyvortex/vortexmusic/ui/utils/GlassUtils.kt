@@ -20,6 +20,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -676,3 +678,135 @@ fun editorialPillContentColor(
     }
 }
 
+fun Modifier.reactBitsGlassSurface(
+    cornerRadiusDp: Dp = 26.dp,
+    borderWidth: Dp = 1.1.dp,
+    backgroundOpacity: Float = 0f,
+    isHighlighted: Boolean = false,
+    baseTint: Color? = null,
+): Modifier {
+    val scheme = MaterialTheme.colorScheme
+    val isDark = scheme.surface.luminance() < 0.5f
+    val isEditorial = LocalAppVisualStyle.current == "EDITORIAL"
+
+    if (isEditorial) {
+        val editorialShape = RoundedCornerShape(cornerRadiusDp)
+        val editorialBg = baseTint ?: if (isHighlighted) scheme.surfaceContainerHigh else scheme.surfaceContainer
+        val editorialBorder = if (isHighlighted) {
+            scheme.primary.copy(alpha = 0.55f)
+        } else {
+            scheme.outlineVariant.copy(alpha = if (isDark) 0.35f else 0.40f)
+        }
+        return this
+            .clip(editorialShape)
+            .background(editorialBg, editorialShape)
+            .border(width = if (isHighlighted) 1.2.dp else borderWidth, color = editorialBorder, shape = editorialShape)
+    }
+
+    val shape = RoundedCornerShape(cornerRadiusDp)
+    val frostColor = baseTint ?: when {
+        isDark -> Color(0xFF0B0C10).copy(alpha = (0.72f + backgroundOpacity * 0.22f).coerceIn(0f, 0.96f))
+        else -> Color(0xFFF8FAFC).copy(alpha = (0.82f + backgroundOpacity * 0.14f).coerceIn(0f, 0.96f))
+    }
+
+    return this
+        .drawBehind {
+            val w = size.width
+            val h = size.height
+            val cr = CornerRadius(cornerRadiusDp.toPx(), cornerRadiusDp.toPx())
+
+            drawRoundRect(
+                color = Color.Black.copy(alpha = if (isDark) 0.32f else 0.08f),
+                topLeft = Offset(0f, 3.dp.toPx()),
+                size = Size(w, h),
+                cornerRadius = cr
+            )
+            drawRoundRect(
+                color = Color.Black.copy(alpha = if (isDark) 0.20f else 0.05f),
+                topLeft = Offset(0f, 8.dp.toPx()),
+                size = Size(w, h),
+                cornerRadius = cr
+            )
+            drawRoundRect(
+                color = frostColor,
+                topLeft = Offset.Zero,
+                size = Size(w, h),
+                cornerRadius = cr
+            )
+            val sheenBrush = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0.00f to Color.White.copy(alpha = if (isDark) 0.15f else 0.42f),
+                    0.42f to Color.Transparent,
+                    0.64f to Color.Transparent,
+                    1.00f to Color.White.copy(alpha = if (isDark) 0.06f else 0.18f)
+                ),
+                start = Offset.Zero,
+                end = Offset(w, h)
+            )
+            drawRoundRect(
+                brush = sheenBrush,
+                topLeft = Offset.Zero,
+                size = Size(w, h),
+                cornerRadius = cr
+            )
+            val innerGlowInset = 1.8.dp.toPx()
+            val innerGlowBrush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (isDark) 0.12f else 0.35f),
+                    Color.Transparent,
+                    Color.White.copy(alpha = if (isDark) 0.05f else 0.15f)
+                )
+            )
+            drawRoundRect(
+                brush = innerGlowBrush,
+                topLeft = Offset(innerGlowInset, innerGlowInset),
+                size = Size((w - innerGlowInset * 2f).coerceAtLeast(1f), (h - innerGlowInset * 2f).coerceAtLeast(1f)),
+                cornerRadius = CornerRadius(
+                    (cornerRadiusDp.toPx() - innerGlowInset).coerceAtLeast(1f),
+                    (cornerRadiusDp.toPx() - innerGlowInset).coerceAtLeast(1f)
+                ),
+                style = Stroke(width = 1.5.dp.toPx())
+            )
+            val rimBrush = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0.00f to (if (isDark) Color.White.copy(alpha = 0.52f) else Color.White.copy(alpha = 0.85f)),
+                    0.45f to (if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.20f)),
+                    0.60f to (if (isDark) Color.White.copy(alpha = 0.04f) else Color.White.copy(alpha = 0.14f)),
+                    1.00f to (if (isDark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.55f))
+                ),
+                start = Offset.Zero,
+                end = Offset(w * 0.85f, h)
+            )
+            drawRoundRect(
+                brush = rimBrush,
+                topLeft = Offset.Zero,
+                size = Size(w, h),
+                cornerRadius = cr,
+                style = Stroke(width = borderWidth.toPx())
+            )
+        }
+        .clip(shape)
+}
+
+@Composable
+fun ReactBitsGlassSurface(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 26.dp,
+    borderWidth: Dp = 1.1.dp,
+    backgroundOpacity: Float = 0f,
+    isHighlighted: Boolean = false,
+    baseTint: Color? = null,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(
+        modifier = modifier.reactBitsGlassSurface(
+            cornerRadiusDp = cornerRadius,
+            borderWidth = borderWidth,
+            backgroundOpacity = backgroundOpacity,
+            isHighlighted = isHighlighted,
+            baseTint = baseTint
+        )
+    ) {
+        content()
+    }
+}

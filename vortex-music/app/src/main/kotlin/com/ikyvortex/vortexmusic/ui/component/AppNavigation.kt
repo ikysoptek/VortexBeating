@@ -81,6 +81,7 @@ import com.ikyvortex.vortexmusic.constants.LiquidGlassApplyNavBarKey
 import com.ikyvortex.vortexmusic.constants.LiquidGlassEffectKey
 import com.ikyvortex.vortexmusic.ui.screens.Screens
 import com.ikyvortex.vortexmusic.ui.theme.VortexObsidianGlass
+import com.ikyvortex.vortexmusic.ui.theme.isMonochromeSeed
 import com.ikyvortex.vortexmusic.ui.utils.crystalLiquidGlassSurface
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import kotlinx.coroutines.delay
@@ -383,6 +384,12 @@ fun AppNavigationBar(
     }
     val silverSpecular = VortexObsidianGlass.SilverSpecular
 
+    val lensClipPath = remember { Path() }
+    val topChromaPath = remember { Path() }
+    val bottomChromaPath = remember { Path() }
+    val topRefractPath = remember { Path() }
+    val bottomRefractPath = remember { Path() }
+
     val clampedCollapse = collapseProgress.coerceIn(0f, 1f)
     val fullTabsAlpha = (1f - clampedCollapse * 1.85f).coerceIn(0f, 1f)
     val compactIconAlpha = ((clampedCollapse - 0.32f) / 0.68f).coerceIn(0f, 1f)
@@ -412,7 +419,11 @@ fun AppNavigationBar(
                 modifier = Modifier
                     .size(width = currentDockWidth, height = barHeight)
                     .graphicsLayer {
-                        compositingStrategy = CompositingStrategy.Offscreen
+                        compositingStrategy = if (lensExpansionProgress > 0.01f && isGlass && clampedCollapse < 0.25f) {
+                            CompositingStrategy.Offscreen
+                        } else {
+                            CompositingStrategy.Auto
+                        }
                         clip = false
                     }
                     .pointerInput(itemCount) {
@@ -636,18 +647,41 @@ fun AppNavigationBar(
                         drawContent()
                     } else {
                         // =========================================================================
-                        // iOS LIQUID GLASS FLOATING CAPSULE DOCK
+                        // BUBBLE GLASS SLIDE V2 (3D WATER-LENS DROPLET + OPTICAL BARREL REFRACTION)
                         // =========================================================================
                         val dockRadius = barH / 2f
                         val barCorner = CornerRadius(dockRadius, dockRadius)
-                        val exp = lensExpansionProgress.coerceIn(0f, 1f)
+                        val lensVis = (1f - clampedCollapse * 1.65f).coerceIn(0f, 1f)
+                        val exp = (lensExpansionProgress * lensVis).coerceIn(0f, 1f)
                         val speedMag = abs(animatedVelocityNorm).coerceIn(0f, 1f)
+                        val velSign = when {
+                            animatedVelocityNorm > 0.04f -> 1f
+                            animatedVelocityNorm < -0.04f -> -1f
+                            else -> 0f
+                        }
 
-                        // 1. Translucent Frosted Glass Capsule Body
+                        val v2BlueAccent = if (cyanNeon.isMonochromeSeed()) Color(0xFF38BDF8) else cyanNeon
+                        val v2ElectricBlue = lerp(v2BlueAccent, Color(0xFF0077FF), 0.35f)
+                        val v2CyanCaustic = lerp(v2BlueAccent, Color(0xFF00E5FF), 0.45f)
+                        val v2VioletFringe = lerp(v2BlueAccent, Color(0xFF7C4DFF), 0.45f)
+
+                        // 1. Floating Glass Dock Shadows & Frosted Obsidian Body
+                        drawRoundRect(
+                            color = Color.Black.copy(alpha = if (isDark) 0.32f else 0.08f),
+                            topLeft = Offset(0f, 3.dp.toPx()),
+                            size = Size(barW, barH),
+                            cornerRadius = barCorner
+                        )
+                        drawRoundRect(
+                            color = Color.Black.copy(alpha = if (isDark) 0.20f else 0.05f),
+                            topLeft = Offset(0f, 8.dp.toPx()),
+                            size = Size(barW, barH),
+                            cornerRadius = barCorner
+                        )
                         val dockBg = if (isDark) {
-                            Color(0xFF0B0C10).copy(alpha = if (isGlass) 0.88f else 0.96f)
+                            Color(0xFF0B0C10).copy(alpha = if (isGlass) 0.78f else 0.96f)
                         } else {
-                            Color.White.copy(alpha = if (isGlass) 0.80f else 0.94f)
+                            Color(0xFFF8FAFC).copy(alpha = if (isGlass) 0.82f else 0.95f)
                         }
                         drawRoundRect(
                             color = dockBg,
@@ -655,170 +689,259 @@ fun AppNavigationBar(
                             size = Size(barW, barH),
                             cornerRadius = barCorner
                         )
-
-                        // Subtle top-down obsidian glass reflection inside dock
+                        // 135° Diagonal Specular Sheen
                         drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                colorStops = if (isDark) {
-                                    arrayOf(
-                                        0.00f to silverSpecular.copy(alpha = 0.08f),
-                                        0.35f to cyanNeon.copy(alpha = 0.03f),
-                                        1.00f to Color.Transparent
-                                    )
-                                } else {
-                                    arrayOf(
-                                        0.00f to Color.White.copy(alpha = 0.65f),
-                                        0.50f to Color.Transparent,
-                                        1.00f to Color.Black.copy(alpha = 0.02f)
-                                    )
-                                }
+                            brush = Brush.linearGradient(
+                                colorStops = arrayOf(
+                                    0.00f to Color.White.copy(alpha = if (isDark) 0.14f else 0.42f),
+                                    0.42f to Color.Transparent,
+                                    0.64f to Color.Transparent,
+                                    1.00f to Color.White.copy(alpha = if (isDark) 0.06f else 0.18f)
+                                ),
+                                start = Offset.Zero,
+                                end = Offset(barW, barH)
                             ),
                             topLeft = Offset.Zero,
                             size = Size(barW, barH),
                             cornerRadius = barCorner
                         )
-
-                        // 0.8dp top-weighted silver-cyan specular border
+                        // Inset Refraction Ring
+                        val trackInset = 1.8.dp.toPx()
                         drawRoundRect(
                             brush = Brush.verticalGradient(
-                                colorStops = if (isDark) {
-                                    arrayOf(
-                                        0.00f to silverSpecular.copy(alpha = 0.42f),
-                                        0.28f to cyanNeon.copy(alpha = 0.14f),
-                                        0.68f to Color.White.copy(alpha = 0.08f),
-                                        1.00f to Color.White.copy(alpha = 0.04f)
-                                    )
-                                } else {
-                                    arrayOf(
-                                        0.00f to Color.Black.copy(alpha = 0.14f),
-                                        0.35f to cyanDeep.copy(alpha = 0.18f),
-                                        1.00f to Color.Black.copy(alpha = 0.06f)
-                                    )
-                                }
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (isDark) 0.12f else 0.35f),
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = if (isDark) 0.05f else 0.16f)
+                                )
+                            ),
+                            topLeft = Offset(trackInset, trackInset),
+                            size = Size((barW - trackInset * 2f).coerceAtLeast(1f), (barH - trackInset * 2f).coerceAtLeast(1f)),
+                            cornerRadius = CornerRadius((dockRadius - trackInset).coerceAtLeast(1f), (dockRadius - trackInset).coerceAtLeast(1f)),
+                            style = Stroke(width = 1.4.dp.toPx())
+                        )
+                        // 150° Beveled Perimeter Light Ring
+                        drawRoundRect(
+                            brush = Brush.linearGradient(
+                                colorStops = arrayOf(
+                                    0.00f to (if (isDark) silverSpecular.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.85f)),
+                                    0.35f to cyanNeon.copy(alpha = if (isDark) 0.16f else 0.22f),
+                                    0.65f to Color.White.copy(alpha = if (isDark) 0.06f else 0.14f),
+                                    1.00f to Color.White.copy(alpha = if (isDark) 0.26f else 0.55f)
+                                ),
+                                start = Offset.Zero,
+                                end = Offset(barW * 0.85f, barH)
                             ),
                             topLeft = Offset.Zero,
                             size = Size(barW, barH),
                             cornerRadius = barCorner,
-                            style = Stroke(width = 0.8.dp.toPx())
+                            style = Stroke(width = 1.15.dp.toPx())
                         )
 
-                        // Razor-thin top specular catchlight
-                        val glintInset = 24.dp.toPx().coerceAtMost(barW * 0.22f)
-                        if (barW > glintInset * 2f) {
-                            drawLine(
-                                brush = Brush.horizontalGradient(
-                                    colorStops = arrayOf(
-                                        0.00f to Color.Transparent,
-                                        0.25f to silverSpecular.copy(alpha = if (isDark) 0.36f else 0.75f),
-                                        0.52f to cyanNeon.copy(alpha = if (isDark) 0.20f else 0.22f),
-                                        0.80f to silverSpecular.copy(alpha = if (isDark) 0.32f else 0.70f),
-                                        1.00f to Color.Transparent
-                                    ),
-                                    startX = glintInset,
-                                    endX = barW - glintInset
-                                ),
-                                start = Offset(glintInset, 0.7.dp.toPx()),
-                                end = Offset(barW - glintInset, 0.7.dp.toPx()),
-                                strokeWidth = 0.8.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
-                        }
+                        // 2. 3D Water-Lens Droplet & Optical Barrel Refraction
+                        val restW = (slotW - 6.dp.toPx()).coerceAtLeast(56.dp.toPx())
+                        val expandedW = (slotW + 24.dp.toPx()).coerceAtMost(usableW * 0.56f)
+                        val velocityStretchW = 15.dp.toPx() * speedMag * exp
+                        val bubbleW = (restW + (expandedW - restW) * exp + velocityStretchW)
+                            .coerceAtMost((barW + 12.dp.toPx() * exp).coerceAtLeast(1f))
 
-                        // 2. LIQUID GLASS LENS (LIQUID_GLASS_LENS_V2): bening, elastis, mengikuti jari
-                        val lensVis = (1f - clampedCollapse * 1.65f).coerceIn(0f, 1f)
+                        val restH = (barH - 6.dp.toPx()).coerceAtLeast(38.dp.toPx())
+                        val expandedH = barH + 20.dp.toPx()
+                        val velocityCompressH = 4.dp.toPx() * speedMag * exp
+                        val bubbleH = (restH + (expandedH - restH) * exp - velocityCompressH).coerceAtLeast(restH)
+
+                        val slotCenterX = horizontalPadPx + slotW * (animatedIndex + 0.5f) +
+                            (velSign * 3.5.dp.toPx() * speedMag * exp)
+                        val bubbleLeft = (slotCenterX - bubbleW / 2f)
+                            .coerceIn(-6.dp.toPx() * exp, (barW - bubbleW + 6.dp.toPx() * exp).coerceAtLeast(-6.dp.toPx() * exp))
+                        val bubbleRight = bubbleLeft + bubbleW
+                        val bubbleCenterX = (bubbleLeft + bubbleRight) * 0.5f
+                        val bubbleTop = (barH - bubbleH) / 2f
+                        val bubbleBottom = bubbleTop + bubbleH
+                        val bubbleRadius = bubbleH / 2f
+                        val bubbleCr = CornerRadius(bubbleRadius, bubbleRadius)
+
                         if (lensVis > 0.01f) {
-                            val slotCenterX = horizontalPadPx + slotW * (animatedIndex + 0.5f)
-                            val stretch = speedMag * (0.6f + 0.4f * exp)
-                            val lensW = (slotW - 8.dp.toPx() + 22.dp.toPx() * stretch + 6.dp.toPx() * exp)
-                                .coerceAtMost((barW - horizontalPadPx * 2f).coerceAtLeast(1f))
-                                .coerceAtLeast(1f)
-                            val lensH = (barH - 8.dp.toPx() + 10.dp.toPx() * exp - 3.dp.toPx() * stretch)
-                                .coerceAtLeast(20.dp.toPx())
-                            val lean = animatedVelocityNorm * 5.dp.toPx() * exp
-                            val maxLeft = (barW - lensW - horizontalPadPx).coerceAtLeast(horizontalPadPx)
-                            val lensLeft = (slotCenterX - lensW / 2f + lean).coerceIn(horizontalPadPx, maxLeft)
-                            val lensTop = (barH - lensH) / 2f
-                            val lensCr = CornerRadius(lensH / 2f, lensH / 2f)
-                            val lensPos = Offset(lensLeft, lensTop)
-                            val lensSize = Size(lensW, lensH)
-                            val va = lensVis
+                            if (exp > 0.01f && isGlass && clampedCollapse < 0.25f) {
+                                drawRoundRect(
+                                    color = Color.Black.copy(alpha = 0.56f * exp * lensVis),
+                                    topLeft = Offset(bubbleLeft, bubbleTop),
+                                    size = Size(bubbleW, bubbleH),
+                                    cornerRadius = bubbleCr,
+                                    blendMode = BlendMode.DstOut
+                                )
+                            }
 
-                            // a) badan kaca bening
+                            val restPillAlpha = if (isDark) 0.62f else 0.85f
+                            val expandedPillAlpha = if (isDark) 0.18f else 0.32f
+                            val currentFillAlpha = (restPillAlpha + (expandedPillAlpha - restPillAlpha) * exp) * lensVis
+                            val pillBaseColor = if (isDark) Color(0xFF070A10) else Color.White
+
                             drawRoundRect(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.White.copy(alpha = (if (isDark) 0.15f + 0.06f * exp else 0.55f) * va),
-                                        Color.White.copy(alpha = (if (isDark) 0.05f else 0.22f) * va)
-                                    ),
-                                    startY = lensTop,
-                                    endY = lensTop + lensH
-                                ),
-                                topLeft = lensPos, size = lensSize, cornerRadius = lensCr
+                                color = pillBaseColor.copy(alpha = currentFillAlpha),
+                                topLeft = Offset(bubbleLeft, bubbleTop),
+                                size = Size(bubbleW, bubbleH),
+                                cornerRadius = bubbleCr
                             )
-                            // b) inner glow halus warna tema
-                            drawRoundRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        cyanNeon.copy(alpha = (0.30f + 0.10f * exp) * va),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(lensLeft + lensW / 2f, lensTop + lensH * 0.68f),
-                                    radius = (lensW * 0.58f).coerceAtLeast(1f)
-                                ),
-                                topLeft = lensPos, size = lensSize, cornerRadius = lensCr
-                            )
-                            // c) tepi spekular tipis (atas terang, bawah berwarna tema)
-                            drawRoundRect(
-                                brush = Brush.verticalGradient(
-                                    colorStops = arrayOf(
-                                        0.00f to Color.White.copy(alpha = (if (isDark) 0.62f else 0.90f) * va),
-                                        0.42f to Color.White.copy(alpha = 0.10f * va),
-                                        1.00f to cyanBright.copy(alpha = 0.36f * va)
-                                    ),
-                                    startY = lensTop,
-                                    endY = lensTop + lensH
-                                ),
-                                topLeft = lensPos, size = lensSize, cornerRadius = lensCr,
-                                style = Stroke(width = 0.9.dp.toPx())
-                            )
-                            // d) kilau refleksi atas
-                            val refW = lensW * 0.70f
-                            val refH = lensH * 0.30f
-                            drawRoundRect(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.White.copy(alpha = (0.30f + 0.08f * exp) * va),
-                                        Color.Transparent
-                                    ),
-                                    startY = lensTop + 2.5.dp.toPx(),
-                                    endY = lensTop + 2.5.dp.toPx() + refH
-                                ),
-                                topLeft = Offset(lensLeft + (lensW - refW) / 2f, lensTop + 2.5.dp.toPx()),
-                                size = Size(refW, refH),
-                                cornerRadius = CornerRadius(refH / 2f, refH / 2f)
-                            )
-                            // e) caustic tipis di dasar lensa
-                            val cy = lensTop + lensH - 3.dp.toPx()
-                            drawLine(
-                                brush = Brush.horizontalGradient(
-                                    colorStops = arrayOf(
-                                        0.00f to Color.Transparent,
-                                        0.50f to cyanBright.copy(alpha = 0.34f * va),
-                                        1.00f to Color.Transparent
-                                    ),
-                                    startX = lensLeft + lensW * 0.22f,
-                                    endX = lensLeft + lensW * 0.78f
-                                ),
-                                start = Offset(lensLeft + lensW * 0.22f, cy),
-                                end = Offset(lensLeft + lensW * 0.78f, cy),
-                                strokeWidth = 1.2.dp.toPx(),
-                                cap = StrokeCap.Round
-                            )
+
+                            if (exp > 0.03f) {
+                                lensClipPath.reset()
+                                lensClipPath.addRoundRect(
+                                    RoundRect(
+                                        left = bubbleLeft,
+                                        top = bubbleTop,
+                                        right = bubbleRight,
+                                        bottom = bubbleBottom,
+                                        cornerRadius = bubbleCr
+                                    )
+                                )
+                                clipPath(lensClipPath) {
+                                    drawRoundRect(
+                                        brush = Brush.radialGradient(
+                                            colorStops = arrayOf(
+                                                0.00f to Color.Transparent,
+                                                0.58f to Color.Transparent,
+                                                0.84f to v2ElectricBlue.copy(alpha = (if (isDark) 0.14f else 0.10f) * exp),
+                                                1.00f to Color.White.copy(alpha = (if (isDark) 0.24f else 0.35f) * exp)
+                                            ),
+                                            center = Offset(bubbleCenterX, barH * 0.5f),
+                                            radius = (bubbleW * 0.54f).coerceAtLeast(10f)
+                                        ),
+                                        topLeft = Offset(bubbleLeft, bubbleTop),
+                                        size = Size(bubbleW, bubbleH),
+                                        cornerRadius = bubbleCr
+                                    )
+
+                                    val maxBendPx = 8.dp.toPx() * exp
+                                    val edgeStartX = bubbleLeft - 4.dp.toPx()
+                                    val edgeEndX = bubbleRight + 4.dp.toPx()
+
+                                    topChromaPath.reset()
+                                    topChromaPath.moveTo(edgeStartX, 1.5.dp.toPx())
+                                    topChromaPath.quadraticTo(bubbleCenterX, 1.5.dp.toPx() + maxBendPx * 1.28f, edgeEndX, 1.5.dp.toPx())
+
+                                    bottomChromaPath.reset()
+                                    bottomChromaPath.moveTo(edgeStartX, barH - 1.5.dp.toPx())
+                                    bottomChromaPath.quadraticTo(bubbleCenterX, barH - 1.5.dp.toPx() - maxBendPx * 1.28f, edgeEndX, barH - 1.5.dp.toPx())
+
+                                    val chromaEdgeBrush = Brush.horizontalGradient(
+                                        colorStops = arrayOf(
+                                            0.00f to v2CyanCaustic.copy(alpha = 0.65f * exp),
+                                            0.22f to v2BlueAccent.copy(alpha = 0.55f * exp),
+                                            0.50f to v2ElectricBlue.copy(alpha = 0.30f * exp),
+                                            0.78f to v2BlueAccent.copy(alpha = 0.55f * exp),
+                                            1.00f to v2VioletFringe.copy(alpha = 0.65f * exp)
+                                        ),
+                                        startX = bubbleLeft,
+                                        endX = bubbleRight
+                                    )
+                                    drawPath(path = topChromaPath, brush = chromaEdgeBrush, style = Stroke(width = 2.3.dp.toPx(), cap = StrokeCap.Round))
+                                    drawPath(path = bottomChromaPath, brush = chromaEdgeBrush, style = Stroke(width = 2.3.dp.toPx(), cap = StrokeCap.Round))
+
+                                    topRefractPath.reset()
+                                    topRefractPath.moveTo(edgeStartX, 0.8.dp.toPx())
+                                    topRefractPath.quadraticTo(bubbleCenterX, 0.8.dp.toPx() + maxBendPx, edgeEndX, 0.8.dp.toPx())
+
+                                    bottomRefractPath.reset()
+                                    bottomRefractPath.moveTo(edgeStartX, barH - 0.8.dp.toPx())
+                                    bottomRefractPath.quadraticTo(bubbleCenterX, barH - 0.8.dp.toPx() - maxBendPx, edgeEndX, barH - 0.8.dp.toPx())
+
+                                    val whiteRefractBrush = Brush.horizontalGradient(
+                                        colorStops = arrayOf(
+                                            0.00f to Color.White.copy(alpha = 0.72f * exp),
+                                            0.20f to Color.White.copy(alpha = 0.45f * exp),
+                                            0.50f to Color.White.copy(alpha = 0.22f * exp),
+                                            0.80f to Color.White.copy(alpha = 0.45f * exp),
+                                            1.00f to Color.White.copy(alpha = 0.72f * exp)
+                                        ),
+                                        startX = bubbleLeft,
+                                        endX = bubbleRight
+                                    )
+                                    drawPath(path = topRefractPath, brush = whiteRefractBrush, style = Stroke(width = 1.35.dp.toPx(), cap = StrokeCap.Round))
+                                    drawPath(path = bottomRefractPath, brush = whiteRefractBrush, style = Stroke(width = 1.35.dp.toPx(), cap = StrokeCap.Round))
+                                }
+                            }
                         }
 
                         // 3. Foreground Tab Icons & Labels
                         drawContent()
 
+                        // 4. Front 3D Liquid Lens Meniscus Rim & Specular Catchlights
+                        if (lensVis > 0.01f) {
+                            drawRoundRect(
+                                brush = Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to Color.White.copy(alpha = (0.16f + 0.18f * exp) * lensVis),
+                                        0.20f to Color.White.copy(alpha = (0.03f + 0.04f * exp) * lensVis),
+                                        0.50f to Color.Transparent,
+                                        0.80f to Color.White.copy(alpha = (0.02f + 0.04f * exp) * lensVis),
+                                        1.00f to Color.White.copy(alpha = (0.12f + 0.16f * exp) * lensVis)
+                                    ),
+                                    startY = bubbleTop,
+                                    endY = bubbleBottom
+                                ),
+                                topLeft = Offset(bubbleLeft, bubbleTop),
+                                size = Size(bubbleW, bubbleH),
+                                cornerRadius = bubbleCr
+                            )
+
+                            val innerRimInset = 2.1.dp.toPx()
+                            val innerRimStroke = (1.5f + 1.6f * exp).dp.toPx()
+                            drawRoundRect(
+                                brush = Brush.linearGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to v2CyanCaustic.copy(alpha = (0.18f + 0.38f * exp) * lensVis),
+                                        0.22f to Color.White.copy(alpha = (0.14f + 0.24f * exp) * lensVis),
+                                        0.50f to Color.Transparent,
+                                        0.78f to Color.White.copy(alpha = (0.14f + 0.24f * exp) * lensVis),
+                                        1.00f to v2BlueAccent.copy(alpha = (0.20f + 0.40f * exp) * lensVis)
+                                    ),
+                                    start = Offset(bubbleLeft, bubbleTop),
+                                    end = Offset(bubbleRight, bubbleBottom)
+                                ),
+                                topLeft = Offset(bubbleLeft + innerRimInset, bubbleTop + innerRimInset),
+                                size = Size((bubbleW - innerRimInset * 2f).coerceAtLeast(1f), (bubbleH - innerRimInset * 2f).coerceAtLeast(1f)),
+                                cornerRadius = CornerRadius((bubbleRadius - innerRimInset).coerceAtLeast(1f), (bubbleRadius - innerRimInset).coerceAtLeast(1f)),
+                                style = Stroke(width = innerRimStroke)
+                            )
+
+                            val rimBaseColor = if (isDark) Color.White else Color(0xFF334155)
+                            val outerStrokeW = (1.2f + 0.8f * exp).dp.toPx()
+                            drawRoundRect(
+                                brush = Brush.horizontalGradient(
+                                    colorStops = arrayOf(
+                                        0.00f to Color.White.copy(alpha = (0.62f + 0.34f * exp) * lensVis),
+                                        0.14f to v2CyanCaustic.copy(alpha = (0.30f + 0.42f * exp) * lensVis),
+                                        0.32f to rimBaseColor.copy(alpha = (0.38f + 0.36f * exp) * lensVis),
+                                        0.50f to rimBaseColor.copy(alpha = (0.52f + 0.38f * exp) * lensVis),
+                                        0.68f to rimBaseColor.copy(alpha = (0.38f + 0.36f * exp) * lensVis),
+                                        0.86f to v2BlueAccent.copy(alpha = (0.30f + 0.42f * exp) * lensVis),
+                                        1.00f to Color.White.copy(alpha = (0.62f + 0.34f * exp) * lensVis)
+                                    ),
+                                    startX = bubbleLeft,
+                                    endX = bubbleRight
+                                ),
+                                topLeft = Offset(bubbleLeft, bubbleTop),
+                                size = Size(bubbleW, bubbleH),
+                                cornerRadius = bubbleCr,
+                                style = Stroke(width = outerStrokeW)
+                            )
+
+                            val topGlintW = bubbleW * 0.58f
+                            val topGlintStartX = bubbleLeft + (bubbleW - topGlintW) / 2f
+                            val topGlintY = bubbleTop + 1.6.dp.toPx()
+                            drawLine(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color.Transparent, Color.White.copy(alpha = (0.58f + 0.36f * exp) * lensVis), Color.Transparent),
+                                    startX = topGlintStartX,
+                                    endX = topGlintStartX + topGlintW
+                                ),
+                                start = Offset(topGlintStartX, topGlintY),
+                                end = Offset(topGlintStartX + topGlintW, topGlintY),
+                                strokeWidth = (1.15f + 0.65f * exp).dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
                     }
                 },
             contentAlignment = Alignment.Center
@@ -836,7 +959,8 @@ fun AppNavigationBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                 navigationItems.forEachIndexed { index, screen ->
-                    val distanceFromBubble = abs(animatedIndex - index.toFloat())
+                    val signedDist = animatedIndex - index.toFloat()
+                    val distanceFromBubble = abs(signedDist)
                     val isHoveredOrSelected = distanceFromBubble < 0.5f
                     val iconRes = remember(isHoveredOrSelected, screen) {
                         if (isHoveredOrSelected) screen.iconIdActive else screen.iconIdInactive
@@ -856,10 +980,10 @@ fun AppNavigationBar(
                             if (isHoveredOrSelected) {
                                 if (isDark) cyanNeon else cyanDeep
                             } else {
-                                if (isDark) VortexObsidianGlass.MutedSlate.copy(alpha = 0.80f) else Color(0xFF475569)
+                                if (isDark) VortexObsidianGlass.MutedSlate.copy(alpha = 0.85f) else Color(0xFF334155)
                             }
                         },
-                        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
                         label = "navItemIconColor_$index"
                     )
 
@@ -870,28 +994,80 @@ fun AppNavigationBar(
                             if (isHoveredOrSelected) {
                                 if (isDark) Color(0xFFF0F9FF) else cyanDeep
                             } else {
-                                if (isDark) VortexObsidianGlass.MutedSlate.copy(alpha = 0.72f) else Color(0xFF475569)
+                                if (isDark) VortexObsidianGlass.MutedSlate.copy(alpha = 0.78f) else Color(0xFF334155)
                             }
                         },
-                        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
                         label = "navItemLabelColor_$index"
                     )
+
+                    val edgeRefractionFactor = if (!isSoftNav && !isEditorial && lensExpansionProgress > 0.04f) {
+                        val edgeProximity = (1f - abs(distanceFromBubble - 0.46f) / 0.46f).coerceIn(0f, 1f)
+                        edgeProximity * lensExpansionProgress
+                    } else {
+                        0f
+                    }
 
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
                             .graphicsLayer {
-                                val dist = abs(animatedIndex - index.toFloat()).coerceIn(0f, 1f)
+                                val dist = distanceFromBubble.coerceIn(0f, 1f)
                                 val proximity = 1f - dist
-                                val scale = 1f + proximity * (0.03f + 0.04f * lensExpansionProgress)
-                                scaleX = scale
-                                scaleY = scale
-                                translationY = -proximity * 1.2.dp.toPx()
+                                val baseScale = 1f + proximity * (0.04f + 0.09f * lensExpansionProgress)
+                                val edgeStretchX = 1f + edgeRefractionFactor * 0.13f
+                                val edgeStretchY = 1f + edgeRefractionFactor * 0.05f
+                                scaleX = baseScale * edgeStretchX
+                                scaleY = baseScale * edgeStretchY
+                                translationX = (-signedDist).coerceIn(-1f, 1f) * edgeRefractionFactor * 4.dp.toPx()
+                                translationY = -proximity * (1.2f + 0.8f * lensExpansionProgress).dp.toPx()
                             }
                             .testTag("nav_item_${screen.route}"),
                         contentAlignment = Alignment.Center
                     ) {
+                        if (edgeRefractionFactor > 0.05f) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .padding(bottom = 2.dp)
+                                    .graphicsLayer {
+                                        alpha = (edgeRefractionFactor * 0.70f).coerceIn(0f, 0.80f)
+                                        val shiftDir = if (signedDist >= 0f) -1f else 1f
+                                        translationX = shiftDir * (2.4.dp.toPx() * edgeRefractionFactor)
+                                        scaleX = 1.05f
+                                        scaleY = 1.03f
+                                    }
+                            ) {
+                                if (screen == Screens.Library) {
+                                    LibraryBookshelfIcon(
+                                        tint = cyanBright,
+                                        modifier = Modifier.size(if (slimNav) 19.dp else 20.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        painter = painterResource(id = iconRes),
+                                        contentDescription = null,
+                                        tint = cyanBright,
+                                        modifier = Modifier.size(if (slimNav) 19.dp else 20.dp)
+                                    )
+                                }
+                                if (!slimNav) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = stringResource(screen.titleId),
+                                        color = cyanBright,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.1).sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
@@ -923,11 +1099,12 @@ fun AppNavigationBar(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            }
                         }
                     }
                 }
             }
+
+                        }
 
             // Compact Left Capsule Icon (muncul halus saat navigasi menyusut ke 1 tombol kiri)
             if (compactIconAlpha > 0.01f) {

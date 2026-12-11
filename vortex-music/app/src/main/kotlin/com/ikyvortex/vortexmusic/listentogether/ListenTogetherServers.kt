@@ -19,10 +19,10 @@ object ListenTogetherServers {
     private const val ServersJson = """
         [
           {
-            "name": "Server Utama",
-            "url": "wss://api.auramusic.site/ws",
-            "location": "Ohio (US East)",
-            "operator": "Vortex"
+            "name": "Vortex LAN (Wi-Fi Lokal)",
+            "url": "ws://127.0.0.1:8887",
+            "location": "Jaringan Lokal / Wi-Fi",
+            "operator": "Beatles Offline LAN"
           }
         ]
     """

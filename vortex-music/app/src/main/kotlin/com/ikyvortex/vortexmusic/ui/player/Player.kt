@@ -478,6 +478,34 @@ fun BottomSheetPlayer(
     var showAudioStyleDialog by remember { mutableStateOf(false) }
     var showTopMoreDropdown by remember { mutableStateOf(false) }
     var showPosterSheet by remember { mutableStateOf(false) }
+    var showLearnChordsDialog by rememberSaveable { mutableStateOf(false) }
+
+    val canvasArtEnabled by rememberPreference(CanvasArtEnabledKey, defaultValue = true)
+    val canvasSongId = mediaMetadata?.id
+    val canvasSongTitle = mediaMetadata?.title
+    val canvasArtistQuery = mediaMetadata?.artists?.joinToString(", ") { it.name }.orEmpty()
+    var canvasArtResult by remember(canvasSongId) {
+        mutableStateOf<com.ikyvortex.vortexmusic.canvas.CanvasArtResult?>(null)
+    }
+    LaunchedEffect(canvasArtEnabled, videoModeEnabled, canvasSongId, canvasSongTitle, canvasArtistQuery) {
+        if (!canvasArtEnabled || videoModeEnabled || canvasSongId.isNullOrBlank()) {
+            canvasArtResult = null
+            return@LaunchedEffect
+        }
+        val title = canvasSongTitle?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val fetched = runCatching {
+            com.ikyvortex.vortexmusic.canvas.CanvasArtRepository.fetchCanvasArt(
+                songTitle = title,
+                artistName = canvasArtistQuery,
+                songId = canvasSongId,
+                context = context
+            )
+        }.getOrNull()
+        if (canvasSongId == mediaMetadata?.id) {
+            canvasArtResult = fetched
+        }
+    }
+
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showOutputSheet by remember { mutableStateOf(false) }
     var showHardwareIntegrationDialog by remember { mutableStateOf(false) }
@@ -526,7 +554,8 @@ fun BottomSheetPlayer(
                 onAdjustSound = { showAudioStyleDialog = true },
                 onAmbient = { showAmbientMode = true },
                 onShare = { showShareSheet = true },
-                onPoster = { showPosterSheet = false; state.collapseSoft(); navController.navigate("poster") }
+                onPoster = { showPosterSheet = false; state.collapseSoft(); navController.navigate("poster") },
+                onOpenLearnChords = { showLearnChordsDialog = true }
             )
         } else {
             showTopMoreDropdown = false
@@ -561,6 +590,18 @@ fun BottomSheetPlayer(
             onDismiss = { showAmbientMode = false }
         )
     }
+
+    val activeLearnChordsMetadata = mediaMetadata
+    if (showLearnChordsDialog && activeLearnChordsMetadata != null) {
+        com.ikyvortex.vortexmusic.chords.LearnChordsDialog(
+            mediaMetadata = activeLearnChordsMetadata,
+            rawLyrics = currentLyrics?.lyrics,
+            lyricsOffsetMs = (currentSong?.song?.lyricsOffset ?: 0).toLong(),
+            playerConnection = playerConnection,
+            onDismiss = { showLearnChordsDialog = false }
+        )
+    }
+
     if (showPosterSheet) {
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { showPosterSheet = false },
@@ -928,6 +969,16 @@ fun BottomSheetPlayer(
                         }
                     }
                     else -> Unit
+                }
+                val activeCanvasArt = if (canvasArtEnabled && !videoModeEnabled) canvasArtResult else null
+                if (activeCanvasArt != null) {
+                    com.ikyvortex.vortexmusic.canvas.CanvasArtBackdrop(
+                        canvasArt = activeCanvasArt,
+                        isPlaying = effectiveIsPlaying,
+                        isVisible = state.progress > 0.08f,
+                        dimForLyrics = showInlineLyrics || isFullScreen,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
         },
@@ -1595,6 +1646,8 @@ fun BottomSheetPlayer(
         }
 
         // Fullscreen Lyrics View vs Normal Player View
+        
+
         AnimatedContent(
             targetState = isFullScreen,
             transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },

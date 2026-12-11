@@ -357,3 +357,18 @@ object Updater {
      */
     fun getCachedLatestRelease(): ReleaseInfo? = cachedReleaseInfo
 }
+
+
+data class UpdateInfo(
+    val versionCode: Int,
+    val versionName: String,
+    val url: String,
+    val changelog: String,
+) {
+    val hasValidDownloadUrl: Boolean
+        get() {
+            val trimmed = url.trim()
+            return trimmed.startsWith("https://", ignoreCase = true) ||
+                trimmed.startsWith("http://", ignoreCase = true)
+        }
+}

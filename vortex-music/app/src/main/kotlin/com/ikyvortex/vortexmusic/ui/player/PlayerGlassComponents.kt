@@ -647,6 +647,7 @@ fun PlayerTopMenu(
     onAmbient: () -> Unit,
     onShare: () -> Unit,
     onPoster: () -> Unit,
+    onOpenLearnChords: () -> Unit = {},
 ) {
     val pc = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
@@ -753,6 +754,9 @@ fun PlayerTopMenu(
                 }
                 MenuRow("Mode ambient", null, R.drawable.fullscreen) {
                     onDismiss(); onAmbient()
+                }
+                MenuRow("Pelajari Chord", null, R.drawable.music_note) {
+                    onDismiss(); onOpenLearnChords()
                 }
                 MenuDivider()
                 Row(

@@ -1,5 +1,5 @@
 /**
- * NanzBeatles Project (C) 2026
+ * Vortex Music Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.ui.screens
@@ -126,6 +126,7 @@ fun ListenTogetherScreen(
     val pendingSuggestions by listenTogetherManager.pendingSuggestions.collectAsState()
     val collabPlaylistName by listenTogetherManager.collabPlaylistName.collectAsState()
     val collabPlaylistTracks by listenTogetherManager.collabPlaylistTracks.collectAsState()
+    val discoveredLanRooms by listenTogetherManager.discoveredLanRooms.collectAsState()
 
     var savedUsername by rememberPreference(ListenTogetherUsernameKey, "")
     var roomCodeInput by rememberSaveable { mutableStateOf("") }
@@ -179,13 +180,25 @@ fun ListenTogetherScreen(
     val isInRoom = listenTogetherManager.isInRoom
     val isHost = roomState?.hostId == userId
 
+    androidx.compose.runtime.DisposableEffect(listenTogetherManager, isInRoom) {
+        if (!isInRoom) {
+            listenTogetherManager.startLanDiscovery()
+        }
+        onDispose {
+            listenTogetherManager.stopLanDiscovery()
+        }
+    }
+
     // User action menu dialog
     if (selectedUserForMenu != null && selectedUsername != null) {
         UserActionDialog(
             username = selectedUsername ?: "",
             onKick = {
                 selectedUserForMenu?.let {
-                    listenTogetherManager.kickUser(it, "Dikeluarkan oleh tuan rumah")
+                    listenTogetherManager.kickUser(
+                        it,
+                        com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Kicked by host", "Dikeluarkan oleh tuan rumah")
+                    )
                 }
                 selectedUserForMenu = null
                 selectedUsername = null
@@ -194,7 +207,10 @@ fun ListenTogetherScreen(
                 selectedUserForMenu?.let { userId ->
                     selectedUsername?.let { username ->
                         listenTogetherManager.blockUser(username)
-                        listenTogetherManager.kickUser(userId, "Diblokir oleh tuan rumah")
+                        listenTogetherManager.kickUser(
+                            userId,
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Blocked by host", "Diblokir oleh tuan rumah")
+                        )
                     }
                 }
                 selectedUserForMenu = null
@@ -250,20 +266,31 @@ fun ListenTogetherScreen(
         item {
             ConnectionStatusCard(
                 connectionState = connectionState,
+                isInRoom = isInRoom,
                 onConnect = { listenTogetherManager.connect() },
                 onDisconnect = { listenTogetherManager.disconnect() },
                 onReconnect = { listenTogetherManager.forceReconnect() }
             )
         }
 
-        if (connectionState == ConnectionState.CONNECTED && !isInRoom) {
+        if (!isInRoom && discoveredLanRooms.isNotEmpty()) {
             item {
-                Text(
-                    text = stringResource(R.string.listen_together_background_disconnect_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+                DiscoveredRoomsCard(
+                    rooms = discoveredLanRooms,
+                    onJoinRoom = { room ->
+                        val username = usernameInput.takeIf { it.isNotBlank() } ?: savedUsername
+                        val finalUsername = username.trim().ifBlank { "Guest" }
+                        savedUsername = finalUsername
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.joining_room, room.roomCode),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        isJoiningRoom = true
+                        isCreatingRoom = false
+                        joinErrorMessage = null
+                        listenTogetherManager.joinRoom(room.roomCode, finalUsername, "${room.hostAddress}:${room.port}")
+                    }
                 )
             }
         }
@@ -415,7 +442,6 @@ fun ListenTogetherScreen(
                             isCreatingRoom = true
                             isJoiningRoom = false
                             joinErrorMessage = null
-                            listenTogetherManager.connect()
                             listenTogetherManager.createRoom(finalUsername)
                         } else {
                             Toast.makeText(context, R.string.error_username_empty, Toast.LENGTH_SHORT).show()
@@ -434,7 +460,6 @@ fun ListenTogetherScreen(
                             isJoiningRoom = true
                             isCreatingRoom = false
                             joinErrorMessage = null
-                            listenTogetherManager.connect()
                             listenTogetherManager.joinRoom(roomCodeInput, finalUsername)
                         } else {
                             Toast.makeText(context, R.string.error_username_empty, Toast.LENGTH_SHORT).show()
@@ -501,7 +526,7 @@ private fun HeaderSection() {
     ) {
         Box(
             modifier = Modifier
-                .size(80.dp)
+                .size(64.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
@@ -510,13 +535,13 @@ private fun HeaderSection() {
                 painter = painterResource(R.drawable.group),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier.size(34.dp)
             )
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = stringResource(R.string.listen_together),
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
         )
@@ -533,10 +558,13 @@ private fun HeaderSection() {
 @Composable
 private fun ConnectionStatusCard(
     connectionState: ConnectionState,
+    isInRoom: Boolean = false,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
     onReconnect: () -> Unit
 ) {
+    val localIp = remember { com.ikyvortex.vortexmusic.listentogether.LanRoomDiscovery.getLocalIpAddress() }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -546,13 +574,13 @@ private fun ConnectionStatusCard(
                     stiffness = Spring.StiffnessLow
                 )
             ),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = when (connectionState) {
-                ConnectionState.CONNECTED -> MaterialTheme.colorScheme.primaryContainer
-                ConnectionState.CONNECTING, ConnectionState.RECONNECTING -> MaterialTheme.colorScheme.secondaryContainer
-                ConnectionState.ERROR -> MaterialTheme.colorScheme.errorContainer
-                ConnectionState.DISCONNECTED -> MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = when {
+                isInRoom || connectionState == ConnectionState.CONNECTED -> MaterialTheme.colorScheme.primaryContainer
+                connectionState == ConnectionState.CONNECTING || connectionState == ConnectionState.RECONNECTING -> MaterialTheme.colorScheme.secondaryContainer
+                connectionState == ConnectionState.ERROR -> MaterialTheme.colorScheme.errorContainer
+                else -> MaterialTheme.colorScheme.surfaceContainerHigh
             }
         )
     ) {
@@ -570,33 +598,45 @@ private fun ConnectionStatusCard(
                         .size(10.dp)
                         .clip(CircleShape)
                         .background(
-                            color = when (connectionState) {
-                                ConnectionState.CONNECTED -> MaterialTheme.colorScheme.primary
-                                ConnectionState.CONNECTING, ConnectionState.RECONNECTING -> MaterialTheme.colorScheme.tertiary
-                                ConnectionState.ERROR -> MaterialTheme.colorScheme.error
-                                ConnectionState.DISCONNECTED -> MaterialTheme.colorScheme.outline
+                            color = when {
+                                isInRoom || connectionState == ConnectionState.CONNECTED -> MaterialTheme.colorScheme.primary
+                                connectionState == ConnectionState.CONNECTING || connectionState == ConnectionState.RECONNECTING -> MaterialTheme.colorScheme.tertiary
+                                connectionState == ConnectionState.ERROR -> MaterialTheme.colorScheme.error
+                                else -> MaterialTheme.colorScheme.outline
                             }
                         )
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = when (connectionState) {
-                        ConnectionState.CONNECTED -> stringResource(R.string.listen_together_connected)
-                        ConnectionState.CONNECTING -> stringResource(R.string.listen_together_connecting)
-                        ConnectionState.RECONNECTING -> stringResource(R.string.listen_together_reconnecting)
-                        ConnectionState.ERROR -> stringResource(R.string.listen_together_error)
-                        ConnectionState.DISCONNECTED -> stringResource(R.string.listen_together_disconnected)
+                    text = when {
+                        isInRoom -> com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Active in Music Room (LAN)", "Aktif di Ruang Musik (LAN)")
+                        connectionState == ConnectionState.CONNECTED -> stringResource(R.string.listen_together_connected)
+                        connectionState == ConnectionState.CONNECTING -> stringResource(R.string.listen_together_connecting)
+                        connectionState == ConnectionState.RECONNECTING -> stringResource(R.string.listen_together_reconnecting)
+                        connectionState == ConnectionState.ERROR -> stringResource(R.string.listen_together_error)
+                        else -> com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Ready on Local Network (Wi-Fi / Hotspot)", "Siap di Jaringan Lokal (Wi-Fi / Hotspot)")
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = when (connectionState) {
-                        ConnectionState.CONNECTED -> MaterialTheme.colorScheme.primary
-                        ConnectionState.CONNECTING, ConnectionState.RECONNECTING -> MaterialTheme.colorScheme.tertiary
-                        ConnectionState.ERROR -> MaterialTheme.colorScheme.error
-                        ConnectionState.DISCONNECTED -> MaterialTheme.colorScheme.onSurfaceVariant
+                    color = when {
+                        isInRoom || connectionState == ConnectionState.CONNECTED -> MaterialTheme.colorScheme.primary
+                        connectionState == ConnectionState.CONNECTING || connectionState == ConnectionState.RECONNECTING -> MaterialTheme.colorScheme.tertiary
+                        connectionState == ConnectionState.ERROR -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
                 )
             }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                    "Your IP: $localIp (Port: ${com.ikyvortex.vortexmusic.listentogether.LanListenTogetherServer.DEFAULT_PORT})",
+                    "IP Anda: $localIp (Port: ${com.ikyvortex.vortexmusic.listentogether.LanListenTogetherServer.DEFAULT_PORT})"
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                textAlign = TextAlign.Center
+            )
 
             if (connectionState == ConnectionState.CONNECTING || connectionState == ConnectionState.RECONNECTING) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -617,8 +657,10 @@ private fun ConnectionStatusCard(
                 if (connectionState == ConnectionState.DISCONNECTED || connectionState == ConnectionState.ERROR) {
                     Button(
                         onClick = onConnect,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary
                         )
@@ -634,8 +676,10 @@ private fun ConnectionStatusCard(
                 } else {
                     Button(
                         onClick = onDisconnect,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary
                         )
@@ -644,8 +688,10 @@ private fun ConnectionStatusCard(
                     }
                     FilledTonalButton(
                         onClick = onReconnect,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp)
                     ) {
                         Text(stringResource(R.string.reconnect), fontWeight = FontWeight.SemiBold)
                     }
@@ -663,7 +709,7 @@ private fun RoomStatusCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
         )
@@ -671,7 +717,7 @@ private fun RoomStatusCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -701,9 +747,21 @@ private fun RoomStatusCard(
             )
 
             if (isHost) {
+                val localIp = remember { com.ikyvortex.vortexmusic.listentogether.LanRoomDiscovery.getLocalIpAddress() }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Host LAN: $localIp:${com.ikyvortex.vortexmusic.listentogether.LanListenTogetherServer.DEFAULT_PORT}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center
+                )
                 Spacer(modifier = Modifier.height(16.dp))
-                val inviteLink = remember(roomCode) {
-                    "https://api.auramusic.site/listen?code=$roomCode"
+                val inviteLink = remember(roomCode, localIp) {
+                    com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                        "Vortex LAN - Room Code: $roomCode (Host: $localIp:${com.ikyvortex.vortexmusic.listentogether.LanListenTogetherServer.DEFAULT_PORT})",
+                        "Vortex LAN - Kode Ruang: $roomCode (Host: $localIp:${com.ikyvortex.vortexmusic.listentogether.LanListenTogetherServer.DEFAULT_PORT})"
+                    )
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -713,11 +771,15 @@ private fun RoomStatusCard(
                     FilledTonalButton(
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            val clip = android.content.ClipData.newPlainText("Tautan Dengarkan Bersama", inviteLink)
+                            val clip = android.content.ClipData.newPlainText(
+                                com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Listen Together Link", "Tautan Dengarkan Bersama"),
+                                inviteLink
+                            )
                             clipboard.setPrimaryClip(clip)
                             Toast.makeText(context, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show()
                         },
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.height(44.dp)
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.link),
@@ -731,11 +793,15 @@ private fun RoomStatusCard(
                     FilledTonalButton(
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            val clip = android.content.ClipData.newPlainText("Kode Ruang", roomCode)
+                            val clip = android.content.ClipData.newPlainText(
+                                com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Room Code", "Kode Ruang"),
+                                roomCode
+                            )
                             clipboard.setPrimaryClip(clip)
                             Toast.makeText(context, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show()
                         },
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.height(44.dp)
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.content_copy),
@@ -1061,7 +1127,7 @@ private fun JoinCreateRoomSection(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
         )
@@ -1069,8 +1135,8 @@ private fun JoinCreateRoomSection(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Username input
@@ -1094,7 +1160,7 @@ private fun JoinCreateRoomSection(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
@@ -1106,12 +1172,12 @@ private fun JoinCreateRoomSection(
                     .onFocusChanged { if (it.isFocused) onFieldFocused() }
             )
 
-            // Room code input
+            // Room code / host IP input
             OutlinedTextField(
                 value = roomCodeInput,
-                onValueChange = { if (it.length <= 8) onRoomCodeChange(it.uppercase()) },
-                label = { Text(stringResource(R.string.room_code)) },
-                placeholder = { Text(stringResource(R.string.enter_room_code)) },
+                onValueChange = { if (it.length <= 28) onRoomCodeChange(it) },
+                label = { Text(com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Room Code / Host IP", "Kode Ruang / IP Host")) },
+                placeholder = { Text(com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Code or Host IP (e.g., 192.168.1.15)", "Kode atau IP Host (cth: 192.168.1.15)")) },
                 leadingIcon = {
                     Icon(
                         painterResource(R.drawable.group),
@@ -1127,7 +1193,7 @@ private fun JoinCreateRoomSection(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
@@ -1218,10 +1284,11 @@ private fun JoinCreateRoomSection(
                 // Create Room button
                 Button(
                     onClick = onCreateRoom,
-                    modifier = Modifier.weight(1f),
-                    enabled = (usernameInput.trim().isNotBlank() || savedUsername.isNotBlank()) &&
-                            connectionState == ConnectionState.CONNECTED,
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    enabled = usernameInput.trim().isNotBlank() || savedUsername.isNotBlank(),
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary
                     )
@@ -1235,14 +1302,16 @@ private fun JoinCreateRoomSection(
                     Text(stringResource(R.string.create_room), fontWeight = FontWeight.SemiBold)
                 }
 
-                // Join Room button (visible when room code is complete)
-                AnimatedVisibility(visible = roomCodeInput.length == 8) {
+                // Join Room button (visible when room code / IP is entered)
+                AnimatedVisibility(visible = roomCodeInput.trim().length >= 4) {
                     Button(
                         onClick = onJoinRoom,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
                         enabled = (usernameInput.trim().isNotBlank() || savedUsername.isNotBlank()) &&
-                                connectionState == ConnectionState.CONNECTED,
-                        shape = RoundedCornerShape(16.dp),
+                                roomCodeInput.trim().isNotBlank(),
+                        shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.tertiary
                         )
@@ -1296,7 +1365,7 @@ private fun CollaborativePlaylistSection(
                 TextButton(
                     onClick = {
                         val name = playlistNameInput.trim().ifBlank {
-                            "Sesi Dengarkan Bersama"
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Listen Together Session", "Sesi Dengarkan Bersama")
                         }
                         onStartPlaylist(name)
                         showNameDialog = false
@@ -1320,7 +1389,7 @@ private fun CollaborativePlaylistSection(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         )
@@ -1366,8 +1435,10 @@ private fun CollaborativePlaylistSection(
             if (collabPlaylistName == null) {
                 Button(
                     onClick = { showNameDialog = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.add),
@@ -1425,13 +1496,13 @@ private fun CollaborativePlaylistSection(
                             }
                             IconButton(
                                 onClick = { onRemoveTrack(track.id) },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(40.dp)
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.close),
                                     contentDescription = stringResource(R.string.collab_playlist_remove_song),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -1489,7 +1560,7 @@ private fun SettingsLinkCard(onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         )
@@ -1571,7 +1642,7 @@ private fun UserActionDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onKick),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.errorContainer
             ) {
                 Row(
@@ -1606,7 +1677,7 @@ private fun UserActionDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onPermanentKick),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant
             ) {
                 Row(
@@ -1640,7 +1711,7 @@ private fun UserActionDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onTransferOwnership),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Row(
@@ -1666,6 +1737,78 @@ private fun UserActionDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscoveredRoomsCard(
+    rooms: List<com.ikyvortex.vortexmusic.listentogether.DiscoveredLanRoom>,
+    onJoinRoom: (com.ikyvortex.vortexmusic.listentogether.DiscoveredLanRoom) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.group),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Discovered Rooms on Wi-Fi / Hotspot", "Ruang Ditemukan di Wi-Fi / Hotspot"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            rooms.forEach { room ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${room.hostName}'s Room (${room.roomCode})",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "IP: ${room.hostAddress}:${room.port}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Button(
+                        onClick = { onJoinRoom(room) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Text(com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Join", "Gabung"))
                     }
                 }
             }

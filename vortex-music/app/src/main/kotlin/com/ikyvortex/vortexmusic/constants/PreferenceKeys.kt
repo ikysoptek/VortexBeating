@@ -949,3 +949,28 @@ val DynamicIslandHapticKey = booleanPreferencesKey("dynamicIslandHaptic")
 
 // ---- Performa ----
 val PerformanceModeKey = stringPreferencesKey("performanceMode")
+
+val CanvasArtEnabledKey = booleanPreferencesKey("canvasArtEnabled")
+
+val ActiveLauncherIconAliasKey = stringPreferencesKey("activeLauncherIconAlias")
+
+val SyncHomeLauncherIconKey = booleanPreferencesKey("syncHomeLauncherIcon")
+
+val DismissedUpdateVersionCodeKey = intPreferencesKey("dismissedUpdateVersionCode")
+
+enum class MusicProvider {
+    YOUTUBE_MUSIC,
+    SPOTIFY,
+    BOTH,
+}
+
+val ProviderRegistryJsonKey = stringPreferencesKey("providerRegistryJson")
+val SpotifySyncKey = booleanPreferencesKey("spotifySync")
+val SpotifyAccessTokenKey = stringPreferencesKey("spotifyAccessToken")
+val SpotifyClientTokenKey = stringPreferencesKey("spotifyClientToken")
+val SpotifyCookieKey = stringPreferencesKey("spotifyCookie")
+val SpotifyTokenExpiryKey = longPreferencesKey("spotifyTokenExpiry")
+val SpotifyAccountNameKey = stringPreferencesKey("spotifyAccountName")
+val SpotifyAccountEmailKey = stringPreferencesKey("spotifyAccountEmail")
+val SpotifyAccountIdKey = stringPreferencesKey("spotifyAccountId")
+val SpotifyAccountImageKey = stringPreferencesKey("spotifyAccountImage")

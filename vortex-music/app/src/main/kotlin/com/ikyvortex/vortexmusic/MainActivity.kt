@@ -678,10 +678,11 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     val shouldAnnounce = com.ikyvortex.vortexmusic.ui.theme.styled.ThemeStateManager.ensureMigrated(this@MainActivity)
                     if (shouldAnnounce) {
-                        snackbarHostState.showSnackbar("Tema baru tersedia di menu Tampilan!")
                         com.ikyvortex.vortexmusic.ui.theme.styled.ThemeStateManager.markAnnouncementShown(this@MainActivity)
                     }
                 }
+                var styledEffectRoute by remember { mutableStateOf<String?>(null) }
+                var styledEffectPlayerExpanded by remember { mutableStateOf(false) }
                 val isPlaybackPlaying by (playerConnection?.isPlaying ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsState()
                 com.ikyvortex.vortexmusic.ui.theme.styled.ThemeEffectHost(
                     theme = activeStyledTheme,
@@ -692,8 +693,8 @@ class MainActivity : ComponentActivity() {
                     onlyWhenMusicPlaying = styledEffectMusicOnly,
                     beatReactEnabled = styledEffectBeatReact,
                     pauseOnBatterySaver = styledEffectPauseBattery,
-                    currentRoute = navBackStackEntry?.destination?.route,
-                    isPlayerExpanded = (playerBottomSheetState.progress > 0.08f || playerBottomSheetState.isExpanded),
+                    currentRoute = styledEffectRoute,
+                    isPlayerExpanded = styledEffectPlayerExpanded,
                     hasBlockingModal = false,
                     isMusicPlaying = isPlaybackPlaying,
                     beatPulseProvider = {
@@ -724,6 +725,9 @@ class MainActivity : ComponentActivity() {
                 val homeViewModel: HomeViewModel = hiltViewModel()
                 val accountImageUrl by homeViewModel.accountImageUrl.collectAsState()
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
+                LaunchedEffect(navBackStackEntry?.destination?.route) {
+                    styledEffectRoute = navBackStackEntry?.destination?.route
+                }
                 val (previousTab, setPreviousTab) = rememberSaveable { mutableStateOf("home") }
 
                 // Voice command system
@@ -883,6 +887,14 @@ class MainActivity : ComponentActivity() {
                         MiniPlayerHeight,
                     expandedBound = maxHeight,
                 )
+                val isPlayerExpandedForStyledEffect by remember(playerBottomSheetState) {
+                    androidx.compose.runtime.derivedStateOf {
+                        playerBottomSheetState.progress > 0.08f || playerBottomSheetState.isExpanded
+                    }
+                }
+                LaunchedEffect(isPlayerExpandedForStyledEffect) {
+                    styledEffectPlayerExpanded = isPlayerExpandedForStyledEffect
+                }
 
                 val playerAwareWindowInsets = remember(
                     bottomInset,

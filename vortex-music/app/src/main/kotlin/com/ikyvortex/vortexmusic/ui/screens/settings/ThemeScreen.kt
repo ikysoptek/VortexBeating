@@ -2497,7 +2497,7 @@ private fun StyledThemeEffectControlsCard(
                             text = when (spd) {
                                 EffectSpeed.SLOW -> "Pelan"
                                 EffectSpeed.NORMAL -> "Normal"
-                                EffectSpeed.FAST -> "Cepat"
+                                EffectSpeed.BRISK -> "Cepat"
                             },
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,

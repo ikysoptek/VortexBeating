@@ -596,6 +596,40 @@ class MainActivity : ComponentActivity() {
             com.ikyvortex.vortexmusic.constants.AppVisualStyleKey,
             defaultValue = com.ikyvortex.vortexmusic.constants.AppVisualStyle.LIQUID_GLASS
         )
+        val (styledThemeId, _) = rememberPreference(
+            com.ikyvortex.vortexmusic.constants.StyledThemeIdKey,
+            defaultValue = com.ikyvortex.vortexmusic.ui.theme.styled.ThemeCatalog.DEFAULT_THEME_ID
+        )
+        val (styledThemeEffectEnabled, _) = rememberPreference(
+            com.ikyvortex.vortexmusic.constants.StyledThemeEffectEnabledKey,
+            defaultValue = false
+        )
+        val (styledEffectIntensityStr, _) = rememberPreference(
+            com.ikyvortex.vortexmusic.constants.StyledThemeEffectIntensityKey,
+            defaultValue = "MEDIUM"
+        )
+        val (styledEffectSpeedStr, _) = rememberPreference(
+            com.ikyvortex.vortexmusic.constants.StyledThemeEffectSpeedKey,
+            defaultValue = "NORMAL"
+        )
+        val (styledEffectMusicOnly, _) = rememberPreference(
+            com.ikyvortex.vortexmusic.constants.StyledThemeEffectMusicOnlyKey,
+            defaultValue = false
+        )
+        val (styledEffectPauseBattery, _) = rememberPreference(
+            com.ikyvortex.vortexmusic.constants.StyledThemeEffectPauseBatteryKey,
+            defaultValue = true
+        )
+        val (styledEffectBeatReact, _) = rememberPreference(
+            com.ikyvortex.vortexmusic.constants.StyledThemeEffectBeatReactKey,
+            defaultValue = false
+        )
+        val activeStyledTheme = remember(styledThemeId) {
+            com.ikyvortex.vortexmusic.ui.theme.styled.ThemeCatalog.findById(styledThemeId)
+        }
+        val effectiveDarkTheme = remember(activeStyledTheme, useDarkTheme) {
+            activeStyledTheme.resolveUseDark(systemIsDark = useDarkTheme, userPrefDark = useDarkTheme)
+        }
 
         // Gerbang Wajib Login (Google native). Sesi lama tanpa provider Google dianggap belum login.
         val initialVortexLogin = remember { dataStore.get(VortexLoggedInKey, false) }
@@ -605,13 +639,15 @@ class MainActivity : ComponentActivity() {
         val isVortexLoggedIn = vortexLoginFlag && vortexProvider == AUTH_PROVIDER_GOOGLE_NATIVE
 
         AuraMusicTheme(
-            darkTheme = useDarkTheme,
+            darkTheme = effectiveDarkTheme,
             pureBlack = pureBlack,
             themeColor = themeColor,
             selectedFont = selectedFont,
             fontScale = fontScale,
             fontBoldness = fontBoldness,
             visualStyle = appVisualStyle.name,
+            styledThemeId = activeStyledTheme.id,
+            styledThemeEffectEnabled = styledThemeEffectEnabled,
         ) {
             if (!isVortexLoggedIn) {
                 val gateNavController = rememberNavController()
@@ -628,8 +664,44 @@ class MainActivity : ComponentActivity() {
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
             ) {
-                com.ikyvortex.vortexmusic.ui.utils.GlassmorphicAmbientBackdrop(
-                    isDark = useDarkTheme
+                if (activeStyledTheme.id == com.ikyvortex.vortexmusic.ui.theme.styled.ThemeCatalog.LEGACY_THEME_ID) {
+                    com.ikyvortex.vortexmusic.ui.utils.GlassmorphicAmbientBackdrop(
+                        isDark = effectiveDarkTheme
+                    )
+                } else {
+                    com.ikyvortex.vortexmusic.ui.theme.styled.ThemeBackdropLayer(
+                        theme = activeStyledTheme,
+                        isDark = effectiveDarkTheme,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                LaunchedEffect(Unit) {
+                    val shouldAnnounce = com.ikyvortex.vortexmusic.ui.theme.styled.ThemeStateManager.ensureMigrated(this@MainActivity)
+                    if (shouldAnnounce) {
+                        snackbarHostState.showSnackbar("Tema baru tersedia di menu Tampilan!")
+                        com.ikyvortex.vortexmusic.ui.theme.styled.ThemeStateManager.markAnnouncementShown(this@MainActivity)
+                    }
+                }
+                val isPlaybackPlaying by (playerConnection?.isPlaying ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsState()
+                com.ikyvortex.vortexmusic.ui.theme.styled.ThemeEffectHost(
+                    theme = activeStyledTheme,
+                    isDark = effectiveDarkTheme,
+                    effectEnabled = styledThemeEffectEnabled,
+                    intensity = com.ikyvortex.vortexmusic.ui.theme.styled.EffectIntensity.fromPref(styledEffectIntensityStr),
+                    speed = com.ikyvortex.vortexmusic.ui.theme.styled.EffectSpeed.fromPref(styledEffectSpeedStr),
+                    onlyWhenMusicPlaying = styledEffectMusicOnly,
+                    beatReactEnabled = styledEffectBeatReact,
+                    pauseOnBatterySaver = styledEffectPauseBattery,
+                    currentRoute = navBackStackEntry?.destination?.route,
+                    isPlayerExpanded = (playerBottomSheetState.progress > 0.08f || playerBottomSheetState.isExpanded),
+                    hasBlockingModal = false,
+                    isMusicPlaying = isPlaybackPlaying,
+                    beatPulseProvider = {
+                        val posMs = playerConnection?.player?.currentPosition ?: 0L
+                        val beatFrac = ((posMs % 500L).toFloat() / 500f)
+                        (1f - beatFrac).coerceIn(0f, 1f)
+                    },
+                    modifier = Modifier.fillMaxSize()
                 )
                 val focusManager = LocalFocusManager.current
                 val density = LocalDensity.current

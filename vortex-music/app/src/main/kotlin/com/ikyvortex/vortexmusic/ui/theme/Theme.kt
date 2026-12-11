@@ -65,6 +65,8 @@ fun TextStyle.tabularNumbers(): TextStyle = copy(fontFeatureSettings = "tnum")
  *   warm paper/carbon surfaces, and crisp architectural hairline borders.
  */
 val LocalAppVisualStyle = staticCompositionLocalOf { "LIQUID_GLASS" }
+val LocalActiveStyledTheme = staticCompositionLocalOf { com.ikyvortex.vortexmusic.ui.theme.styled.ThemeCatalog.StarRail }
+val LocalStyledThemeEffectEnabled = staticCompositionLocalOf { false }
 
 /** True jika tema "SOFT" aktif (struktur layout mengikuti Editorial, warna & garis versi Soft). */
 val LocalSoftTheme = staticCompositionLocalOf { false }
@@ -85,8 +87,15 @@ fun VortexMusicTheme(
     fontScale: Float = 1f,
     fontBoldness: Float = 0f,
     visualStyle: String = "LIQUID_GLASS",
+    styledThemeId: String = com.ikyvortex.vortexmusic.ui.theme.styled.ThemeCatalog.DEFAULT_THEME_ID,
+    styledThemeEffectEnabled: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val activeStyledTheme = remember(styledThemeId) {
+        com.ikyvortex.vortexmusic.ui.theme.styled.ThemeCatalog.findById(styledThemeId)
+    }
+    val isLegacyStyledTheme = activeStyledTheme.id == com.ikyvortex.vortexmusic.ui.theme.styled.ThemeCatalog.LEGACY_THEME_ID
+
     val animatedSeedColor by animateColorAsState(
         targetValue = themeColor,
         animationSpec = tween(durationMillis = 380),
@@ -363,8 +372,16 @@ fun VortexMusicTheme(
         LocalAppVisualStyle provides (if (isSoft) "EDITORIAL" else visualStyle),
         LocalSoftTheme provides isSoft
     ) {
-        MaterialTheme(
-            colorScheme = colorScheme,
+        val effectiveStyledColorScheme = remember(activeStyledTheme, isLegacyStyledTheme, darkTheme, colorScheme) {
+        if (isLegacyStyledTheme) {
+            colorScheme
+        } else {
+            activeStyledTheme.resolvePalette(darkTheme).toMaterialColorScheme().enforceWcagContrast()
+        }
+    }
+
+    MaterialTheme(
+        colorScheme = effectiveStyledColorScheme,
             typography = typography,
             shapes = VortexShapes,
             content = content
@@ -462,6 +479,8 @@ fun AuraMusicTheme(
     fontScale: Float = 1f,
     fontBoldness: Float = 0f,
     visualStyle: String = "LIQUID_GLASS",
+    styledThemeId: String = com.ikyvortex.vortexmusic.ui.theme.styled.ThemeCatalog.DEFAULT_THEME_ID,
+    styledThemeEffectEnabled: Boolean = false,
     content: @Composable () -> Unit,
 ) = VortexMusicTheme(
     darkTheme = darkTheme,
@@ -471,6 +490,8 @@ fun AuraMusicTheme(
     fontScale = fontScale,
     fontBoldness = fontBoldness,
     visualStyle = visualStyle,
+        styledThemeId = styledThemeId,
+        styledThemeEffectEnabled = styledThemeEffectEnabled,
     content = content
 )
 

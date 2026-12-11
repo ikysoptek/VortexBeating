@@ -150,6 +150,24 @@ fun ThemeScreen(
         com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.MONOCHROME_WHITE
     )
     val (dynamicTheme, onDynamicThemeChange) = rememberPreference(DynamicThemeKey, defaultValue = false)
+    val themeCoroutineScope = rememberCoroutineScope()
+    val (styledThemeId, onStyledThemeIdChange) = rememberPreference(StyledThemeIdKey, defaultValue = ThemeCatalog.DEFAULT_THEME_ID)
+    val (styledEffectEnabled, onStyledEffectEnabledChange) = rememberPreference(StyledThemeEffectEnabledKey, defaultValue = false)
+    val (styledEffectIntensityStr, onStyledEffectIntensityChange) = rememberPreference(StyledThemeEffectIntensityKey, defaultValue = EffectIntensity.MEDIUM.name)
+    val (styledEffectSpeedStr, onStyledEffectSpeedChange) = rememberPreference(StyledThemeEffectSpeedKey, defaultValue = EffectSpeed.NORMAL.name)
+    val (styledEffectMusicOnly, onStyledEffectMusicOnlyChange) = rememberPreference(StyledThemeEffectMusicOnlyKey, defaultValue = false)
+    val (styledEffectPauseBattery, onStyledEffectPauseBatteryChange) = rememberPreference(StyledThemeEffectPauseBatteryKey, defaultValue = true)
+    val (styledEffectBeatReact, onStyledEffectBeatReactChange) = rememberPreference(StyledThemeEffectBeatReactKey, defaultValue = false)
+    val activeStyledTheme = remember(styledThemeId) { ThemeCatalog.findById(styledThemeId) }
+    val activeEffectIntensity = remember(styledEffectIntensityStr) { EffectIntensity.fromPref(styledEffectIntensityStr) }
+    val activeEffectSpeed = remember(styledEffectSpeedStr) { EffectSpeed.fromPref(styledEffectSpeedStr) }
+    var previewModalStyledTheme by remember { mutableStateOf<ThemeSpec?>(null) }
+    val onSelectStyledTheme: (ThemeSpec) -> Unit = { spec ->
+        onStyledThemeIdChange(spec.id)
+        themeCoroutineScope.launch {
+            ThemeStateManager.selectTheme(context, spec.id)
+        }
+    }
 
     val isDarkSelected = darkMode != DarkMode.OFF
 
@@ -297,7 +315,81 @@ fun ThemeScreen(
                 ) {
                     Unit /* dipindah ke Theme Logo */
 
-                    VisualStyleSelectorCard(
+                    ActiveStyledThemeBannerCard(
+                        activeTheme = activeStyledTheme,
+                        visualStyleTitle = visualStyle.title,
+                        effectEnabled = styledEffectEnabled,
+                        onPreviewClick = {
+                            if (activeStyledTheme.supportsEffect()) {
+                                previewModalStyledTheme = activeStyledTheme
+                            }
+                        }
+                    )
+
+                    StyledThemeGallerySection(
+                        themes = ThemeCatalog.allThemes,
+                        activeThemeId = activeStyledTheme.id,
+                        columns = if (isLandscape) 3 else 2,
+                        userPrefDark = isDarkSelected,
+                        effectEnabled = styledEffectEnabled,
+                        onSelectTheme = onSelectStyledTheme,
+                        onPreviewEffect = { spec -> previewModalStyledTheme = spec }
+                    )
+
+                    StyledThemeEffectControlsCard(
+                        activeTheme = activeStyledTheme,
+                        effectEnabled = styledEffectEnabled,
+                        onEffectEnabledChange = onStyledEffectEnabledChange,
+                        intensity = activeEffectIntensity,
+                        onIntensityChange = { onStyledEffectIntensityChange(it.name) },
+                        speed = activeEffectSpeed,
+                        onSpeedChange = { onStyledEffectSpeedChange(it.name) },
+                        musicOnly = styledEffectMusicOnly,
+                        onMusicOnlyChange = onStyledEffectMusicOnlyChange,
+                        pauseBattery = styledEffectPauseBattery,
+                        onPauseBatteryChange = onStyledEffectPauseBatteryChange,
+                        beatReact = styledEffectBeatReact,
+                        onBeatReactChange = onStyledEffectBeatReactChange
+                    )
+
+                    ActiveStyledThemeBannerCard(
+                    activeTheme = activeStyledTheme,
+                    visualStyleTitle = visualStyle.title,
+                    effectEnabled = styledEffectEnabled,
+                    onPreviewClick = {
+                        if (activeStyledTheme.supportsEffect()) {
+                            previewModalStyledTheme = activeStyledTheme
+                        }
+                    }
+                )
+
+                StyledThemeGallerySection(
+                    themes = ThemeCatalog.allThemes,
+                    activeThemeId = activeStyledTheme.id,
+                    columns = if (isLandscape) 3 else 2,
+                    userPrefDark = isDarkSelected,
+                    effectEnabled = styledEffectEnabled,
+                    onSelectTheme = onSelectStyledTheme,
+                    onPreviewEffect = { spec -> previewModalStyledTheme = spec }
+                )
+
+                StyledThemeEffectControlsCard(
+                    activeTheme = activeStyledTheme,
+                    effectEnabled = styledEffectEnabled,
+                    onEffectEnabledChange = onStyledEffectEnabledChange,
+                    intensity = activeEffectIntensity,
+                    onIntensityChange = { onStyledEffectIntensityChange(it.name) },
+                    speed = activeEffectSpeed,
+                    onSpeedChange = { onStyledEffectSpeedChange(it.name) },
+                    musicOnly = styledEffectMusicOnly,
+                    onMusicOnlyChange = onStyledEffectMusicOnlyChange,
+                    pauseBattery = styledEffectPauseBattery,
+                    onPauseBatteryChange = onStyledEffectPauseBatteryChange,
+                    beatReact = styledEffectBeatReact,
+                    onBeatReactChange = onStyledEffectBeatReactChange
+                )
+
+                VisualStyleSelectorCard(
                         selectedStyle = visualStyle,
                         onSelectStyle = selectVisualStyle
                     )
@@ -387,6 +479,19 @@ fun ThemeScreen(
                     thumbnailUrl = mediaMetadata?.thumbnailUrl
                 )
             }
+        }
+
+        previewModalStyledTheme?.let { modalSpec ->
+            StyledThemeEffectPreviewDialog(
+                spec = modalSpec,
+                userPrefDark = isDarkSelected,
+                onDismiss = { previewModalStyledTheme = null },
+                onApply = {
+                    onSelectStyledTheme(modalSpec)
+                    onStyledEffectEnabledChange(true)
+                    previewModalStyledTheme = null
+                }
+            )
         }
     }
 }
@@ -1901,3 +2006,573 @@ private fun LiquidGlassWidgetShowcaseCard(
     }
 }
 
+
+
+@Composable
+private fun VortexVinylRingBadge(
+    ringAccent: Color,
+    size: androidx.compose.ui.unit.Dp = 50.dp,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val radius = this.size.minDimension / 2f
+            val center = Offset(this.size.width / 2f, this.size.height / 2f)
+            // Piringan hitam vinyl bertekstur alur mikro
+            drawCircle(
+                color = Color(0xFF0A0B0F),
+                radius = radius,
+                center = center,
+            )
+            // Cincin luar metalik & aksen tema aktif
+            drawCircle(
+                color = ringAccent.copy(alpha = 0.72f),
+                radius = radius - 1.2.dp.toPx(),
+                center = center,
+                style = Stroke(width = 1.6.dp.toPx()),
+            )
+            // Alur piringan hitam (vinyl grooves)
+            listOf(0.84f, 0.74f, 0.64f).forEach { ratio ->
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.14f),
+                    radius = radius * ratio,
+                    center = center,
+                    style = Stroke(width = 0.7.dp.toPx()),
+                )
+            }
+        }
+        VortexGlassLogoBadge(
+            badgeSize = size * 0.56f,
+            cornerRadius = size * 0.28f,
+        )
+    }
+}
+
+@Composable
+private fun ActiveStyledThemeBannerCard(
+    activeTheme: ThemeSpec,
+    visualStyleTitle: String,
+    effectEnabled: Boolean,
+    onPreviewClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val surfaceContrast = remember(scheme.onSurface, scheme.surface) {
+        contrastRatio(scheme.onSurface, scheme.surface)
+    }
+    val ringAccent = Color(activeTheme.accentPreviewHex)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .frostedGlassSurface(shape = RoundedCornerShape(24.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                VortexVinylRingBadge(
+                    ringAccent = ringAccent,
+                    size = 48.dp,
+                )
+                Column {
+                    Text(
+                        text = activeTheme.nameId,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = activeTheme.taglineId,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = scheme.primaryContainer,
+            ) {
+                Text(
+                    text = "WCAG ${"%.1f".format(surfaceContrast)}:1 ✓",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = scheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "$visualStyleTitle • ${
+                    when {
+                        !activeTheme.supportsEffect() -> "Palet statis"
+                        effectEnabled -> "Efek partikel aktif"
+                        else -> "Efek mati (warna saja)"
+                    }
+                }",
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.primary,
+            )
+
+            if (activeTheme.supportsEffect()) {
+                TextButton(
+                    onClick = onPreviewClick,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "Lihat Efek",
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StyledThemeGallerySection(
+    themes: List<ThemeSpec>,
+    activeThemeId: String,
+    columns: Int,
+    userPrefDark: Boolean,
+    effectEnabled: Boolean,
+    onSelectTheme: (ThemeSpec) -> Unit,
+    onPreviewEffect: (ThemeSpec) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .frostedGlassSurface(shape = RoundedCornerShape(24.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "Galeri Tema Bergaya (${themes.size} Tema)",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Preset atmosfer lengkap dengan piringan vinyl Vortex Music & partikel latar opsional.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        val rows = themes.chunked(columns)
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                rowItems.forEach { spec ->
+                    val isSelected = spec.id == activeThemeId
+                    val animateMiniCard = isSelected && effectEnabled && spec.supportsEffect()
+                    StyledThemeGalleryCard(
+                        spec = spec,
+                        isSelected = isSelected,
+                        userPrefDark = userPrefDark,
+                        animateMiniPreview = animateMiniCard,
+                        onSelect = { onSelectTheme(spec) },
+                        onPreviewEffect = { onPreviewEffect(spec) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                repeat(columns - rowItems.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StyledThemeGalleryCard(
+    spec: ThemeSpec,
+    isSelected: Boolean,
+    userPrefDark: Boolean,
+    animateMiniPreview: Boolean,
+    onSelect: () -> Unit,
+    onPreviewEffect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val systemDark = isSystemInDarkTheme()
+    val cardIsDark = spec.resolveUseDark(systemDark, userPrefDark)
+    val palette = spec.resolvePalette(cardIsDark)
+    val accent = Color(spec.accentPreviewHex)
+    val cardScheme = remember(spec.id, cardIsDark) {
+        palette.toMaterialColorScheme()
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(
+            width = if (isSelected) 2.dp else 0.9.dp,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        ),
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onSelect)
+            .testTag("theme_card_${spec.id}"),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(84.dp)
+                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)),
+            ) {
+                ThemeBackdropLayer(
+                    theme = spec,
+                    isDark = cardIsDark,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                if (animateMiniPreview) {
+                    ThemeEffectCanvas(
+                        theme = spec,
+                        isDark = cardIsDark,
+                        intensity = EffectIntensity.LOW,
+                        speed = EffectSpeed.SLOW,
+                        isRunning = true,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val badgeLabel = when {
+                            isSelected -> "Dipakai"
+                            spec.id == ThemeCatalog.DEFAULT_THEME_ID -> "Bawaan"
+                            else -> when (spec.appearanceMode) {
+                                ThemeAppearanceMode.FIXED_DARK -> "Gelap"
+                                ThemeAppearanceMode.FIXED_LIGHT -> "Terang"
+                                ThemeAppearanceMode.FOLLOW_SYSTEM -> if (cardIsDark) "Gelap" else "Terang"
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = cardScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                        ) {
+                            Text(
+                                text = badgeLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                color = cardScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+
+                        VortexVinylRingBadge(
+                            ringAccent = accent,
+                            size = 24.dp,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(cardScheme.surfaceContainer.copy(alpha = 0.78f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Vortex",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = cardScheme.onSurface,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .height(8.dp)
+                                .width(28.dp)
+                                .clip(CircleShape)
+                                .background(cardScheme.primary),
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = spec.nameId,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = spec.taglineId,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    minLines = 2,
+                )
+
+                if (spec.supportsEffect()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(
+                            onClick = onPreviewEffect,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.height(30.dp),
+                        ) {
+                            Text(
+                                text = "Lihat efek",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                } else {
+                    Spacer(modifier = Modifier.height(30.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StyledThemeEffectControlsCard(
+    activeTheme: ThemeSpec,
+    effectEnabled: Boolean,
+    onEffectEnabledChange: (Boolean) -> Unit,
+    intensity: EffectIntensity,
+    onIntensityChange: (EffectIntensity) -> Unit,
+    speed: EffectSpeed,
+    onSpeedChange: (EffectSpeed) -> Unit,
+    musicOnly: Boolean,
+    onMusicOnlyChange: (Boolean) -> Unit,
+    pauseBattery: Boolean,
+    onPauseBatteryChange: (Boolean) -> Unit,
+    beatReact: Boolean,
+    onBeatReactChange: (Boolean) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .frostedGlassSurface(shape = RoundedCornerShape(22.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = activeTheme.supportsEffect()) {
+                    onEffectEnabledChange(!effectEnabled)
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Efek Partikel Tema",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = if (activeTheme.supportsEffect()) {
+                        "Partikel animasi di latar belakang (nonaktif secara bawaan)."
+                    } else {
+                        "Tema ${activeTheme.nameId} menggunakan palet statis tanpa partikel."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = effectEnabled && activeTheme.supportsEffect(),
+                enabled = activeTheme.supportsEffect(),
+                onCheckedChange = onEffectEnabledChange,
+                modifier = Modifier.testTag("theme_effect_master_switch"),
+            )
+        }
+
+        if (activeTheme.supportsEffect() && effectEnabled) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EffectIntensity.entries.forEach { level ->
+                    val selected = level == intensity
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onIntensityChange(level) },
+                    ) {
+                        Text(
+                            text = when (level) {
+                                EffectIntensity.LOW -> "Ringan"
+                                EffectIntensity.MEDIUM -> "Sedang"
+                                EffectIntensity.HIGH -> "Tinggi"
+                            },
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EffectSpeed.entries.forEach { spd ->
+                    val selected = spd == speed
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSpeedChange(spd) },
+                    ) {
+                        Text(
+                            text = when (spd) {
+                                EffectSpeed.SLOW -> "Pelan"
+                                EffectSpeed.NORMAL -> "Normal"
+                                EffectSpeed.FAST -> "Cepat"
+                            },
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onMusicOnlyChange(!musicOnly) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Hanya saat musik diputar", style = MaterialTheme.typography.bodyMedium)
+                Switch(checked = musicOnly, onCheckedChange = onMusicOnlyChange)
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onPauseBatteryChange(!pauseBattery) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Jeda saat hemat baterai", style = MaterialTheme.typography.bodyMedium)
+                Switch(checked = pauseBattery, onCheckedChange = onPauseBatteryChange)
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onBeatReactChange(!beatReact) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Reaksi ketukan musik (Beat React)", style = MaterialTheme.typography.bodyMedium)
+                Switch(checked = beatReact, onCheckedChange = onBeatReactChange)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StyledThemeEffectPreviewDialog(
+    spec: ThemeSpec,
+    userPrefDark: Boolean,
+    onDismiss: () -> Unit,
+    onApply: () -> Unit,
+) {
+    val systemDark = isSystemInDarkTheme()
+    val previewDark = spec.resolveUseDark(systemDark, userPrefDark)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(spec.nameId, fontWeight = FontWeight.ExtraBold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .clip(RoundedCornerShape(18.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ThemeBackdropLayer(
+                        theme = spec,
+                        isDark = previewDark,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    ThemeEffectCanvas(
+                        theme = spec,
+                        isDark = previewDark,
+                        intensity = EffectIntensity.HIGH,
+                        speed = EffectSpeed.NORMAL,
+                        isRunning = true,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    VortexVinylRingBadge(
+                        ringAccent = Color(spec.accentPreviewHex),
+                        size = 64.dp,
+                    )
+                }
+                Text(
+                    text = spec.taglineId,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onApply) {
+                Text("Terapkan & Aktifkan Efek", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Tutup")
+            }
+        },
+    )
+}

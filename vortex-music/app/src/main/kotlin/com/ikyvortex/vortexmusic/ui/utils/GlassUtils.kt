@@ -678,6 +678,7 @@ fun editorialPillContentColor(
     }
 }
 
+@Composable
 fun Modifier.reactBitsGlassSurface(
     cornerRadiusDp: Dp = 26.dp,
     borderWidth: Dp = 1.1.dp,

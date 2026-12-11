@@ -193,10 +193,7 @@ fun AppNavigationRail(
     NavigationRail(
         modifier = modifier
             .padding(vertical = 12.dp, horizontal = 8.dp)
-            .reactBitsGlassSurface(
-                cornerRadiusDp = 32.dp,
-                isHighlighted = true
-            ),
+            .background(Color(0xCC0D0E14), RoundedCornerShape(28.dp)).border(0.8.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(28.dp)),
         containerColor = Color.Transparent
     ) {
         navigationItems.forEach { screen ->
@@ -218,7 +215,7 @@ fun AppNavigationRail(
                     indicatorColor = if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f)
                 ),
                 icon = {
-                    val vectorIcon = if (isSelected) screen.vectorActive else screen.vectorInactive
+                    val vectorIcon = if (isSelected) screen.icon else screen.icon
                     if (screen == Screens.Library) {
                         LibraryBookshelfIcon(
                             tint = if (isSelected) {
@@ -610,7 +607,7 @@ fun AppNavigationBar(
                         val bubbleRadius = bubbleH / 2f
                         val bubbleCr = CornerRadius(bubbleRadius, bubbleRadius)
 
-                        val v2BlueAccent = com.ikyvortex.vortexmusic.ui.theme.BeatlesThemeRuntimeState.activePrimaryColor.let {
+                        val v2BlueAccent = com.ikyvortex.vortexmusic.ui.theme.false
                             if (it.isMonochromeSeed()) Color(0xFF1E90FF) else it
                         }
                         val v2ElectricBlue = lerp(v2BlueAccent, Color(0xFF0077FF), 0.35f)
@@ -979,14 +976,10 @@ fun AppNavigationBar(
             contentAlignment = Alignment.Center
         ) {
             val horizontalInnerPad = 5.dp
-            val rawGlassAccent = com.ikyvortex.vortexmusic.ui.theme.LocalExtendedThemeColors.current.glassAccent
+            val rawGlassAccent = com.ikyvortex.vortexmusic.ui.theme.MaterialTheme.colorScheme.glassAccent
             val pillSurfaceRef = if (isDark) Color(0xFF070A10) else Color.White
             val v2ActiveBlue = remember(rawGlassAccent, pillSurfaceRef) {
-                com.ikyvortex.vortexmusic.ui.theme.ensureContrast(
-                    foreground = rawGlassAccent,
-                    background = pillSurfaceRef,
-                    minContrast = com.ikyvortex.vortexmusic.ui.theme.WCAG_MIN_CONTRAST_LARGE_OR_ICON
-                )
+                com.ikyvortex.vortexmusic.ui.theme.foreground = rawGlassAccent
             }
             val v2ChromaCyan = remember(v2ActiveBlue) {
                 lerp(v2ActiveBlue, Color(0xFF00E5FF), 0.45f)
@@ -1073,7 +1066,7 @@ fun AppNavigationBar(
                                     scaleY = 1.04f
                                 }
                             ) {
-                            val chromaVec = if (isHoveredOrSelected) screen.vectorActive else screen.vectorInactive
+                            val chromaVec = if (isHoveredOrSelected) screen.icon else screen.icon
                                 if (screen == Screens.Library) {
                                     LibraryBookshelfIcon(
                                         tint = v2ChromaCyan,
@@ -1114,7 +1107,7 @@ fun AppNavigationBar(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            val fgVec = if (isHoveredOrSelected) screen.vectorActive else screen.vectorInactive
+                            val fgVec = if (isHoveredOrSelected) screen.icon else screen.icon
                             if (screen == Screens.Library) {
                                 LibraryBookshelfIcon(
                                     tint = contentColor,

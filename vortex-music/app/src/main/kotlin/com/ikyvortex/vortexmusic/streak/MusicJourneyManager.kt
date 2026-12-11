@@ -323,6 +323,7 @@ object MusicJourneyManager {
             level = if (isDev) DEV_MAX_LEVEL else base.level,
         )
         _state.value = synced
+        DailyMissionManager.ensureInitialized(appContext, synced.levelSpec.level)
         loadOrCreateDailyMissions(appContext)
         persistState(appContext, synced)
         synced
@@ -348,6 +349,8 @@ object MusicJourneyManager {
             val addSeconds = (listenedMs / 1000L).coerceAtLeast(30L)
             val newTotalSeconds = current.totalListeningSeconds + addSeconds
             val newTotalSongs = current.totalSongsPlayed + 1
+            DailyMissionManager.onSongCompleted(appContext, songId, artist)
+            DailyMissionManager.onListeningSecondsTick(appContext, addSeconds, artist)
 
             val todayEpoch = LocalDate.now().toEpochDay()
             val updatedDailyList = current.dailyHistory.toMutableList()
@@ -518,6 +521,7 @@ object MusicJourneyManager {
     }
 
     fun resetAllToZero(context: Context) {
+        DailyMissionManager.resetAll(context.applicationContext, activeLevel = 1)
         val appContext = context.applicationContext
         scope.launch {
             val zeroState = MusicJourneyState()
@@ -1002,6 +1006,12 @@ object MusicJourneyManager {
     }
 
     fun recordDailyMissionProgress(context: Context, type: DailyMissionType, delta: Int = 1) {
+        when (type) {
+            DailyMissionType.LIKE_SONG -> DailyMissionManager.onSongLiked(context, "liked_${System.currentTimeMillis()}")
+            DailyMissionType.OPEN_LYRICS -> DailyMissionManager.onLyricsOpened(context, "lyrics_${System.currentTimeMillis()}")
+            DailyMissionType.VISIT_EXPLORE -> DailyMissionManager.onSearchPerformed(context, "explore_${System.currentTimeMillis()}")
+            else -> Unit
+        }
         val appContext = context.applicationContext
         scope.launch {
             if (!initialized.get()) {
@@ -1038,7 +1048,7 @@ object MusicJourneyManager {
         }
     }
 
-    private suspend fun grantMissionXp(appContext: Context, xpToAdd: Int) {
+    suspend fun grantMissionXp(appContext: Context, xpToAdd: Int) {
         val current = _state.value
         val newXp = current.xp + xpToAdd
         val newSpec = resolveLevelSpec(newXp, null)
@@ -1048,6 +1058,7 @@ object MusicJourneyManager {
         }
         _state.value = updated
         persistState(appContext, updated)
+        DailyMissionManager.syncActiveLevel(appContext, updated.levelSpec.level)
     }
 
 }

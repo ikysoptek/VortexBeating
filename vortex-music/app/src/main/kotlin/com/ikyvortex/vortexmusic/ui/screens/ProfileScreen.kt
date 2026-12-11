@@ -4,6 +4,13 @@
 
 package com.ikyvortex.vortexmusic.ui.screens
 
+import androidx.compose.ui.graphics.luminance
+import com.ikyvortex.vortexmusic.streak.DailyMissionManager
+import com.ikyvortex.vortexmusic.streak.DailyMissionMetric
+import com.ikyvortex.vortexmusic.streak.DailyMissionProgressItem
+import com.ikyvortex.vortexmusic.streak.DailyMissionUiState
+import com.ikyvortex.vortexmusic.ui.screens.Screens
+
 import android.content.Context
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
@@ -347,6 +354,11 @@ fun ProfileScreen(
     val effectiveStreakDays = streakState.currentStreak
     val levelSpec = journeyState.levelSpec
     val dailyMissionsState by MusicJourneyManager.dailyMissions.collectAsState()
+    val dailyMissionV2State by DailyMissionManager.state.collectAsState()
+    LaunchedEffect(levelSpec.level) {
+        DailyMissionManager.ensureInitialized(context, levelSpec.level)
+        DailyMissionManager.syncActiveLevel(context, levelSpec.level)
+    }
     val (periodSeconds, periodSongs) = remember(journeyState, selectedPeriod) {
         journeyState.summaryForPeriod(selectedPeriod)
     }
@@ -875,6 +887,38 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.height(14.dp))
 
             }
+            item(key = "profile_daily_missions_v2_card") {
+                DailyMissionsV2ProfileCard(
+                    missionState = dailyMissionV2State,
+                    levelSpec = levelSpec,
+                    cardBgBrush = cardBgBrush,
+                    cardBorderBrush = cardBorderBrush,
+                    onMissionClick = { item ->
+                        if (!item.isCompleted) {
+                            when (item.spec.metric) {
+                                DailyMissionMetric.SEARCH_MUSIC -> {
+                                    navController.navigate(Screens.Search.route)
+                                }
+                                DailyMissionMetric.VISIT_PLAYLIST,
+                                DailyMissionMetric.ADD_TO_PLAYLIST -> {
+                                    navController.navigate(Screens.Library.route)
+                                }
+                                else -> {
+                                    Toast.makeText(context, item.spec.description, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "Misi selesai! +${item.spec.rewardXp} XP sudah diterima hari ini",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
+                    onOpenAllLevels = { showLevelModal = true },
+                )
+            }
+
 
             item(key = "profile_records_row") {
                 val activeTier = StreakTier.fromStreak(effectiveStreakDays)
@@ -4051,4 +4095,250 @@ private fun DailyMissionsSectionCard(
             )
         }
     }
+}
+
+
+@Composable
+private fun DailyMissionsV2ProfileCard(
+    missionState: DailyMissionUiState,
+    levelSpec: com.ikyvortex.vortexmusic.streak.ListenerLevelSpec,
+    cardBgBrush: Brush,
+    cardBorderBrush: Brush,
+    onMissionClick: (DailyMissionProgressItem) -> Unit,
+    onOpenAllLevels: () -> Unit,
+) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val accent = com.ikyvortex.vortexmusic.ui.theme.LocalAppLogoTheme.current.primaryColor
+    val activeGreen = if (isDark) Color(0xFF86EFAC) else Color(0xFF15803D)
+    val badgeBg = if (isDark) Color(0xFF14532D).copy(alpha = 0.45f) else Color(0xFFDCFCE7)
+    val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
+    val textMuted = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+    val chipBg = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+    val itemBg = if (isDark) Color.White.copy(alpha = 0.045f) else Color.Black.copy(alpha = 0.035f)
+    val borderSubtle = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(cardBgBrush, RoundedCornerShape(20.dp))
+            .border(1.dp, cardBorderBrush, RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag("profile_daily_missions_card")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Misi Harian • Level ${levelSpec.level}",
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${levelSpec.title} • +${missionState.xpEarnedTodayFromMissions} XP hari ini",
+                        fontSize = 11.5.sp,
+                        color = textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (missionState.allClearBonusClaimed) badgeBg else chipBg)
+                        .border(
+                            0.75.dp,
+                            if (missionState.allClearBonusClaimed) activeGreen.copy(alpha = 0.5f) else borderSubtle,
+                            CircleShape
+                        )
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "${missionState.completedCount}/${missionState.totalCount}",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (missionState.allClearBonusClaimed) activeGreen else textPrimary,
+                        softWrap = false
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                missionState.items.forEach { item ->
+                    val completed = item.isCompleted
+                    val iconRes = missionV2MetricIconRes(item.spec.metric)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (completed) activeGreen.copy(alpha = if (isDark) 0.10f else 0.08f) else itemBg
+                            )
+                            .border(
+                                width = 0.75.dp,
+                                color = if (completed) activeGreen.copy(alpha = 0.42f) else borderSubtle,
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .clickable { onMissionClick(item) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(if (completed) badgeBg else chipBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(if (completed) R.drawable.check else iconRes),
+                                    contentDescription = null,
+                                    tint = if (completed) activeGreen else accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.spec.title,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = item.spec.description,
+                                    fontSize = 11.sp,
+                                    color = textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (completed) badgeBg else chipBg)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = if (completed) "✓ +${item.spec.rewardXp} XP" else "+${item.spec.rewardXp} XP",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (completed) activeGreen else textPrimary,
+                                    softWrap = false
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(6.dp)
+                                    .clip(CircleShape)
+                                    .background(chipBg)
+                            ) {
+                                if (item.progressFraction > 0f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(item.progressFraction)
+                                            .fillMaxHeight()
+                                            .clip(CircleShape)
+                                            .background(if (completed) activeGreen else accent)
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = "${item.clampedProgress}/${item.spec.target}",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (completed) activeGreen else textMuted,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (missionState.allClearBonusClaimed) badgeBg else chipBg)
+                    .border(
+                        0.75.dp,
+                        if (missionState.allClearBonusClaimed) activeGreen.copy(alpha = 0.45f) else borderSubtle,
+                        RoundedCornerShape(12.dp)
+                    )
+                    .clickable(onClick = onOpenAllLevels)
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.star),
+                        contentDescription = null,
+                        tint = if (missionState.allClearBonusClaimed) activeGreen else accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Bonus Semua Misi (+${missionState.allClearBonusXp} XP)",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (missionState.allClearBonusClaimed) activeGreen else textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = if (missionState.allClearBonusClaimed) "✓ Diterima" else "Cek Lv 1–10 >",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (missionState.allClearBonusClaimed) activeGreen else textMuted,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
+private fun missionV2MetricIconRes(metric: DailyMissionMetric): Int = when (metric) {
+    DailyMissionMetric.PLAY_SONGS,
+    DailyMissionMetric.DISTINCT_SONGS_TODAY -> R.drawable.music_note
+    DailyMissionMetric.LISTEN_MINUTES -> R.drawable.timer
+    DailyMissionMetric.DISTINCT_ARTISTS_TODAY,
+    DailyMissionMetric.VISIT_ARTIST -> R.drawable.artist
+    DailyMissionMetric.LIKE_SONG -> R.drawable.favorite
+    DailyMissionMetric.OPEN_LYRICS -> R.drawable.lyrics
+    DailyMissionMetric.SEARCH_MUSIC -> R.drawable.search
+    DailyMissionMetric.VISIT_PLAYLIST -> R.drawable.playlist_play
+    DailyMissionMetric.ADD_TO_PLAYLIST -> R.drawable.playlist_add
+    DailyMissionMetric.DOWNLOAD_SONG -> R.drawable.download
 }

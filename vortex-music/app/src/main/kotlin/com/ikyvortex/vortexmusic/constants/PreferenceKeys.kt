@@ -987,3 +987,6 @@ val StyledThemeEffectLowBatteryThresholdKey = intPreferencesKey("styledThemeEffe
 val StyledThemeEffectBeatReactKey = booleanPreferencesKey("styledThemeEffectBeatReact")
 val StyledThemeMigrationDoneKey = booleanPreferencesKey("styledThemeMigrationDone")
 val StyledThemeAnnouncementShownKey = booleanPreferencesKey("styledThemeAnnouncementShown")
+
+// Daily Missions 10-Level JSON
+val ProfileDailyMissionsJsonKey = stringPreferencesKey("profileDailyMissionsJson")

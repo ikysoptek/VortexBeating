@@ -727,6 +727,33 @@ class MainActivity : ComponentActivity() {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 LaunchedEffect(navBackStackEntry?.destination?.route) {
                     styledEffectRoute = navBackStackEntry?.destination?.route
+                    val missionRoute = navBackStackEntry?.destination?.route
+                    val missionArgs = navBackStackEntry?.arguments
+                    when (missionRoute) {
+                        "search/{query}" -> {
+                            val q = missionArgs?.getString("query").orEmpty().ifBlank { navBackStackEntry?.id.orEmpty() }
+                            com.ikyvortex.vortexmusic.streak.DailyMissionManager.onSearchPerformed(this@MainActivity, q)
+                        }
+                        "online_playlist/{playlistId}",
+                        "online_podcast/{playlistId}",
+                        "local_playlist/{playlistId}",
+                        "auto_playlist/{playlist}",
+                        "cache_playlist/{playlist}",
+                        "top_playlist/{top}" -> {
+                            val pid = missionArgs?.getString("playlistId")
+                                ?: missionArgs?.getString("playlist")
+                                ?: missionArgs?.getString("top")
+                                ?: navBackStackEntry?.id.orEmpty()
+                            com.ikyvortex.vortexmusic.streak.DailyMissionManager.onPlaylistVisited(
+                                context = this@MainActivity,
+                                playlistKey = "$missionRoute:$pid",
+                            )
+                        }
+                        "artist/{artistId}" -> {
+                            val aid = missionArgs?.getString("artistId").orEmpty().ifBlank { navBackStackEntry?.id.orEmpty() }
+                            com.ikyvortex.vortexmusic.streak.DailyMissionManager.onArtistVisited(this@MainActivity, aid)
+                        }
+                    }
                 }
                 val (previousTab, setPreviousTab) = rememberSaveable { mutableStateOf("home") }
 

@@ -994,7 +994,13 @@ private fun AppearanceSettingsContent(
                 title = { Text("Theme Logo") },
                 description = { Text("Ubah gaya ikon aplikasi Vortex Music di beranda HP") },
                 onClick = { navController.navigate("settings/logo_theme") }
-            )
+            ),
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.speed),
+                            title = { Text("Performa & Efek Visual") },
+                            description = { Text("Mode performa, grafik 9 efek, dan tes ponsel") },
+                            onClick = { navController.navigate("settings/performance") }
+                        ),
         )
     )
 }
@@ -1028,6 +1034,12 @@ private fun PlayerContentSettingsContent(
                 description = { Text(stringResource(R.string.player_audio_settings_desc)) },
                 onClick = { navController.navigate("settings/player") }
             ),
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.lyrics),
+                            title = { Text("Gaya Lirik") },
+                            description = { Text("Pratinjau live, susunan, ukuran, dan perilaku lirik") },
+                            onClick = { navController.navigate("settings/lyrics_style") }
+                        ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.linear_scale),
                 title = { Text(stringResource(R.string.crossfade)) },
@@ -1080,36 +1092,6 @@ private fun PrivacyStorageSettingsContent(
                 title = { Text(stringResource(R.string.storage)) },
                 description = { Text(stringResource(R.string.storage_settings_desc)) },
                 onClick = { navController.navigate("settings/storage") }
-            ),
-            Material3SettingsItem(
-                icon = painterResource(R.drawable.palette),
-                title = { Text("Tampilan") },
-                description = { Text("Mode terang/gelap, tema, dan ikon") },
-                onClick = { navController.navigate("settings/display") }
-            ),
-            Material3SettingsItem(
-                icon = painterResource(R.drawable.storage),
-                title = { Text("Data") },
-                description = { Text("Pemakaian penyimpanan, cache, cadangan") },
-                onClick = { navController.navigate("settings/data") }
-            ),
-            Material3SettingsItem(
-                icon = painterResource(R.drawable.speed),
-                title = { Text("Performa") },
-                description = { Text("Mode efek visual dan tes ponsel") },
-                onClick = { navController.navigate("settings/performance") }
-            ),
-            Material3SettingsItem(
-                icon = painterResource(R.drawable.lyrics),
-                title = { Text("Lirik") },
-                description = { Text("Susunan, ukuran, dan perilaku lirik") },
-                onClick = { navController.navigate("settings/lyrics_style") }
-            ),
-            Material3SettingsItem(
-                icon = painterResource(R.drawable.tune),
-                title = { Text("Dynamic Island dan widget") },
-                description = { Text("Kapsul lirik, preset, letak, dan widget") },
-                onClick = { navController.navigate("settings/island") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.restore),

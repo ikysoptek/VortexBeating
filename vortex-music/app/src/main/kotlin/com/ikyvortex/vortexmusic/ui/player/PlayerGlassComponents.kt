@@ -216,7 +216,7 @@ fun PlayerAudioVideoPill(
             }
         }
         seg("Audio", R.drawable.graphic_eq, !videoMode, onAudio)
-        seg("Video", R.drawable.play, videoMode, onVideo)
+        seg("Lirik", R.drawable.play, videoMode, onVideo)
     }
 }
 

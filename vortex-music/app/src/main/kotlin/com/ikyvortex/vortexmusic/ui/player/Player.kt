@@ -526,7 +526,7 @@ fun BottomSheetPlayer(
                 onAdjustSound = { showAudioStyleDialog = true },
                 onAmbient = { showAmbientMode = true },
                 onShare = { showShareSheet = true },
-                onPoster = { showPosterSheet = true }
+                onPoster = { showPosterSheet = false; state.collapseSoft(); navController.navigate("poster") }
             )
         } else {
             showTopMoreDropdown = false
@@ -543,7 +543,7 @@ fun BottomSheetPlayer(
                         android.widget.Toast.makeText(bloomCtx, "Tautan tersalin", android.widget.Toast.LENGTH_SHORT).show()
                     }
                 },
-                com.ikyvortex.vortexmusic.ui.screens.settings.vx.VxBloomAction("Poster", "\u25A3") { showPosterSheet = true },
+                com.ikyvortex.vortexmusic.ui.screens.settings.vx.VxBloomAction("Poster", "\u25A3") { showPosterSheet = false; state.collapseSoft(); navController.navigate("poster") },
                 com.ikyvortex.vortexmusic.ui.screens.settings.vx.VxBloomAction("Code", "</>") {
                     showInlineLyricsState = true
                     android.widget.Toast.makeText(bloomCtx, "Pilih baris lirik lalu ketuk Code Studio", android.widget.Toast.LENGTH_LONG).show()
@@ -1126,10 +1126,6 @@ fun BottomSheetPlayer(
                                 state.collapseSoft()
                             }
                         }
-                    )
-                    PlayerActiveLyricLine(
-                        positionProvider = { latestPosition.value },
-                        modifier = Modifier.padding(top = 6.dp)
                     )
                 }
                 val isLiked = currentSong?.song?.liked == true
@@ -1955,9 +1951,15 @@ fun BottomSheetPlayer(
                                                 }
                                                 if (isVideoAvailableForPill) {
                                                     PlayerAudioVideoPill(
-                                                        videoMode = videoModeEnabled,
-                                                        onAudio = { if (videoModeEnabled) playerConnection.toggleVideoMode() },
-                                                        onVideo = { if (!videoModeEnabled) playerConnection.toggleVideoMode() },
+                                                        videoMode = showInlineLyricsState,
+                                                        onAudio = {
+                                                            showInlineLyricsState = false
+                                                            if (videoModeEnabled) playerConnection.toggleVideoMode()
+                                                        },
+                                                        onVideo = {
+                                                            if (videoModeEnabled) playerConnection.toggleVideoMode()
+                                                            showInlineLyricsState = true
+                                                        },
                                                         modifier = Modifier.align(Alignment.BottomCenter)
                                                     )
                                                 }

@@ -57,8 +57,8 @@ data class DeveloperRealtimeState(
 object DeveloperRealtimeManager {
     const val DEVELOPER_EMAIL = "ikyvortex12@gmail.com"
 
-    private const val SUPABASE_REST_URL = "https://aglwqdrunfsepsrvfjma.supabase.co/rest/v1"
-    private const val SUPABASE_ANON_KEY =
+    internal const val SUPABASE_REST_URL = "https://aglwqdrunfsepsrvfjma.supabase.co/rest/v1"
+    internal const val SUPABASE_ANON_KEY =
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFnbHdxZHJ1bmZzZXBzcnZmam1hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUzMTAzNjQsImV4cCI6MjExMDg4NjM2NH0.auoxFHN4mm7gS44Lgk1sr1LeaHSefb_z7s987DaJ2Yg"
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -76,7 +76,8 @@ object DeveloperRealtimeManager {
 
     fun isCurrentUserDeveloper(context: Context): Boolean {
         val email = context.dataStore.get(AccountEmailKey, "").trim()
-        return email.equals(DEVELOPER_EMAIL, ignoreCase = true)
+        return email.equals(DEVELOPER_EMAIL, ignoreCase = true) ||
+            context.dataStore.get(com.antidop.music.constants.AntidopAccountDeveloperKey, false)
     }
 
     fun fetchLatestDeveloperProfile() {

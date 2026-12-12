@@ -90,7 +90,7 @@ private fun fmtTime(seconds: Int): String {
  * Kartu pemutar musik Mode 1 (100% mirip referensi kartu kaca akrilik Antidop Musik):
  * - Kaca akrilik gelap transparan (smoked glass acrylic) dengan border putih glowing + rim dalam
  * - Cover album di kiri dengan bingkai putih membulat glowing
- * - Label brand gelombang (~) + "VORTEX MUSIC" + judul tebal + artis + ikon hati (♡)
+ * - Label brand gelombang (~) + "ANTIDOP MUSIK" + judul tebal + artis + ikon hati (♡)
  * - Slider progress dengan titik bulatan putih (thumb) + durasi MM:SS
  * - Tombol kontrol pemutar lengkap: Shuffle, Rewind, Pause, FastForward, Repeat
  * - Baris pengatur volume di bagian bawah (VolumeMute - bar slider - VolumeUp)
@@ -230,7 +230,7 @@ fun PosterCard(
                             )
                             Spacer(Modifier.width(dp(0.012f)))
                             Text(
-                                text = "VORTEX MUSIC",
+                                text = "ANTIDOP MUSIK",
                                 color = textColor.copy(alpha = 0.72f),
                                 fontSize = sp(0.032f),
                                 fontFamily = com.antidop.music.ui.theme.SoftDisplayFont,
@@ -447,7 +447,7 @@ private fun fmtMs(seconds: Int): String {
  * Kartu pemutar vertikal Mode 2 (100% mirip referensi Mode 2 & kartu akrilik Antidop Musik):
  * - Frame kaca akrilik metalik 3D gelap dengan ketebalan bezel 3D di sisi luar & kilau kaca diagonal
  * - Cover besar 1:1 membulat dengan border putih glowing + kilau bintang di sudut bingkai cover
- * - Baris brand: ikon gelombang (~) + "VORTEX MUSIC"
+ * - Baris brand: ikon gelombang (~) + "ANTIDOP MUSIK"
  * - Judul tebal + artis + ikon hati outline di kanan
  * - Slider progress dengan titik bulatan putih + waktu elapsed & durasi
  * - Tombol Shuffle, FastRewind, Pause, FastForward, Repeat
@@ -631,7 +631,7 @@ fun PosterCardVertical(
                                 )
                                 Spacer(Modifier.width(dp(0.014f)))
                                 Text(
-                                    text = "VORTEX MUSIC",
+                                    text = "ANTIDOP MUSIK",
                                     color = textColor.copy(alpha = 0.74f),
                                     fontSize = sp(0.036f),
                                     lineHeight = sp(0.042f),

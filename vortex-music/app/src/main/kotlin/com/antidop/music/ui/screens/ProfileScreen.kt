@@ -4,6 +4,8 @@
 
 package com.antidop.music.ui.screens
 
+import kotlinx.coroutines.flow.map
+import com.antidop.music.utils.dataStore
 import android.content.Context
 import android.content.Intent
 import android.graphics.Matrix
@@ -350,6 +352,10 @@ fun ProfileScreen(
     val streakState by StreakManager.state.collectAsState()
     val journeyState by MusicJourneyManager.state.collectAsState()
     val missionState by DailyMissionManager.state.collectAsState()
+    var streakBackupLeft by remember { mutableStateOf(com.antidop.music.streak.StreakManager.MONTHLY_BACKUP_QUOTA) }
+    LaunchedEffect(streakState.currentStreak, streakState.lastListenEpochDay) {
+        streakBackupLeft = com.antidop.music.streak.StreakManager.remainingBackup(context)
+    }
 
     LaunchedEffect(journeyState.levelSpec.level) {
         DailyMissionManager.syncActiveLevel(context, journeyState.levelSpec.level)
@@ -649,7 +655,6 @@ fun ProfileScreen(
                             sizeDp = 36,
                             tint = palette.textPrimary
                         )
-                        ProfileWaveformLogoIcon(modifier = Modifier.size(32.dp))
                         Text(
                             text = com.antidop.music.utils.AppLocaleManager.localized("Profile", "Profil"),
                             fontSize = 24.sp,
@@ -881,7 +886,7 @@ fun ProfileScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 34.dp, bottom = 16.dp)
+                            .padding(start = 16.dp, end = 16.dp, top = 58.dp, bottom = 30.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1018,6 +1023,29 @@ fun ProfileScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+                        }
+
+                        // Akun Antidop (Supabase)
+                        val antidopAccountName by remember {
+                            context.dataStore.data.map { it[com.antidop.music.constants.AntidopAccountNameKey].orEmpty() }
+                        }.collectAsState(initial = "")
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(headerTextPrimary.copy(alpha = 0.08f))
+                                .border(1.dp, headerTextPrimary.copy(alpha = 0.16f), RoundedCornerShape(50))
+                                .clickable { navController.navigate("auth_login") }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                .testTag("profile_antidop_account_chip"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (antidopAccountName.isBlank()) "Masuk Akun Antidop" else antidopAccountName,
+                                color = headerTextPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
 
                         // Connected Account Badges (YouTube Music & Spotify)
@@ -1228,45 +1256,6 @@ fun ProfileScreen(
             }
 
             // =========================================================================
-            // 3B. DAILY MISSIONS CARD (Level-specific Daily Quests giving EXP rewards)
-            // =========================================================================
-            item(key = "profile_daily_missions_card") {
-                DailyMissionsProfileCard(
-                    missionState = missionState,
-                    levelSpec = levelSpec,
-                    palette = palette,
-                    cardBgBrush = cardBgBrush,
-                    cardBorderBrush = cardBorderBrush,
-                    onMissionClick = { item ->
-                        if (!item.isCompleted) {
-                            when (item.spec.metric) {
-                                DailyMissionMetric.SEARCH_MUSIC -> {
-                                    navController.navigate(Screens.Search.route)
-                                }
-                                DailyMissionMetric.VISIT_PLAYLIST,
-                                DailyMissionMetric.ADD_TO_PLAYLIST -> {
-                                    navController.navigate(Screens.Library.route)
-                                }
-                                else -> {
-                                    Toast.makeText(context, item.spec.description, Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        } else {
-                            Toast.makeText(
-                                context,
-                                com.antidop.music.utils.AppLocaleManager.localized(
-                                    "Completed! +${item.spec.rewardXp} XP earned today",
-                                    "Misi selesai! +${item.spec.rewardXp} XP sudah diterima hari ini"
-                                ),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    },
-                    onOpenAllLevels = { showLevelModal = true },
-                )
-            }
-
-            // =========================================================================
             // 4. 3-CARD ROW: 🔥 Streak (Original Colorful Flame) | ⏱️ Rekor Harian | 📅 Rekor Bulanan
             // =========================================================================
             item(key = "profile_records_row") {
@@ -1337,6 +1326,17 @@ fun ProfileScreen(
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = palette.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = com.antidop.music.utils.AppLocaleManager.localized(
+                                        "Backup ${streakBackupLeft}/${com.antidop.music.streak.StreakManager.MONTHLY_BACKUP_QUOTA} this month",
+                                        "Cadangan ${streakBackupLeft}/${com.antidop.music.streak.StreakManager.MONTHLY_BACKUP_QUOTA} bulan ini"
+                                    ),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = palette.textMuted.copy(alpha = 0.85f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -4841,7 +4841,7 @@ private fun QuickProfileToolsDialog(
                 QuickToolItemRow(
                     iconRes = R.drawable.info,
                     title = com.antidop.music.utils.AppLocaleManager.localized("About Developer", "Tentang Developer"),
-                    subtitle = com.antidop.music.utils.AppLocaleManager.localized("Antidop Musik • Portfolio & Buy Me A Coffee", "Antidop Musik • Portofolio & Buy Me A Coffee"),
+                    subtitle = com.antidop.music.utils.AppLocaleManager.localized("Antidop Musik", "Antidop Musik"),
                     onClick = onNavigateAboutDeveloper
                 )
 

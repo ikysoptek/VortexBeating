@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -99,27 +102,62 @@ fun buildStoryViewerRoute(
     return "story_viewer/$titleNo/$episodeNo?type=${type.apiValue}&server=${server.id}&viewerUrl=$encViewer&posterUrl=$encPoster"
 }
 
+/**
+ * Pill aksesibilitas mengambang di sisi kiri layar: pintasan cepat membuka pemilih
+ * Mode Musik <-> Mode Baca. Semi-transparan, ramping, dan bisa digeser naik/turun.
+ */
 @Composable
+fun ModeSwitchFloatingPill(
+    visible: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!visible) return
+    val isReading = LocalAppExperienceMode.current != AppExperienceMode.MUSIC
+    var offsetY by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    Box(
+        modifier = modifier
+            .fillMaxSize(),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .offset { androidx.compose.ui.unit.IntOffset(0, offsetY.toInt()) }
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures { change, dragAmount ->
+                        change.consume()
+                        offsetY += dragAmount
+                    }
+                }
+                .size(width = 26.dp, height = 56.dp)
+                .clip(RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f))
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (isReading) Icons.Rounded.Headphones else Icons.Rounded.AutoStories,
+                contentDescription = AppLocaleManager.localized("Switch App Mode", "Ganti Mode Aplikasi"),
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Tombol garis-3 di header sudah dihapus; pindah mode kini lewat pill mengambang di sisi kiri
+ * layar ([ModeSwitchFloatingPill]). Fungsi dipertahankan (tanpa tampilan) agar semua pemanggil
+ * lama tetap kompatibel.
+ */
+@Composable
+@Suppress("UNUSED_PARAMETER")
 fun HamburgerModeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     sizeDp: Int = 36,
     tint: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    Box(
-        modifier = modifier
-            .size(sizeDp.dp)
-            .liquidGlassPill(isSelected = false, shape = CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Menu,
-            contentDescription = AppLocaleManager.localized("Switch App Mode", "Ganti Mode Aplikasi"),
-            tint = tint,
-            modifier = Modifier.size((sizeDp * 0.54f).dp),
-        )
-    }
 }
 
 /**

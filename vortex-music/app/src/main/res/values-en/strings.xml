@@ -1315,7 +1315,7 @@
     <string name="profile_shortcut_island_desc">Customize the floating music visualizer capsule</string>
     <string name="profile_shortcut_theme_title">Monochrome Theme &amp; Appearance</string>
     <string name="profile_shortcut_theme_desc">Customize black/white theme and visual styles</string>
-    <string name="profile_shortcut_tools_desc">Downloader, AI, scraper &amp; API (VMC)</string>
+    <string name="profile_shortcut_tools_desc">Downloader, AI, scraper &amp; API</string>
     <string name="profile_shortcut_poster_title">Motion Poster</string>
     <string name="profile_shortcut_poster_desc">8–15s video with a music clip</string>
     <string name="profile_shortcut_settings_title">App Settings</string>

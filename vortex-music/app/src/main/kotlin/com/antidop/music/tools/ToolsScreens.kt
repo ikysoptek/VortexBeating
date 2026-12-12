@@ -267,26 +267,6 @@ fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
     VxScreen(asTab = asTab) {
         if (!asTab) VxHeader(stringResource(R.string.tools_header_title), "${ToolsConfig.BRAND} • scraper & API", onBack = { navController.popBackStack() })
 
-        val openStoryModeMenu = com.antidop.music.ui.screens.story.LocalOpenModeMenu.current
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 10.dp)
-                .obsidianGlassSurface(shape = RoundedCornerShape(16.dp), isHighlighted = true, accentCyan = true)
-                .clickable { openStoryModeMenu() }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(painter = painterResource(R.drawable.grid_view), contentDescription = null, tint = cyanAccent, modifier = Modifier.size(22.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Baca Cerita & Webtoon", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                Text("Beralih ke mode baca komik & webtoon", style = MaterialTheme.typography.bodySmall, color = vxSub())
-            }
-            Text("Buka", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = cyanAccent)
-        }
-
         // Floating Obsidian Glass Quick Filter Bar
         Row(
             modifier = Modifier

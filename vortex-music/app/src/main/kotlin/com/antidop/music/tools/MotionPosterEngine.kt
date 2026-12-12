@@ -3685,7 +3685,7 @@ object AudioSegment {
         ex.selectTrack(idx)
         val startUs = startMs * 1000; val endUs = (startMs + durMs) * 1000
         ex.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-        val out = File(ctx.cacheDir, "vmc_audio_${System.currentTimeMillis()}.m4a")
+        val out = File(ctx.cacheDir, "antidop_audio_${System.currentTimeMillis()}.m4a")
         val mux = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         try {
             if (mime == AAC) {
@@ -4085,7 +4085,7 @@ object MotionExporter {
                 bassEnvelope(raw)
             }.getOrNull()
         }
-        val tmp = File(ctx.cacheDir, "vmc_motion_${System.currentTimeMillis()}.mp4")
+        val tmp = File(ctx.cacheDir, "antidop_motion_${System.currentTimeMillis()}.mp4")
         var err: Throwable? = null
         try {
             for ((tw, th, br) in listOf(Triple(w, h, 14_000_000), Triple(720, 1280, 8_000_000))) {

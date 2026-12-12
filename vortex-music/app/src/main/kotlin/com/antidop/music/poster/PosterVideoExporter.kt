@@ -44,7 +44,7 @@ object PosterVideoExporter {
         val totalFrames = (durationSec * fps).toInt().coerceAtLeast(24)
         val frameDurUs = 1_000_000L / fps
 
-        val tmpFile = File(context.cacheDir, "vortex_poster_${System.currentTimeMillis()}.mp4")
+        val tmpFile = File(context.cacheDir, "antidop_poster_${System.currentTimeMillis()}.mp4")
         var codec: MediaCodec? = null
         var muxer: MediaMuxer? = null
         var muxerStarted = false

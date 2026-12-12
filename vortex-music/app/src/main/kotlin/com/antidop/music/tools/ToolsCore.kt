@@ -20,8 +20,8 @@ import java.net.URLEncoder
 import java.util.UUID
 
 object ToolsConfig {
-    const val BRAND = "Antidop Musik Corporation (VMC)"
-    const val BRAND_SHORT = "VMC"
+    const val BRAND = "Antidop Musik"
+    const val BRAND_SHORT = "Antidop"
 
     // --- API cuki ---
     const val API_BASE = "https://api.cuki.biz.id"
@@ -125,7 +125,7 @@ object Net {
     class Part(val name: String, val value: String? = null, val filename: String? = null, val mime: String? = null, val data: ByteArray? = null)
 
     suspend fun postMultipart(url: String, parts: List<Part>, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 120_000, proxy: String? = null): HttpResp {
-        val boundary = "----vmc" + UUID.randomUUID().toString().replace("-", "")
+        val boundary = "----antidop" + UUID.randomUUID().toString().replace("-", "")
         val out = ByteArrayOutputStream()
         for (p in parts) {
             out.write("--$boundary\r\n".toByteArray())
@@ -160,7 +160,7 @@ enum class ToolSource(val cooldownMs: Long, val label: String) {
 }
 
 object RateLimiter {
-    private const val PREF = "vmc_tools_rate"
+    private const val PREF = "antidop_tools_rate"
 
     fun isDeveloper(email: String?): Boolean = email?.trim()?.equals(ToolsConfig.DEV_EMAIL, ignoreCase = true) == true
 

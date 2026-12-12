@@ -158,7 +158,7 @@ object KataTimothyCanvas {
             }
         }
 
-        val dir = File(ctx.cacheDir, "vmc_tools").apply { mkdirs() }
+        val dir = File(ctx.cacheDir, "antidop_tools").apply { mkdirs() }
         val outFile = File(dir, "kata_timothy_${System.currentTimeMillis()}.png")
         FileOutputStream(outFile).use { bmp.compress(Bitmap.CompressFormat.PNG, 95, it) }
         return outFile

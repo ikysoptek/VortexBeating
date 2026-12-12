@@ -233,6 +233,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest as flowCollectLatest
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -619,6 +620,46 @@ class MusicService :
         super.onCreate()
         isRunning = true
         com.antidop.music.streak.MusicJourneyManager.ensureInitialized(applicationContext)
+
+        // Muat lirik lagu yang sedang diputar (dipakai Dynamic Island + layar kunci) dan publikasikan
+        // ke LiveLyricsRepository. Hanya aktif jika salah satu fitur itu dinyalakan.
+        scope.launch {
+            val wantLyricsFlow = applicationContext.dataStore.data
+                .map { prefs ->
+                    (prefs[com.antidop.music.constants.LockscreenLyricsEnabledKey] ?: false) ||
+                        (prefs[com.antidop.music.constants.DynamicIslandEnabledKey] ?: false)
+                }
+                .distinctUntilChanged()
+            combine(
+                currentMediaMetadata.map { it?.id }.distinctUntilChanged(),
+                wantLyricsFlow
+            ) { id, want -> id to want }
+                .flowCollectLatest { (id, want) ->
+                    if (id.isNullOrBlank() || !want) {
+                        com.antidop.music.lyrics.LiveLyricsRepository.publish(
+                            com.antidop.music.lyrics.LiveLyricsState(mediaId = id)
+                        )
+                        return@flowCollectLatest
+                    }
+                    com.antidop.music.lyrics.LiveLyricsRepository.publish(
+                        com.antidop.music.lyrics.LiveLyricsState(mediaId = id, loading = true)
+                    )
+                    val meta = currentMediaMetadata.value?.takeIf { it.id == id }
+                    val lines = com.antidop.music.lyrics.LiveLyricsRepository.load(
+                        context = applicationContext,
+                        database = database,
+                        lyricsHelper = lyricsHelper,
+                        mediaId = id,
+                        title = meta?.title,
+                        artist = meta?.artists?.joinToString(", ") { it.name },
+                        durationSec = meta?.duration ?: 0,
+                        thumbnailUrl = meta?.thumbnailUrl,
+                    )
+                    com.antidop.music.lyrics.LiveLyricsRepository.publish(
+                        com.antidop.music.lyrics.LiveLyricsState(mediaId = id, lines = lines, loading = false)
+                    )
+                }
+        }
 
         setListener(
             object : MediaSessionService.Listener {
@@ -3368,7 +3409,13 @@ class MusicService :
             // If the URI is already a resolved HTTP/HTTPS or local loopback URL, pass through
             val uri = dataSpec.uri.toString()
             if (uri.startsWith("https://") && (uri.contains("googlevideo.com") || uri.contains("youtube.com/videoplayback"))) {
-                return@Factory dataSpec.subrange(0, requestedChunkLength)
+                // Googlevideo menolak (403 -> IO_BAD_HTTP_STATUS 2004) request tanpa header klien
+                // yang sama dengan saat URL dibuat, jadi selalu sertakan header dari cache URL.
+                val cachedHeaders = songUrlCache[mediaId]?.headers
+                    ?: YTPlayerUtils.streamHeadersForClient(com.antidop.innertube.models.YouTubeClient.WEB_REMIX)
+                return@Factory dataSpec
+                    .withRequestHeaders(cachedHeaders)
+                    .subrange(0, requestedChunkLength)
             }
             if (uri.startsWith("https://") || uri.startsWith("http://") || uri.startsWith("file://")) {
                 return@Factory dataSpec

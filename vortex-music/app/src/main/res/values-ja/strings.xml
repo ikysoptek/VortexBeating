@@ -1301,7 +1301,7 @@
     <string name="profile_shortcut_island_desc">画面上の音楽ビジュアライザーカプセルを設定</string>
     <string name="profile_shortcut_theme_title">モノクロテーマと外観</string>
     <string name="profile_shortcut_theme_desc">白黒テーマとビジュアルスタイルをカスタマイズ</string>
-    <string name="profile_shortcut_tools_desc">ダウンローダー、AI、スクレイパー、API (VMC)</string>
+    <string name="profile_shortcut_tools_desc">ダウンローダー、AI、スクレイパー、API</string>
     <string name="profile_shortcut_poster_title">モーションポスター</string>
     <string name="profile_shortcut_poster_desc">曲の一部を使った8〜15秒の動画</string>
     <string name="profile_shortcut_settings_title">アプリ設定</string>

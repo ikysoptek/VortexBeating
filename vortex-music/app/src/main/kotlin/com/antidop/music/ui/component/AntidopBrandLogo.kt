@@ -59,41 +59,12 @@ fun AntidopLogoMark(
         label = "antidopLogoSecondary"
     )
 
-    Canvas(modifier = modifier) {
-        val c = Offset(size.width / 2f, size.height / 2f)
-        val r = size.minDimension / 2f
-        val ringBrush = Brush.linearGradient(
-            colors = listOf(animatedPrimary, animatedSecondary),
-            start = Offset(0f, 0f),
-            end = Offset(size.width, size.height)
-        )
-        // Outer vinyl arc
-        drawArc(
-            brush = ringBrush,
-            startAngle = -65f,
-            sweepAngle = 295f,
-            useCenter = false,
-            topLeft = Offset(c.x - r * 0.82f, c.y - r * 0.82f),
-            size = androidx.compose.ui.geometry.Size(r * 1.64f, r * 1.64f),
-            style = androidx.compose.ui.graphics.drawscope.Stroke(
-                width = r * 0.14f,
-                cap = androidx.compose.ui.graphics.StrokeCap.Round
-            )
-        )
-        // Inner ring
-        drawCircle(
-            brush = ringBrush,
-            radius = r * 0.44f,
-            center = c,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.10f)
-        )
-        // Center dot
-        drawCircle(
-            brush = ringBrush,
-            radius = r * 0.14f,
-            center = c
-        )
-    }
+    androidx.compose.material3.Icon(
+        painter = androidx.compose.ui.res.painterResource(com.antidop.music.R.drawable.app_logo),
+        contentDescription = "Antidop Musik",
+        tint = animatedPrimary,
+        modifier = modifier,
+    )
 }
 
 @Composable

@@ -9,6 +9,8 @@ import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.datastore.preferences.core.edit
 import com.antidop.music.constants.StreakCountKey
+import com.antidop.music.constants.StreakBackupMonthKey
+import com.antidop.music.constants.StreakBackupUsedKey
 import com.antidop.music.constants.StreakFreezeResetKey
 import com.antidop.music.constants.StreakHistoryEpochDaysKey
 import com.antidop.music.constants.StreakInitializedZeroV2Key
@@ -367,7 +369,12 @@ object StreakManager {
 
         // Reset at 00:00 if more than 1 day has elapsed since lastListenEpochDay (unless freezeReset is active)
         if (!freezeReset && lastDay >= 0L && today - lastDay > 1L && count > 0) {
-            count = 0
+            if (consumeBackup(appContext, today - lastDay - 1L, today)) {
+                // Cadangan streak dipakai: anggap kemarin tetap tersambung.
+                lastDay = today - 1L
+            } else {
+                count = 0
+            }
         }
 
         longest = maxOf(longest, count)
@@ -386,6 +393,36 @@ object StreakManager {
         newState
     }
 
+    /** Jatah cadangan streak per bulan (reset otomatis tiap awal bulan). */
+    const val MONTHLY_BACKUP_QUOTA = 5
+
+    /**
+     * Pakai cadangan untuk menutup [missedDays] hari yang terlewat. Berhasil hanya jika sisa
+     * jatah bulan ini cukup untuk SEMUA hari yang terlewat; jika tidak, tidak ada jatah yang terpakai.
+     */
+    private suspend fun consumeBackup(context: Context, missedDays: Long, todayEpochDay: Long): Boolean {
+        if (missedDays <= 0L) return true
+        val month = LocalDate.ofEpochDay(todayEpochDay).let { "${it.year}-${it.monthValue}" }
+        var ok = false
+        context.dataStore.edit { prefs ->
+            val used = if (prefs[StreakBackupMonthKey] == month) prefs[StreakBackupUsedKey] ?: 0 else 0
+            if (used + missedDays <= MONTHLY_BACKUP_QUOTA) {
+                prefs[StreakBackupMonthKey] = month
+                prefs[StreakBackupUsedKey] = (used + missedDays).toInt()
+                ok = true
+            }
+        }
+        return ok
+    }
+
+    /** Sisa cadangan streak bulan ini (untuk ditampilkan di UI). */
+    suspend fun remainingBackup(context: Context): Int {
+        val prefs = context.applicationContext.dataStore.data.first()
+        val month = LocalDate.now().let { "${it.year}-${it.monthValue}" }
+        val used = if (prefs[StreakBackupMonthKey] == month) prefs[StreakBackupUsedKey] ?: 0 else 0
+        return (MONTHLY_BACKUP_QUOTA - used).coerceAtLeast(0)
+    }
+
     suspend fun evaluateMidnightReset(context: Context): StreakState = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         val current = _state.value
@@ -396,10 +433,13 @@ object StreakManager {
             current.currentStreak > 0
 
         if (shouldReset || current.todayEpochDay != today) {
-            val nextCount = if (shouldReset) 0 else current.currentStreak
+            val covered = shouldReset &&
+                consumeBackup(appContext, today - current.lastListenEpochDay - 1L, today)
+            val nextCount = if (shouldReset && !covered) 0 else current.currentStreak
             val updated = current.copy(
                 previousStreak = current.currentStreak,
                 currentStreak = nextCount,
+                lastListenEpochDay = if (covered) today - 1L else current.lastListenEpochDay,
                 todayEpochDay = today,
             )
             _state.value = updated

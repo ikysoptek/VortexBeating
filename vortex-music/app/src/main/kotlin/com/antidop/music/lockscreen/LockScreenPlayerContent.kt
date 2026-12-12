@@ -11,6 +11,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -182,7 +183,12 @@ fun LockScreenPlayerContent(
                     (mediaMetadata?.duration?.toLong() ?: 0L) * 1000L
                 }
             }
-            delay(if (isPlaying) 60L else 350L)
+            if (isPlaying) {
+                // Satu langkah per frame layar (~60fps) supaya sapuan karaoke mulus.
+                androidx.compose.runtime.withFrameNanos { }
+            } else {
+                delay(350L)
+            }
         }
     }
 
@@ -421,6 +427,22 @@ fun LockScreenPlayerContent(
                 modifier = Modifier.testTag("lockscreen_clock")
             )
 
+            Text(
+                text = "Antidop Musik",
+                modifier = Modifier.padding(top = 4.dp).testTag("lockscreen_watermark"),
+                style = TextStyle(
+                    fontSize = 22.sp,
+                    fontFamily = com.antidop.music.ui.theme.SoftDisplayFont,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White.copy(alpha = 0.88f),
+                    shadow = Shadow(
+                        color = Color.Black.copy(alpha = 0.45f),
+                        offset = Offset(0f, 3f),
+                        blurRadius = 8f
+                    )
+                )
+            )
+
             Spacer(modifier = Modifier.height(10.dp))
 
             // 3. Center Karaoke Lyrics / Album Focus Area
@@ -592,7 +614,18 @@ private fun LockScreenKaraokeLyricsList(
             // Keep one previous line visible above the active karaoke line (matching screenshot)
             val targetIndex = (currentLineIndex - 1).coerceAtLeast(0)
             runCatching {
-                listState.animateScrollToItem(index = targetIndex, scrollOffset = 0)
+                val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetIndex }
+                if (info != null) {
+                    val delta = info.offset - listState.layoutInfo.beforeContentPadding
+                    if (delta != 0) {
+                        listState.animateScrollBy(
+                            delta.toFloat(),
+                            tween(durationMillis = 560, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                        )
+                    }
+                } else {
+                    listState.animateScrollToItem(index = targetIndex, scrollOffset = 0)
+                }
             }
         }
     }
@@ -647,6 +680,25 @@ private fun LockScreenKaraokeLyricsList(
     }
 }
 
+/** Warnai [text] sampai fraksi [frac]; karakter batas dicampur warnanya agar sapuan tidak "melompat". */
+private fun androidx.compose.ui.text.AnnotatedString.Builder.appendSweep(
+    text: String,
+    frac: Float,
+    bright: Color,
+    muted: Color,
+) {
+    val exact = text.length * frac.coerceIn(0f, 1f)
+    val whole = exact.toInt().coerceIn(0, text.length)
+    if (whole > 0) withStyle(SpanStyle(color = bright)) { append(text.substring(0, whole)) }
+    if (whole < text.length) {
+        val part = exact - whole
+        withStyle(SpanStyle(color = androidx.compose.ui.graphics.lerp(muted, bright, part))) {
+            append(text[whole].toString())
+        }
+        if (whole + 1 < text.length) withStyle(SpanStyle(color = muted)) { append(text.substring(whole + 1)) }
+    }
+}
+
 @Composable
 private fun KaraokeActiveLineText(
     entry: LyricsEntry,
@@ -681,17 +733,7 @@ private fun KaraokeActiveLineText(
                         else -> {
                             val frac = ((positionMs - startMs).toFloat() / (endMs - startMs).toFloat())
                                 .coerceIn(0f, 1f)
-                            val splitAt = (wordText.length * frac).roundToInt().coerceIn(0, wordText.length)
-                            if (splitAt > 0) {
-                                withStyle(SpanStyle(color = activeBright)) {
-                                    append(wordText.substring(0, splitAt))
-                                }
-                            }
-                            if (splitAt < wordText.length) {
-                                withStyle(SpanStyle(color = activeMuted)) {
-                                    append(wordText.substring(splitAt))
-                                }
-                            }
+                            appendSweep(wordText, frac, activeBright, activeMuted)
                         }
                     }
                 }
@@ -703,18 +745,8 @@ private fun KaraokeActiveLineText(
             val progress = ((positionMs - lineStart).toFloat() / (lineEnd - lineStart).coerceAtLeast(300L).toFloat())
                 .coerceIn(0f, 1f)
             val text = entry.text
-            val splitAt = (text.length * progress).roundToInt().coerceIn(0, text.length)
             buildAnnotatedString {
-                if (splitAt > 0) {
-                    withStyle(SpanStyle(color = activeBright)) {
-                        append(text.substring(0, splitAt))
-                    }
-                }
-                if (splitAt < text.length) {
-                    withStyle(SpanStyle(color = activeMuted)) {
-                        append(text.substring(splitAt))
-                    }
-                }
+                appendSweep(text, progress, activeBright, activeMuted)
             }
         }
     }

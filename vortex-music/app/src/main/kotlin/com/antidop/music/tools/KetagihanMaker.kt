@@ -70,7 +70,7 @@ object KetagihanMaker {
             val b = Rect(); p.getTextBounds(t, 0, t.length, b)
             c.drawText(t, 88.5f - b.left, 954.5f, p)
         }
-        val dir = File(ctx.cacheDir, "vmc_tools").apply { mkdirs() }
+        val dir = File(ctx.cacheDir, "antidop_tools").apply { mkdirs() }
         val f = File(dir, "ketagihan_${System.currentTimeMillis()}.png")
         f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         ToolResult(listOf(Block.Heading("Meme Ketagihan"), Block.Img("file://${f.absolutePath}")))

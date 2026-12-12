@@ -1315,7 +1315,7 @@
     <string name="profile_shortcut_island_desc">Personaliza la cápsula flotante del visualizador musical</string>
     <string name="profile_shortcut_theme_title">Tema monocromático y apariencia</string>
     <string name="profile_shortcut_theme_desc">Personaliza el tema blanco/negro y los estilos visuales</string>
-    <string name="profile_shortcut_tools_desc">Descargador, IA, scraper y API (VMC)</string>
+    <string name="profile_shortcut_tools_desc">Descargador, IA, scraper y API</string>
     <string name="profile_shortcut_poster_title">Póster en movimiento</string>
     <string name="profile_shortcut_poster_desc">Video de 8–15 s con un fragmento musical</string>
     <string name="profile_shortcut_settings_title">Ajustes de la aplicación</string>

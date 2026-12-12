@@ -160,10 +160,6 @@ fun NavGraphBuilder.navigationBuilder(
         com.antidop.music.tools.ToolsHubScreen(navController, asTab = true)
     }
 
-    composable("vmc_ai") {
-        com.antidop.music.tools.VmcAiChatScreen(navController)
-    }
-
     composable("tools") {
         com.antidop.music.tools.ToolsHubScreen(navController)
     }
@@ -468,6 +464,10 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("login") {
         LoginScreen(navController)
+    }
+
+    composable("auth_login") {
+        com.antidop.music.auth.AuthLoginScreen(navController)
     }
 
     composable(

@@ -50,7 +50,7 @@ object ToolsRegistry {
         when {
             r.contentType.startsWith("image/") -> {
                 val ext = if (r.contentType.contains("png")) "png" else if (r.contentType.contains("webp")) "webp" else "jpg"
-                val dir = File(env.ctx.cacheDir, "vmc_tools").apply { mkdirs() }
+                val dir = File(env.ctx.cacheDir, "antidop_tools").apply { mkdirs() }
                 val f = File(dir, "res_${System.currentTimeMillis()}.$ext").apply { writeBytes(r.body) }
                 ToolResult(listOf(Block.Heading(title), Block.Img("file://${f.absolutePath}")))
             }

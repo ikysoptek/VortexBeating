@@ -4,6 +4,7 @@
 
 package com.antidop.music.ui.screens.settings
 
+import kotlinx.coroutines.launch
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
@@ -106,12 +107,12 @@ enum class SettingsTab(
     @StringRes val titleRes: Int,
     @DrawableRes val iconRes: Int,
 ) {
+    ALL(R.string.settings_tab_all, R.drawable.list),
     GENERAL(R.string.settings_section_general, R.drawable.tune),
     APPEARANCE(R.string.settings_section_ui, R.drawable.palette),
     PLAYER_CONTENT(R.string.settings_section_player_content, R.drawable.play),
     PRIVACY_STORAGE(R.string.settings_section_privacy_data, R.drawable.security),
     SYSTEM(R.string.settings_section_system, R.drawable.info),
-    ALL(R.string.settings_tab_all, R.drawable.list),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -146,7 +147,7 @@ fun SettingsScreen(
 
     var showTokenEditor by rememberSaveable { mutableStateOf(false) }
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
-    var selectedTab by rememberSaveable { mutableStateOf(SettingsTab.GENERAL) }
+    var selectedTab by rememberSaveable { mutableStateOf(SettingsTab.ALL) }
     val contentScrollState = rememberScrollState()
 
     val (appLanguage, onAppLanguageChange) = rememberPreference(AppLanguageKey, SYSTEM_DEFAULT)
@@ -427,6 +428,53 @@ private fun GeneralSettingsContent(
     onShowTokenEditor: () -> Unit,
     onShowLogoutDialog: () -> Unit,
 ) {
+    // 0. Akun Antidop (login/daftar sederhana via Supabase)
+    run {
+        val (antidopAccountName, _) = rememberPreference(com.antidop.music.constants.AntidopAccountNameKey, "")
+        val (antidopIsDev, _) = rememberPreference(com.antidop.music.constants.AntidopAccountDeveloperKey, false)
+        val scopeAuth = androidx.compose.runtime.rememberCoroutineScope()
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .testTag("antidop_account_setting")
+                .clickable { if (antidopAccountName.isBlank()) navController.navigate("auth_login") },
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f)
+            )
+        ) {
+            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (antidopAccountName.isBlank()) "Akun Antidop"
+                        else antidopAccountName + if (antidopIsDev) " • Developer" else "",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = if (antidopAccountName.isBlank()) "Masuk atau daftar untuk menyimpan streak & level"
+                        else "Sudah masuk",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                if (antidopAccountName.isBlank()) {
+                    Button(onClick = { navController.navigate("auth_login") }, shape = RoundedCornerShape(12.dp)) {
+                        Text("Masuk", maxLines = 1, softWrap = false)
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { scopeAuth.launch { com.antidop.music.auth.AntidopAuthManager.logout(context) } },
+                        shape = RoundedCornerShape(12.dp),
+                    ) { Text("Keluar", maxLines = 1, softWrap = false) }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+
     // 0A. Theme & Logo Color Customization Quick Card (Visible immediately on Settings opening)
     Card(
         modifier = Modifier
@@ -862,8 +910,8 @@ private fun GeneralSettingsContent(
                 description = {
                     Text(
                         AppLocaleManager.localized(
-                            "Antidop Musik • Portfolio & Buy Me A Coffee",
-                            "Antidop Musik • Portofolio & Buy Me A Coffee"
+                            "Antidop Musik",
+                            "Antidop Musik"
                         )
                     )
                 },

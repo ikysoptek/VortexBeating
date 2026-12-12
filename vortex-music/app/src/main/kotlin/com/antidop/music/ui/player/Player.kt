@@ -211,6 +211,9 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, UnstableApi::class)
+/** Slider volume & chip gaya suara disembunyikan dari layar utama (ada di sheet Suara/Perangkat). */
+private const val SHOW_INLINE_VOLUME_AND_STYLE_CONTROLS = false
+
 @Composable
 fun BottomSheetPlayer(
     state: BottomSheetState,
@@ -1357,7 +1360,7 @@ fun BottomSheetPlayer(
 
             // 3. Audio Volume Slider & Gaya Suara (Slowed / Normal / etc.) — Hidden on Lyrics tab for a clean, spacious view
             AnimatedVisibility(
-                visible = !showInlineLyrics,
+                visible = SHOW_INLINE_VOLUME_AND_STYLE_CONTROLS && !showInlineLyrics,
                 enter = fadeIn(tween(180)) + expandVertically(tween(200)),
                 exit = fadeOut(tween(150)) + shrinkVertically(tween(180))
             ) {

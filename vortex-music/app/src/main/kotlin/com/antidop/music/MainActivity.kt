@@ -859,6 +859,30 @@ class MainActivity : ComponentActivity() {
                 val showRail = (isLandscape || isTabletWidth) && !inSearchScreen
                 val navDragTransitionState = com.antidop.music.ui.component.rememberNavDragTransitionState()
 
+                // Nav bar menyusut saat scroll ke bawah, normal lagi saat scroll ke atas.
+                var navCollapsed by remember { mutableStateOf(false) }
+                LaunchedEffect(currentRoute) { navCollapsed = false }
+                val navShrinkConnection = remember {
+                    object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                        override fun onPreScroll(
+                            available: androidx.compose.ui.geometry.Offset,
+                            source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+                        ): androidx.compose.ui.geometry.Offset {
+                            if (available.y < -8f) navCollapsed = true
+                            else if (available.y > 8f) navCollapsed = false
+                            return androidx.compose.ui.geometry.Offset.Zero
+                        }
+                    }
+                }
+                val navShrinkScale by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (navCollapsed) 0.80f else 1f,
+                    animationSpec = androidx.compose.animation.core.spring(
+                        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioLowBouncy,
+                        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+                    ),
+                    label = "navShrinkScale",
+                )
+
                 val navPadding = if (shouldShowNavigationBar && !showRail) {
                     if (slimNav) SlimNavBarHeight else NavigationBarHeight
                 } else {
@@ -1255,22 +1279,6 @@ class MainActivity : ComponentActivity() {
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
-                                            com.antidop.music.ui.screens.story.HamburgerModeButton(
-                                                onClick = { showModeSwitcherPopup = true },
-                                                sizeDp = 34,
-                                                tint = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            com.antidop.music.ui.component.AntidopLogoBadge(
-                                                size = 32.dp,
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                modifier = Modifier
-                                                    .clip(CircleShape)
-                                                    .clickable {
-                                                        navController.navigate("settings/appearance/theme") {
-                                                            launchSingleTop = true
-                                                        }
-                                                    }
-                                            )
                                             Text(
                                                 text = currentTitleRes?.let { stringResource(it) } ?: "",
                                                 style = MaterialTheme.typography.headlineSmall.copy(
@@ -1459,6 +1467,10 @@ class MainActivity : ComponentActivity() {
                                             .height(bottomInset + navPadding)
                                             .graphicsLayer {
                                                 clip = false
+                                                scaleX = navShrinkScale
+                                                scaleY = navShrinkScale
+                                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                                                alpha = 0.78f + 0.22f * ((navShrinkScale - 0.80f) / 0.20f).coerceIn(0f, 1f)
                                                 val navBarHeightPx = navigationBarHeight.toPx()
                                                 val totalHeightPx = navBarTotalHeight.toPx()
 
@@ -1499,6 +1511,7 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier
                             .fillMaxSize()
                             .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
+                            .nestedScroll(navShrinkConnection)
                     ) {
                         Row(Modifier.fillMaxSize()) {
                             val onRailItemClick: (Screens, Boolean) -> Unit = remember(navController, coroutineScope, topAppBarScrollBehavior, playerBottomSheetState) {
@@ -1801,15 +1814,15 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    // Chat AI VMC (tombol mengambang kanan, bisa digeser)
+                    // Pill mode baca/musik (sisi kiri, tidak muncul saat pemutar penuh terbuka)
                     androidx.compose.foundation.layout.Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .zIndex(90f)
                     ) {
-                        com.antidop.music.tools.VmcAiFloating(
-                            visible = !playerBottomSheetState.isExpanded && currentRoute != "vmc_ai" && currentRoute != "wrapped",
-                            onOpen = { navController.navigate("vmc_ai") }
+                        com.antidop.music.ui.screens.story.ModeSwitchFloatingPill(
+                            visible = !playerBottomSheetState.isExpanded && currentRoute != "wrapped",
+                            onClick = { showModeSwitcherPopup = true }
                         )
                     }
 

@@ -1,5 +1,6 @@
 package com.antidop.music.ui.component
 
+import androidx.compose.ui.draw.clip
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
@@ -157,28 +158,31 @@ fun AntidopSplashOverlay(
                 scaleY = 1f + 0.10f * e
             }
         ) {
-            LayoutBox(contentAlignment = Alignment.Center) {
-                AntidopLogoMark(
-                    logoTheme = logoTheme,
-                    modifier = Modifier
-                        .size(92.dp)
-                        .graphicsLayer {
-                            alpha = logoAlpha.value
-                            scaleX = logoScale.value
-                            scaleY = logoScale.value
-                            rotationZ = spin.value
-                        }
+            LayoutBox(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(168.dp)
+                    .graphicsLayer {
+                        alpha = logoAlpha.value
+                        scaleX = logoScale.value
+                        scaleY = logoScale.value
+                    }
+            ) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(com.antidop.music.R.drawable.antidop_emblem),
+                    contentDescription = "Antidop Musik",
+                    modifier = Modifier.fillMaxSize()
                 )
-                // Kilau Liquid Glass: pita cahaya diagonal yang menyapu logo
+                // Kilau kaca: pita cahaya diagonal, dipotong mengikuti bentuk lingkaran logo
                 Canvas(
                     modifier = Modifier
-                        .size(92.dp)
-                        .graphicsLayer { alpha = logoAlpha.value }
+                        .fillMaxSize()
+                        .clip(androidx.compose.foundation.shape.CircleShape)
                 ) {
                     val x = size.width * sweep.value
                     drawRect(
                         brush = Brush.linearGradient(
-                            colors = listOf(Color.Transparent, Color(0xFFBFF6FF).copy(alpha = 0.34f), Color.Transparent),
+                            colors = listOf(Color.Transparent, Color(0xFFBFF6FF).copy(alpha = 0.30f), Color.Transparent),
                             start = Offset(x - size.width * 0.25f, 0f),
                             end = Offset(x + size.width * 0.25f, size.height)
                         )
@@ -202,7 +206,7 @@ fun AntidopSplashOverlay(
                 )
                 Spacer(modifier = Modifier.height(5.dp))
                 Text(
-                    text = "MUSIC",
+                    text = "MUSIK",
                     color = Color.White.copy(alpha = 0.50f),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,

@@ -281,7 +281,7 @@ fun ToolsHubScreen(navController: NavController, asTab: Boolean = false) {
         ) {
             Icon(painter = painterResource(R.drawable.grid_view), contentDescription = null, tint = cyanAccent, modifier = Modifier.size(22.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("Baca Cerita & Webtoon", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = vxText())
+                Text("Baca Cerita & Webtoon", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Text("Beralih ke mode baca komik & webtoon", style = MaterialTheme.typography.bodySmall, color = vxSub())
             }
             Text("Buka", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = cyanAccent)

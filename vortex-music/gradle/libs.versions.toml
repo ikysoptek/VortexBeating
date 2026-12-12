@@ -1,4 +1,5 @@
 [versions]
+work = "2.10.0"
 androidGradlePlugin = "9.0.0"
 browser = "1.10.0"
 credentials = "1.5.0"

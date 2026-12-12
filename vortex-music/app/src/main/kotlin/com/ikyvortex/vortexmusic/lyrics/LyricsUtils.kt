@@ -1122,6 +1122,23 @@ object LyricsUtils {
         return "АаЕеЄєИиІіЇїОоУуЮюЯяЫыЭэ".contains(char)
     }
 
+
+    private val VOCALIST_PREFIX_REGEX =
+        "^\\s*(?:\\[\\s*[vV](\\d{1,4})\\s*\\]\\s*[:.]?|\\(\\s*[vV](\\d{1,4})\\s*\\)\\s*[:.]?|[vV](\\d{1,4})\\s*[:.])\\s*".toRegex()
+
+    private fun normalizeAgentId(rawAgent: String?): String? {
+        if (rawAgent.isNullOrBlank()) return null
+        val cleaned = rawAgent.trim().lowercase().removePrefix("v")
+        return when (cleaned) {
+            "1" -> "v1"
+            "2" -> "v2"
+            "1000" -> "v1000"
+            else -> if (cleaned.all { it.isDigit() }) "v2" else rawAgent.trim().lowercase()
+        }
+    }
+
+        val cleaned = rawAgent.trim().lowercase().removePrefix("v")
+
     fun extractVocalistAndCleanText(rawText: String): Triple<String, String?, Boolean> {
         var text = rawText.trimStart()
         var agent: String? = null

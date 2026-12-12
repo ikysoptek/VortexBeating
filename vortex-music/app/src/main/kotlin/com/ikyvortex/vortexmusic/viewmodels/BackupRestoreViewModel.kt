@@ -4,6 +4,11 @@
 
 package com.ikyvortex.vortexmusic.viewmodels
 
+import com.ikyvortex.vortexmusic.utils.SessionBackupManager
+import kotlinx.coroutines.withContext
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -354,4 +359,45 @@ class BackupRestoreViewModel @Inject constructor(
     companion object {
         const val SETTINGS_FILENAME = "settings.preferences_pb"
     }
+
+    fun backupSessionsOnly(
+        context: Context,
+        uri: Uri,
+        passphrase: String? = null,
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val cleanPassphrase = passphrase?.trim().orEmpty()
+            val result = runCatching {
+                val plainJson = SessionBackupManager.exportSessionsJson(context)
+                val finalContent = if (cleanPassphrase.isNotEmpty()) {
+                    SessionBackupManager.encryptPayload(plainJson, cleanPassphrase)
+                } else {
+                    plainJson
+                }
+                context.applicationContext.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(finalContent.toByteArray(Charsets.UTF_8))
+                } ?: error("Tidak dapat menulis file sesi login")
+            }
+
+            withContext(Dispatchers.Main) {
+                result.onSuccess {
+                    val msg = if (cleanPassphrase.isNotEmpty()) {
+                        "Cookie & sesi login berhasil dicadangkan (terenkripsi)"
+                    } else {
+                        "Cookie & sesi login berhasil dicadangkan ke file"
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                }.onFailure {
+                    reportException(it)
+                    Toast.makeText(context, "Gagal mencadangkan cookie login", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    fun restoreSessionsOnly(
+        context: Context,
+        uri: Uri,
+        passphrase: String? = null,
+        onRequiresPassphrase: () -> Unit = {}
 }

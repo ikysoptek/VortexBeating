@@ -1411,4 +1411,5 @@
     <string name="widget_auralys_blur_square">Vortex Blur + Streak (Kotak)</string>
     <string name="widget_auralys_blur_square_desc">Widget musik kotak/potret berlatar cover blur halus dengan api streak dan kontrol lengkap</string>
     <string name="explore">Explore</string>
+    <string name="show_uploaded_playlist">Show uploaded playlist</string>
 </resources>

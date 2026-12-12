@@ -2484,6 +2484,24 @@ com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
                     title = { Text(stringResource(R.string.font_boldness)) },
                     description = { Text("${(fontBoldness * 100).toInt()}%") },
                     onClick = { showFontBoldnessDialog = true }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.ic_font),
+                    title = { Text("Font Store") },
+                    description = { Text("Jelajahi & unduh font kustom online") },
+                    onClick = { navController.navigate("settings/appearance/fonts/store") }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.ic_font),
+                    title = { Text("Font Terunduh") },
+                    description = { Text("Kelola & terapkan font UI, lirik, dan poster") },
+                    onClick = { navController.navigate("settings/appearance/fonts/downloaded") }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.ic_font),
+                    title = { Text("Lisensi Font") },
+                    description = { Text("Informasi lisensi open-source font") },
+                    onClick = { navController.navigate("settings/appearance/fonts/licenses") }
                 )
             )
         )

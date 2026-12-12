@@ -576,8 +576,10 @@ val VideoLyricsOffsetKey = intPreferencesKey("videoLyricsOffset")
 val VideoLyricsEnabledKey = booleanPreferencesKey("videoLyricsEnabled")
 
 enum class VideoLyricsCardStyle {
-    NORMAL,
-    KASET;
+    NORMAL,      // Tanpa CD, hanya gambar album dan nama musik serta artis di bawahnya
+    KASET,       // CD / Kaset jewel case dengan disc berputar
+    LYRICS_CODE, // LyricsCode Style: Editor kode JS gelap, syntax highlight, kursor merah & visual vektor neon
+    CYBER_ORBIT; // Cyber Orbit HUD Style: 3D Tron grid, radar HUD rings, circular orbiting text + floating glass player card, RGB chromatic glitch & neon kinetic words
 }
 
 enum class VideoLyricsEffectStyle {
@@ -990,3 +992,73 @@ val StyledThemeAnnouncementShownKey = booleanPreferencesKey("styledThemeAnnounce
 
 // Daily Missions 10-Level JSON
 val ProfileDailyMissionsJsonKey = stringPreferencesKey("profileDailyMissionsJson")
+
+// === Batch 4A: Font Store, Poster/LyricVideo & Session Backup ===
+enum class VideoLyricsFloatAnimation(
+    val displayName: String,
+    val description: String
+) {
+    AUTO_CINEMATIC(
+        "Sinematik Mix",
+        "Otomatis berganti mulus antar 7 gaya animasi 3D di setiap bait lirik"
+    ),
+    ORBIT_3D(
+        "Orbit 3D",
+        "Kamera mengorbit 3D angka-8 dengan perspektif pitch, yaw & kilau kaca"
+    ),
+    DEPTH_ZOOM(
+        "Dolly Zoom",
+        "Efek kedalaman Z-axis maju-mundur dengan separasi paralaks 3D"
+    ),
+    PENDULUM_TILT(
+        "Ayunan 3D",
+        "Ayunan pendulum 3D berirama dengan efek kata melayang bergelombang"
+    ),
+    WAVE_CASCADE(
+        "Gelombang Kata",
+        "Tiap kata menari mengikuti gelombang 3D + sapuan cahaya aktif"
+    ),
+    PERSPECTIVE_FLIP(
+        "Flip 3D",
+        "Transisi balik perspektif 3D pada setiap pergantian baris lirik"
+    ),
+    HORIZON_DRIFT(
+        "Melayang Bebas",
+        "Gerakan melayang bebas ala gravitasi nol + aura cahaya lembut"
+    ),
+    BEAT_PULSE_3D(
+        "3D Pulse Neon",
+        "Hentakan sudut 3D mengikuti ritme musik dengan glow neon sinematik"
+    )
+}
+
+enum class LogoColorMode(
+    val titleEn: String,
+    val titleId: String,
+) {
+    FOLLOW_THEME("Follow Theme", "Ikuti Tema"),
+    CUSTOM("Custom Color", "Warna Kustom"),
+    CUSTOM_IMAGE("Custom Image", "Gambar Kustom"),
+}
+
+val CustomLogoColorKey = intPreferencesKey("customLogoColor")
+
+val DisplayFontIdKey = stringPreferencesKey("displayFontId")
+
+val ExporterFontIdKey = stringPreferencesKey("exporterFontId")
+
+val LogoColorModeKey = stringPreferencesKey("logoColorMode")
+
+val LyricsFontIdKey = stringPreferencesKey("lyricsFontId")
+
+val PendingFontRestoreRefsKey = stringPreferencesKey("pendingFontRestoreRefs")
+
+val RemoveBgApiKey = stringPreferencesKey("removeBgApiKey")
+
+val ThemePaletteStyleKey = stringPreferencesKey("themePaletteStyle")
+
+val UiFontIdKey = stringPreferencesKey("uiFontId")
+
+val UseMaterialYouKey = booleanPreferencesKey("useMaterialYouDynamicColor")
+
+val VideoLyricsFloatAnimationKey = stringPreferencesKey("videoLyricsFloatAnimation")

@@ -1,16 +1,16 @@
 /**
- * NanzBeatles Project (C) 2026
+ * Vortex Music Corporation (VMC) Project (C) 2026
  *
  * Mesin penghapus background presisi tinggi untuk fitur Poster Musik Favorit.
  *
  * Alur Utama:
  * 1. Decode foto (EXIF + sampling)
- * 2. iLoveIMG Cloud AI Background Remover (https://www.iloveimg.com/remove-background — tanpa API key):
- *    - Mengambil token & taskId sesi otomatis dari halaman web iLoveIMG
- *    - Upload foto ke endpoint `/v1/upload` dan memproses di `/v1/removebackground`
- *    - Menghasilkan cutout PNG transparan presisi tinggi (rambut, jari, pakaian, aksesori).
- * 3. Fallback Offline On-Device (jika perangkat sedang tidak ada sinyal internet):
+ * 2. Cloud AI Background Remover:
+ *    - Opsional: Remove.bg API v1.0 (hanya bila user mengisi API key di Pengaturan/Poster)
+ *    - Tanpa API Key (Otomatis): BRIA RMBG-1.4 AI -> iLoveIMG (fixed parallel probe + lightweight matte) -> BiRefNet AI
+ * 3. Fallback Offline On-Device (jika perangkat sedang tidak ada sinyal internet / cloud gagal):
  *    - Segmentasi 2-Tahap Coarse-to-Fine ROI (ML Kit Selfie Segmentation)
+ *    - Border Multi-Cluster Color + Center-Prior Segmentation (untuk objek non-manusia)
  *    - Local Foreground vs Background Color Model + Multi-channel RGB Guided Filter + Defringe.
  */
 
@@ -26,19 +26,28 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.Segmentation
 import com.google.mlkit.vision.segmentation.SegmentationMask
 import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -128,15 +137,130 @@ object PosterImageLoader {
 }
 
 // ---------------------------------------------------------------------------------------------
-// iLoveIMG Cloud Background Remover (Keyless) + On-Device Fallback
+// Cloud AI Background Removers (Remove.bg Opsional + Keyless Cloud AI + On-Device Fallback)
 // ---------------------------------------------------------------------------------------------
+
+data class CloudCutoutResult(
+    val bitmap: Bitmap,
+    val engineLabel: String,
+    val preserveCloudRgb: Boolean,
+)
+
+data class CutoutCreationResult(
+    val editor: CutoutEditor,
+    val engineLabel: String,
+    val isCloud: Boolean,
+    val notice: String? = null,
+)
+
+private object PosterBgCodec {
+    fun encodeJpeg(source: Bitmap, maxSide: Int, quality: Int = 92): ByteArray {
+        val longSide = max(source.width, source.height)
+        val scaled = if (longSide > maxSide && maxSide > 0) {
+            val s = maxSide.toFloat() / longSide
+            Bitmap.createScaledBitmap(
+                source,
+                max(1, (source.width * s).toInt()),
+                max(1, (source.height * s).toInt()),
+                true
+            )
+        } else {
+            source
+        }
+        return try {
+            ByteArrayOutputStream().use { bos ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, quality, bos)
+                bos.toByteArray()
+            }
+        } finally {
+            if (scaled !== source) scaled.recycle()
+        }
+    }
+
+    fun hasMeaningfulTransparency(bmp: Bitmap): Boolean {
+        val w = bmp.width
+        val h = bmp.height
+        if (w <= 0 || h <= 0) return false
+        val cols = min(64, w)
+        val rows = min(64, h)
+        var transparentCount = 0
+        var foregroundCount = 0
+        for (ry in 0 until rows) {
+            val y = (ry * (h - 1)) / max(1, rows - 1)
+            for (rx in 0 until cols) {
+                val x = (rx * (w - 1)) / max(1, cols - 1)
+                val a = (bmp.getPixel(x, y) ushr 24) and 255
+                if (a < 235) transparentCount++
+                if (a > 20) foregroundCount++
+            }
+        }
+        return transparentCount >= 4 && foregroundCount >= 4
+    }
+
+    fun decodeAndAlign(bytes: ByteArray, targetW: Int, targetH: Int): Pair<Bitmap, Boolean>? {
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        var decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
+        if (decoded.config != Bitmap.Config.ARGB_8888) {
+            val copy = decoded.copy(Bitmap.Config.ARGB_8888, false)
+            if (copy != null) {
+                decoded.recycle()
+                decoded = copy
+            }
+        }
+        if (!hasMeaningfulTransparency(decoded)) {
+            decoded.recycle()
+            return null
+        }
+        val exactMatch = decoded.width == targetW && decoded.height == targetH
+        if (!exactMatch) {
+            val scaled = Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
+            if (scaled !== decoded) decoded.recycle()
+            decoded = scaled
+        }
+        return decoded to exactMatch
+    }
+
+    fun decodeArgbCapped(bytes: ByteArray, maxSide: Int): Bitmap? {
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        var decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
+        if (decoded.config != Bitmap.Config.ARGB_8888) {
+            val copy = decoded.copy(Bitmap.Config.ARGB_8888, false)
+            if (copy != null) {
+                decoded.recycle()
+                decoded = copy
+            }
+        }
+        val longSide = max(decoded.width, decoded.height)
+        if (maxSide > 0 && longSide > maxSide) {
+            val s = maxSide.toFloat() / longSide
+            val scaled = Bitmap.createScaledBitmap(
+                decoded,
+                max(1, (decoded.width * s).toInt()),
+                max(1, (decoded.height * s).toInt()),
+                true,
+            )
+            if (scaled !== decoded) decoded.recycle()
+            decoded = scaled
+        }
+        return decoded
+    }
+}
 
 interface BackgroundRemover {
     /**
-     * Jika remover menghasilkan bitmap RGBA langsung dari cloud (mis. iLoveIMG),
-     * kembalikan Bitmap ARGB_8888 berukuran sama dengan [bitmap]. Jika null, pakai [confidence].
+     * Jika remover menghasilkan bitmap RGBA langsung dari cloud (mis. BRIA RMBG / iLoveIMG / Remove.bg),
+     * kembalikan [CloudCutoutResult] berukuran sama dengan [bitmap]. Jika null, pakai [confidence].
      */
-    suspend fun removeBackgroundDirect(bitmap: Bitmap): Bitmap? = null
+    suspend fun removeBackgroundDirect(
+        bitmap: Bitmap,
+        onProgress: (String) -> Unit = {},
+    ): CloudCutoutResult? = null
+
+    fun consumeLastNotice(): String? = null
 
     /** Mengembalikan confidence "subjek" per piksel (0..1), ukuran sama dengan [bitmap] (w*h). */
     suspend fun confidence(bitmap: Bitmap): FloatArray
@@ -144,24 +268,297 @@ interface BackgroundRemover {
 }
 
 /**
+ * Klien resmi Remove.bg API v1.0 (`https://api.remove.bg/v1.0/removebg`).
+ * Hanya aktif apabila pengguna mengisi API key (opsional).
+ */
+object RemoveBgClient {
+    private const val ENDPOINT = "https://api.remove.bg/v1.0/removebg"
+
+    private val httpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(28, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .callTimeout(35, TimeUnit.SECONDS)
+            .build()
+    }
+
+    suspend fun removeBackground(
+        source: Bitmap,
+        apiKey: String,
+    ): Result<CloudCutoutResult> = withContext(Dispatchers.IO) {
+        try {
+            val jpegBytes = PosterBgCodec.encodeJpeg(source, maxSide = 1280, quality = 93)
+            val body = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart(
+                    "image_file",
+                    "photo.jpg",
+                    jpegBytes.toRequestBody("image/jpeg".toMediaType())
+                )
+                .addFormDataPart("size", "auto")
+                .addFormDataPart("format", "png")
+                .build()
+
+            val req = Request.Builder()
+                .url(ENDPOINT)
+                .header("X-Api-Key", apiKey.trim())
+                .post(body)
+                .build()
+
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    val errBody = resp.body?.string().orEmpty()
+                    val apiMsg = runCatching {
+                        JSONObject(errBody).optJSONArray("errors")
+                            ?.optJSONObject(0)
+                            ?.let { it.optString("title").ifBlank { it.optString("detail") } }
+                    }.getOrNull()
+                    val readable = when (resp.code) {
+                        402 -> "Kredit API Key remove.bg habis"
+                        403 -> "API Key remove.bg tidak valid"
+                        429 -> "Batas request remove.bg tercapai"
+                        else -> apiMsg?.takeIf { it.isNotBlank() } ?: "Remove.bg HTTP ${resp.code}"
+                    }
+                    return@withContext Result.failure(IllegalStateException(readable))
+                }
+                val bytes = resp.body?.bytes()
+                    ?: return@withContext Result.failure(IllegalStateException("Respons remove.bg kosong"))
+                val (decoded, exactMatch) = PosterBgCodec.decodeAndAlign(bytes, source.width, source.height)
+                    ?: return@withContext Result.failure(IllegalStateException("Hasil remove.bg tidak transparan"))
+                Result.success(
+                    CloudCutoutResult(
+                        bitmap = decoded,
+                        engineLabel = "Remove.bg API",
+                        preserveCloudRgb = exactMatch,
+                    )
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Timber.w(t, "Remove.bg API gagal")
+            Result.failure(t)
+        }
+    }
+}
+
+/**
+ * Klien tanpa API key untuk HuggingFace Gradio Space publik (BRIA RMBG-1.4 / BiRefNet).
+ */
+class GradioBgClient(
+    private val spaceBaseUrl: String,
+    private val endpointName: String,
+    private val label: String,
+    private val uploadMaxSide: Int,
+    private val sseTimeoutSec: Long = 28L,
+) {
+    private val httpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(sseTimeoutSec, TimeUnit.SECONDS)
+            .writeTimeout(18, TimeUnit.SECONDS)
+            .callTimeout(sseTimeoutSec + 10L, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+    }
+
+    private fun extractCandidateUrls(dataJson: String): List<String> {
+        val urls = ArrayList<String>()
+        val root = JSONArray(dataJson)
+        val first = root.opt(0)
+        fun addFromObj(obj: JSONObject?) {
+            if (obj == null) return
+            val direct = obj.optString("url", "")
+            val path = obj.optString("path", "")
+            val resolved = when {
+                direct.startsWith("http") -> direct
+                path.isNotBlank() -> "$spaceBaseUrl/gradio_api/file=$path"
+                else -> ""
+            }
+            if (resolved.isNotBlank() && resolved !in urls) {
+                urls.add(resolved)
+            }
+        }
+        when (first) {
+            is JSONArray -> {
+                for (i in 0 until first.length()) {
+                    addFromObj(first.optJSONObject(i))
+                }
+            }
+            is JSONObject -> {
+                for (i in 0 until root.length()) {
+                    addFromObj(root.optJSONObject(i))
+                }
+            }
+        }
+        return urls
+    }
+
+    suspend fun removeBackground(source: Bitmap): CloudCutoutResult? = withContext(Dispatchers.IO) {
+        try {
+            val jpegBytes = PosterBgCodec.encodeJpeg(source, maxSide = uploadMaxSide, quality = 92)
+
+            // 1. Upload image to Gradio temp storage
+            val uploadBody = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart(
+                    "files",
+                    "photo.jpg",
+                    jpegBytes.toRequestBody("image/jpeg".toMediaType())
+                )
+                .build()
+            val uploadReq = Request.Builder()
+                .url("$spaceBaseUrl/gradio_api/upload")
+                .post(uploadBody)
+                .build()
+            val uploadedPath = httpClient.newCall(uploadReq).execute().use { resp ->
+                if (!resp.isSuccessful) throw IllegalStateException("$label upload HTTP ${resp.code}")
+                val arr = JSONArray(resp.body?.string().orEmpty())
+                arr.optString(0, "")
+            }
+            if (uploadedPath.isBlank()) throw IllegalStateException("$label path upload kosong")
+
+            // 2. Enqueue inference task
+            val callJson = JSONObject().apply {
+                put(
+                    "data",
+                    JSONArray().put(
+                        JSONObject().apply {
+                            put("path", uploadedPath)
+                            put("meta", JSONObject().put("_type", "gradio.FileData"))
+                        }
+                    )
+                )
+            }.toString()
+            val callReq = Request.Builder()
+                .url("$spaceBaseUrl/gradio_api/call/$endpointName")
+                .header("Content-Type", "application/json")
+                .post(callJson.toRequestBody("application/json".toMediaType()))
+                .build()
+            val eventId = httpClient.newCall(callReq).execute().use { resp ->
+                if (!resp.isSuccessful) throw IllegalStateException("$label queue HTTP ${resp.code}")
+                JSONObject(resp.body?.string().orEmpty()).optString("event_id", "")
+            }
+            if (eventId.isBlank()) throw IllegalStateException("$label event_id kosong")
+
+            // 3. Stream SSE until complete event returns result URLs
+            val sseReq = Request.Builder()
+                .url("$spaceBaseUrl/gradio_api/call/$endpointName/$eventId")
+                .header("Accept", "text/event-stream")
+                .get()
+                .build()
+            val candidateUrls = httpClient.newCall(sseReq).execute().use { resp ->
+                if (!resp.isSuccessful) throw IllegalStateException("$label SSE HTTP ${resp.code}")
+                val src = resp.body?.source() ?: throw IllegalStateException("$label SSE body null")
+                var lastEvent = ""
+                var found: List<String>? = null
+                while (true) {
+                    val line = src.readUtf8Line() ?: break
+                    when {
+                        line.startsWith("event:") -> lastEvent = line.substringAfter("event:").trim()
+                        line.startsWith("data:") -> {
+                            val dataPayload = line.substringAfter("data:").trim()
+                            if (lastEvent == "complete" && dataPayload.isNotBlank() && dataPayload != "null") {
+                                found = extractCandidateUrls(dataPayload)
+                                break
+                            } else if (lastEvent == "error") {
+                                throw IllegalStateException("$label SSE error: $dataPayload")
+                            }
+                        }
+                    }
+                }
+                found.orEmpty()
+            }
+
+            if (candidateUrls.isEmpty()) throw IllegalStateException("$label output URL kosong")
+
+            // 4. Download candidate outputs (usually index 0 for ImageSlider cutout) and verify alpha channel
+            for (url in candidateUrls) {
+                val dlReq = Request.Builder().url(url).get().build()
+                val bytes = runCatching {
+                    httpClient.newCall(dlReq).execute().use { resp ->
+                        if (!resp.isSuccessful) null else resp.body?.bytes()
+                    }
+                }.getOrNull() ?: continue
+
+                val aligned = PosterBgCodec.decodeAndAlign(bytes, source.width, source.height)
+                if (aligned != null) {
+                    val (bmp, exactMatch) = aligned
+                    Timber.d("$label berhasil (${bmp.width}x${bmp.height})")
+                    return@withContext CloudCutoutResult(
+                        bitmap = bmp,
+                        engineLabel = label,
+                        preserveCloudRgb = exactMatch && !url.endsWith(".webp", ignoreCase = true),
+                    )
+                }
+            }
+            null
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Timber.w(t, "$label gagal")
+            null
+        }
+    }
+}
+
+/**
  * Klien tanpa API key ke https://www.iloveimg.com/remove-background.
- * Mengambil token JWT publik & taskId secara dinamis, mengunggah gambar, dan mengunduh PNG hasil cutout.
+ * Dilengkapi CookieJar Cloudflare/CSRF, probe paralel cepat untuk melewati worker yang mati (mis. api4g),
+ * serta upload resolusi ringan (~560px) agar pengunduhan PNG jauh lebih cepat dan tahan timeout.
  */
 object ILoveImgClient {
     private val PAGE_URL: String
         get() = com.ikyvortex.vortexmusic.utils.SecurityGuard.bgRemoverPageUrl
     private val ORIGIN_URL: String
         get() = com.ikyvortex.vortexmusic.utils.SecurityGuard.bgRemoverOrigin
+    private val UPSCALE_PAGE_URL: String
+        get() = "$ORIGIN_URL/upscale-image"
     private val HOST_SUFFIX: String
         get() = com.ikyvortex.vortexmusic.utils.SecurityGuard.bgRemoverHostSuffix
     private const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 
+    private val cookieStore = ConcurrentHashMap<String, List<Cookie>>()
+
+    private val memoryCookieJar = object : CookieJar {
+        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+            if (cookies.isEmpty()) return
+            val existing = cookieStore[url.host].orEmpty().associateBy { it.name }.toMutableMap()
+            for (c in cookies) existing[c.name] = c
+            cookieStore[url.host] = existing.values.toList()
+        }
+
+        override fun loadForRequest(url: HttpUrl): List<Cookie> {
+            val now = System.currentTimeMillis()
+            val out = ArrayList<Cookie>()
+            cookieStore.values.forEach { list ->
+                list.forEach { c ->
+                    if (c.expiresAt >= now && c.matches(url)) out.add(c)
+                }
+            }
+            return out
+        }
+    }
+
+    private val probeClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .cookieJar(memoryCookieJar)
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(3, TimeUnit.SECONDS)
+            .callTimeout(4, TimeUnit.SECONDS)
+            .build()
+    }
+
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .cookieJar(memoryCookieJar)
             .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(18, TimeUnit.SECONDS)
-            .writeTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(24, TimeUnit.SECONDS)
+            .writeTimeout(18, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
             .followRedirects(true)
             .followSslRedirects(true)
             .build()
@@ -177,9 +574,9 @@ object ILoveImgClient {
         val servers: List<String>,
     )
 
-    private fun fetchSession(): SessionConfig {
+    private fun fetchSession(pageUrl: String = PAGE_URL): SessionConfig {
         val req = Request.Builder()
-            .url(PAGE_URL)
+            .url(pageUrl)
             .header("User-Agent", USER_AGENT)
             .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
             .get()
@@ -199,65 +596,88 @@ object ILoveImgClient {
                 .map { it.groupValues[1] }
                 .filter { it.isNotBlank() }
                 .toList()
-                .ifEmpty { listOf("api4g", "api5g", "api6g", "api1g") }
+                .ifEmpty { listOf("api6g", "api5g", "api4g", "api1g") }
 
             return SessionConfig(token = token, taskId = taskId, servers = servers)
         }
     }
 
+    private fun uploadImage(
+        baseUrl: String,
+        pageUrl: String,
+        session: SessionConfig,
+        jpegBytes: ByteArray,
+    ): String {
+        val uploadBody = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("task", session.taskId)
+            .addFormDataPart("v", "web.0")
+            .addFormDataPart(
+                "file",
+                "photo.jpg",
+                jpegBytes.toRequestBody("image/jpeg".toMediaType())
+            )
+            .build()
+
+        val uploadReq = Request.Builder()
+            .url("$baseUrl/v1/upload")
+            .header("User-Agent", USER_AGENT)
+            .header("Authorization", "Bearer ${session.token}")
+            .header("Origin", ORIGIN_URL)
+            .header("Referer", pageUrl)
+            .post(uploadBody)
+            .build()
+
+        val serverFilename = httpClient.newCall(uploadReq).execute().use { resp ->
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("Upload gagal HTTP ${resp.code}")
+            }
+            val bodyStr = resp.body?.string().orEmpty()
+            JSONObject(bodyStr).optString("server_filename", "")
+        }
+        if (serverFilename.isBlank()) {
+            throw IllegalStateException("server_filename kosong dari iLoveIMG")
+        }
+        return serverFilename
+    }
+
+    private suspend fun rankHealthyServers(servers: List<String>): List<String> = coroutineScope {
+        val results = servers.map { srv ->
+            async(Dispatchers.IO) {
+                val t0 = System.nanoTime()
+                val ok = runCatching {
+                    val req = Request.Builder()
+                        .url("https://$srv$HOST_SUFFIX/status.json")
+                        .header("User-Agent", USER_AGENT)
+                        .get()
+                        .build()
+                    probeClient.newCall(req).execute().use { it.code in 200..499 }
+                }.getOrDefault(false)
+                Triple(srv, ok, System.nanoTime() - t0)
+            }
+        }.awaitAll()
+
+        val healthy = results.filter { it.second }.sortedBy { it.third }.map { it.first }
+        healthy.ifEmpty { servers }
+    }
+
     /**
-     * Menghapus background menggunakan iLoveIMG dan mengembalikan Bitmap ARGB_8888
-     * dengan ukuran persis [source.width] x [source.height].
+     * Menghapus background menggunakan iLoveIMG dengan resolusi upload ringan (~560px)
+     * agar lebih cepat selesai lalu mengembalikan Bitmap ARGB_8888 berukuran [source].
      */
-    suspend fun removeBackground(source: Bitmap): Bitmap? = withContext(Dispatchers.IO) {
+    suspend fun removeBackground(source: Bitmap): CloudCutoutResult? = withContext(Dispatchers.IO) {
         try {
             val session = fetchSession()
-            val uploadBmp = if (max(source.width, source.height) > 900) {
-                val sc = 900f / max(source.width, source.height)
-                Bitmap.createScaledBitmap(source, max(1, (source.width * sc).toInt()), max(1, (source.height * sc).toInt()), true)
-            } else source
-            val jpegBytes = ByteArrayOutputStream().use { bos ->
-                uploadBmp.compress(Bitmap.CompressFormat.JPEG, 88, bos)
-                bos.toByteArray()
-            }
-            if (uploadBmp !== source) uploadBmp.recycle()
+            val orderedServers = rankHealthyServers(session.servers)
+            val jpegBytes = PosterBgCodec.encodeJpeg(source, maxSide = 560, quality = 90)
 
             var lastError: Throwable? = null
-            for (server in session.servers.take(2)) {
+            for (server in orderedServers.take(3)) {
                 try {
                     val baseUrl = "https://$server$HOST_SUFFIX"
 
                     // 1. Upload file ke /v1/upload
-                    val uploadBody = MultipartBody.Builder()
-                        .setType(MultipartBody.FORM)
-                        .addFormDataPart("task", session.taskId)
-                        .addFormDataPart("v", "web.0")
-                        .addFormDataPart(
-                            "file",
-                            "photo.jpg",
-                            jpegBytes.toRequestBody("image/jpeg".toMediaType())
-                        )
-                        .build()
-
-                    val uploadReq = Request.Builder()
-                        .url("$baseUrl/v1/upload")
-                        .header("User-Agent", USER_AGENT)
-                        .header("Authorization", "Bearer ${session.token}")
-                        .header("Origin", ORIGIN_URL)
-                        .header("Referer", PAGE_URL)
-                        .post(uploadBody)
-                        .build()
-
-                    val serverFilename = httpClient.newCall(uploadReq).execute().use { resp ->
-                        if (!resp.isSuccessful) {
-                            throw IllegalStateException("Upload gagal HTTP ${resp.code}")
-                        }
-                        val bodyStr = resp.body?.string().orEmpty()
-                        JSONObject(bodyStr).optString("server_filename", "")
-                    }
-                    if (serverFilename.isBlank()) {
-                        throw IllegalStateException("server_filename kosong dari iLoveIMG")
-                    }
+                    val serverFilename = uploadImage(baseUrl, PAGE_URL, session, jpegBytes)
 
                     // 2. Proses hapus background di /v1/removebackground
                     val processBody = MultipartBody.Builder()
@@ -282,152 +702,220 @@ object ILoveImgClient {
                         resp.body?.bytes() ?: throw IllegalStateException("Body hasil kosong")
                     }
 
-                    val opts = BitmapFactory.Options().apply {
-                        inPreferredConfig = Bitmap.Config.ARGB_8888
-                    }
-                    var decoded = BitmapFactory.decodeByteArray(pngBytes, 0, pngBytes.size, opts)
+                    val (decoded, exactMatch) = PosterBgCodec.decodeAndAlign(pngBytes, source.width, source.height)
                         ?: throw IllegalStateException("Gagal decode PNG hasil iLoveIMG")
 
-                    if (decoded.width != source.width || decoded.height != source.height) {
-                        val scaled = Bitmap.createScaledBitmap(decoded, source.width, source.height, true)
-                        if (scaled !== decoded) decoded.recycle()
-                        decoded = scaled
-                    }
-                    if (decoded.config != Bitmap.Config.ARGB_8888) {
-                        val copy = decoded.copy(Bitmap.Config.ARGB_8888, false)
-                        if (copy != null) {
-                            decoded.recycle()
-                            decoded = copy
-                        }
-                    }
-                    Timber.d("iLoveIMG background removal berhasil (${decoded.width}x${decoded.height})")
-                    return@withContext decoded
+                    Timber.d("iLoveIMG background removal berhasil di $server (${decoded.width}x${decoded.height})")
+                    return@withContext CloudCutoutResult(
+                        bitmap = decoded,
+                        engineLabel = "iLoveIMG AI",
+                        preserveCloudRgb = exactMatch,
+                    )
+                } catch (ce: CancellationException) {
+                    throw ce
                 } catch (e: Throwable) {
                     lastError = e
                     Timber.w(e, "iLoveIMG gagal di server $server, mencoba server berikutnya...")
                 }
             }
             if (lastError != null) {
-                Timber.w(lastError, "Semua server iLoveIMG gagal, beralih ke fallback on-device")
+                Timber.w(lastError, "Semua server iLoveIMG gagal, beralih ke fallback berikutnya")
             }
             null
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Throwable) {
-            Timber.w(e, "iLoveIMG tidak dapat diakses, beralih ke fallback on-device")
+            Timber.w(e, "iLoveIMG tidak dapat diakses, beralih ke fallback berikutnya")
+            null
+        }
+    }
+
+    /**
+     * Memperbesar dan menajamkan foto menjadi HD sebelum pemisahan background
+     * menggunakan endpoint tanpa API key iLoveIMG Upscale (`upscaleimage`).
+     */
+    suspend fun upscaleImage(source: Bitmap, maxResultSide: Int = 2160): Bitmap? = withContext(Dispatchers.IO) {
+        try {
+            val session = fetchSession(UPSCALE_PAGE_URL)
+            val orderedServers = rankHealthyServers(session.servers)
+            val srcMax = max(source.width, source.height)
+            val multiplier = if (srcMax < 540) "4" else "2"
+            val uploadCap = if (multiplier == "4") 540 else 1080
+            val jpegBytes = PosterBgCodec.encodeJpeg(source, maxSide = uploadCap, quality = 94)
+
+            for (server in orderedServers.take(3)) {
+                try {
+                    val baseUrl = "https://$server$HOST_SUFFIX"
+                    val serverFilename = uploadImage(baseUrl, UPSCALE_PAGE_URL, session, jpegBytes)
+
+                    val processBody = MultipartBody.Builder()
+                        .setType(MultipartBody.FORM)
+                        .addFormDataPart("task", session.taskId)
+                        .addFormDataPart("tool", "upscaleimage")
+                        .addFormDataPart("files[0][server_filename]", serverFilename)
+                        .addFormDataPart("files[0][filename]", "photo.jpg")
+                        .addFormDataPart("multiplier", multiplier)
+                        .addFormDataPart("v", "web.0")
+                        .build()
+
+                    val processReq = Request.Builder()
+                        .url("$baseUrl/v1/process")
+                        .header("User-Agent", USER_AGENT)
+                        .header("Authorization", "Bearer ${session.token}")
+                        .header("Origin", ORIGIN_URL)
+                        .header("Referer", UPSCALE_PAGE_URL)
+                        .post(processBody)
+                        .build()
+
+                    val statusOk = httpClient.newCall(processReq).execute().use { resp ->
+                        if (!resp.isSuccessful) {
+                            throw IllegalStateException("Upscale gagal HTTP ${resp.code}")
+                        }
+                        val status = JSONObject(resp.body?.string().orEmpty()).optString("status", "")
+                        status == "TaskSuccess" || status.isEmpty()
+                    }
+                    if (!statusOk) throw IllegalStateException("Status upscale iLoveIMG bukan TaskSuccess")
+
+                    val dlReq = Request.Builder()
+                        .url("$baseUrl/v1/download/${session.taskId}")
+                        .header("User-Agent", USER_AGENT)
+                        .header("Authorization", "Bearer ${session.token}")
+                        .header("Origin", ORIGIN_URL)
+                        .header("Referer", UPSCALE_PAGE_URL)
+                        .get()
+                        .build()
+
+                    val resultBytes = httpClient.newCall(dlReq).execute().use { resp ->
+                        if (!resp.isSuccessful) {
+                            throw IllegalStateException("Download upscale HTTP ${resp.code}")
+                        }
+                        resp.body?.bytes() ?: throw IllegalStateException("Body upscale kosong")
+                    }
+
+                    val upscaled = PosterBgCodec.decodeArgbCapped(resultBytes, maxResultSide)
+                    if (upscaled != null && upscaled.width >= source.width && upscaled.height >= source.height) {
+                        Timber.d("iLoveIMG HD Upscale berhasil di $server (${source.width}x${source.height} -> ${upscaled.width}x${upscaled.height})")
+                        return@withContext upscaled
+                    }
+                    upscaled?.recycle()
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Throwable) {
+                    Timber.w(e, "iLoveIMG upscale gagal di $server, mencoba server berikutnya...")
+                }
+            }
+            null
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Throwable) {
+            Timber.w(e, "iLoveIMG upscale tidak dapat diakses, memakai peningkat HD lokal")
             null
         }
     }
 }
 
 /**
- * Remover Hybrid:
- * 1. Mengutamakan iLoveIMG Cloud AI (`https://www.iloveimg.com/remove-background`) tanpa API key.
- * 2. Jika offline / gagal jaringan, otomatis fallback ke ML Kit 2-Stage Coarse-to-Fine + Color Affinity.
+ * Mengubah foto menjadi HD sebelum proses penghapusan latar belakang:
+ * 1. Cloud AI HD Upscaler tanpa API key (iLoveIMG Upscale AI).
+ * 2. Fallback lokal on-device: upscale terfilter ke minimal 1600px + penajaman tepi luminance Unsharp Mask.
  */
+object PosterHdUpscaler {
+    data class HdResult(
+        val bitmap: Bitmap,
+        val engineLabel: String,
+    )
 
-object EzRemoveClient {
-    private const val CREATE_URL = "https://api.ezremove.ai/api/ez-remove/v3/background-remove/create-job"
-    private const val GET_URL = "https://api.ezremove.ai/api/ez-remove/v3/background-remove/get-job/"
-    private const val PRODUCT_SERIAL = "5382f8a0338a3262b3c04d5aa3633396"
-    private const val UA = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36"
+    suspend fun upscaleBeforeCutout(
+        source: Bitmap,
+        targetMaxSide: Int = 2160,
+        onProgress: (String) -> Unit = {},
+    ): HdResult {
+        onProgress("Membuat foto HD (AI Upscaler)...")
+        ILoveImgClient.upscaleImage(source, maxResultSide = targetMaxSide)?.let { aiHd ->
+            return HdResult(bitmap = aiHd, engineLabel = "AI HD Upscaler")
+        }
 
-    private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .build()
+        onProgress("Meningkatkan ketajaman foto ke HD...")
+        val localHd = withContext(Dispatchers.Default) {
+            localEnhanceToHd(source, targetMaxSide)
+        }
+        return HdResult(bitmap = localHd, engineLabel = "HD Lokal")
     }
 
-    suspend fun removeBackground(source: Bitmap): Bitmap? = withContext(Dispatchers.IO) {
-        try {
-            val uploadBmp = if (max(source.width, source.height) > 1080) {
-                val sc = 1080f / max(source.width, source.height)
-                Bitmap.createScaledBitmap(source, max(1, (source.width * sc).toInt()), max(1, (source.height * sc).toInt()), true)
-            } else source
-            val jpegBytes = ByteArrayOutputStream().use { bos ->
-                uploadBmp.compress(Bitmap.CompressFormat.JPEG, 90, bos)
-                bos.toByteArray()
-            }
-            if (uploadBmp !== source) uploadBmp.recycle()
-
-            val form = MultipartBody.Builder()
-                .setType(MultipartBody.FORM)
-                .addFormDataPart("mode", "general_v2")
-                .addFormDataPart("image_file", "image.jpg", jpegBytes.toRequestBody("image/jpeg".toMediaType()))
-                .build()
-
-            val createReq = Request.Builder()
-                .url(CREATE_URL)
-                .header("Product-Serial", PRODUCT_SERIAL)
-                .header("User-Agent", UA)
-                .header("Referer", "https://ezremove.ai/")
-                .header("Origin", "https://ezremove.ai")
-                .header("Accept", "application/json, text/plain, */*")
-                .post(form)
-                .build()
-
-            val jobId = client.newCall(createReq).execute().use { resp ->
-                if (!resp.isSuccessful) throw IllegalStateException("EzRemove create HTTP ${resp.code}")
-                val j = JSONObject(resp.body?.string().orEmpty())
-                j.optJSONObject("result")?.optString("job_id").orEmpty()
-            }
-            if (jobId.isBlank()) throw IllegalStateException("EzRemove job_id kosong")
-
-            var downloadUrl = ""
-            for (attempt in 0 until 20) {
-                kotlinx.coroutines.delay(2000L)
-                val pollReq = Request.Builder()
-                    .url("$GET_URL$jobId")
-                    .header("Content-Type", "application/json; charset=UTF-8")
-                    .header("User-Agent", UA)
-                    .header("Referer", "https://ezremove.ai/")
-                    .get()
-                    .build()
-
-                val resObj = client.newCall(pollReq).execute().use { resp ->
-                    if (!resp.isSuccessful) null
-                    else JSONObject(resp.body?.string().orEmpty()).optJSONObject("result")
-                } ?: continue
-
-                val status = resObj.optInt("status", -1)
-                if (status == 2) {
-                    downloadUrl = resObj.optJSONObject("output")?.optJSONArray("preview")?.optString(0).orEmpty()
-                    break
-                } else if (status != 1) {
-                    throw IllegalStateException(resObj.optString("error", "EzRemove gagal"))
-                }
-            }
-            if (downloadUrl.isBlank()) return@withContext null
-
-            val pngBytes = client.newCall(
-                Request.Builder().url(downloadUrl).header("User-Agent", UA).get().build()
-            ).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext null
-                resp.body?.bytes()
-            } ?: return@withContext null
-
-            val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
-            var decoded = BitmapFactory.decodeByteArray(pngBytes, 0, pngBytes.size, opts) ?: return@withContext null
-            if (decoded.width != source.width || decoded.height != source.height) {
-                val scaled = Bitmap.createScaledBitmap(decoded, source.width, source.height, true)
-                if (scaled !== decoded) decoded.recycle()
-                decoded = scaled
-            }
-            if (decoded.config != Bitmap.Config.ARGB_8888) {
-                val copy = decoded.copy(Bitmap.Config.ARGB_8888, false)
-                if (copy != null) { decoded.recycle(); decoded = copy }
-            }
-            Timber.d("EzRemove background removal berhasil (${decoded.width}x${decoded.height})")
-            decoded
-        } catch (e: Throwable) {
-            Timber.w(e, "EzRemove gagal, fallback ke remover berikutnya")
-            null
+    private fun localEnhanceToHd(source: Bitmap, targetMaxSide: Int): Bitmap {
+        val w = source.width
+        val h = source.height
+        val longSide = max(w, h).coerceAtLeast(1)
+        val desiredLong = if (longSide < 1600) min(targetMaxSide, max(1600, longSide * 2)) else min(targetMaxSide, longSide)
+        val scaled = if (desiredLong != longSide) {
+            val scale = desiredLong.toFloat() / longSide
+            Bitmap.createScaledBitmap(
+                source,
+                max(1, (w * scale).toInt()),
+                max(1, (h * scale).toInt()),
+                true,
+            )
+        } else {
+            source.copy(Bitmap.Config.ARGB_8888, true) ?: source
         }
+
+        val sw = scaled.width
+        val sh = scaled.height
+        if (sw < 3 || sh < 3) return scaled
+        val n = sw * sh
+        val px = IntArray(n)
+        scaled.getPixels(px, 0, sw, 0, 0, sw, sh)
+        val out = px.copyOf()
+
+        // Hitung luminans cepat & terapkan Unsharp Mask bertreshold agar tepi subjek tajam tanpa noise berlebih
+        val luma = FloatArray(n)
+        for (i in 0 until n) {
+            val c = px[i]
+            val r = (c ushr 16) and 255
+            val g = (c ushr 8) and 255
+            val b = c and 255
+            luma[i] = 0.299f * r + 0.587f * g + 0.114f * b
+        }
+
+        val strength = 0.34f
+        val threshold = 4.5f
+        for (y in 1 until sh - 1) {
+            val row = y * sw
+            for (x in 1 until sw - 1) {
+                val i = row + x
+                val blur = (
+                    luma[i - sw - 1] + luma[i - sw] * 2f + luma[i - sw + 1] +
+                        luma[i - 1] * 2f + luma[i] * 4f + luma[i + 1] * 2f +
+                        luma[i + sw - 1] + luma[i + sw] * 2f + luma[i + sw + 1]
+                    ) / 16f
+                val detail = luma[i] - blur
+                if (abs(detail) <= threshold) continue
+                val delta = (detail * strength).coerceIn(-28f, 28f).toInt()
+                val c = px[i]
+                val a = c ushr 24
+                val r = (((c ushr 16) and 255) + delta).coerceIn(0, 255)
+                val g = (((c ushr 8) and 255) + delta).coerceIn(0, 255)
+                val b = ((c and 255) + delta).coerceIn(0, 255)
+                out[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        }
+        val sharpened = Bitmap.createBitmap(out, sw, sh, Bitmap.Config.ARGB_8888)
+        if (scaled !== source && scaled !== sharpened) scaled.recycle()
+        return sharpened
     }
 }
 
-class HybridBackgroundRemover : BackgroundRemover {
+/**
+ * Remover Hybrid Multi-Provider:
+ * 1. (Opsional) Remove.bg API v1.0 apabila API key diisi pengguna/build.
+ * 2. BRIA RMBG-1.4 Cloud AI (tanpa API key — output WebP alpha ringan & cepat).
+ * 3. iLoveIMG Cloud AI (tanpa API key — probe paralel & upload hemat bandwidth).
+ * 4. BiRefNet Cloud AI (tanpa API key — cadangan tambahan).
+ * 5. Fallback Offline On-Device (ML Kit Selfie Segmentation / Border Color Cluster + Guided Filter + Defringe).
+ */
+class HybridBackgroundRemover(
+    private val removeBgApiKeyProvider: () -> String = { "" },
+) : BackgroundRemover {
     private val segmenter by lazy {
         Segmentation.getClient(
             SelfieSegmenterOptions.Builder()
@@ -436,9 +924,57 @@ class HybridBackgroundRemover : BackgroundRemover {
         )
     }
 
-    override suspend fun removeBackgroundDirect(bitmap: Bitmap): Bitmap? {
-        return kotlinx.coroutines.withTimeoutOrNull(35_000L) { EzRemoveClient.removeBackground(bitmap) }
-            ?: kotlinx.coroutines.withTimeoutOrNull(12_000L) { ILoveImgClient.removeBackground(bitmap) }
+    private val briaClient = GradioBgClient(
+        spaceBaseUrl = "https://briaai-bria-rmbg-1-4.hf.space",
+        endpointName = "run",
+        label = "BRIA RMBG-1.4 AI",
+        uploadMaxSide = 800,
+        sseTimeoutSec = 26L,
+    )
+
+    private val biRefNetClient = GradioBgClient(
+        spaceBaseUrl = "https://not-lain-background-removal.hf.space",
+        endpointName = "image",
+        label = "BiRefNet AI",
+        uploadMaxSide = 576,
+        sseTimeoutSec = 28L,
+    )
+
+    @Volatile
+    private var lastNotice: String? = null
+
+    override fun consumeLastNotice(): String? {
+        val msg = lastNotice
+        lastNotice = null
+        return msg
+    }
+
+    override suspend fun removeBackgroundDirect(
+        bitmap: Bitmap,
+        onProgress: (String) -> Unit,
+    ): CloudCutoutResult? {
+        lastNotice = null
+        val customKey = removeBgApiKeyProvider().trim()
+        if (customKey.isNotEmpty()) {
+            onProgress("Memproses dengan API remove.bg...")
+            val res = RemoveBgClient.removeBackground(bitmap, customKey)
+            res.getOrNull()?.let { return it }
+            lastNotice = res.exceptionOrNull()?.message?.let { "$it — beralih ke AI gratis tanpa API key." }
+        }
+
+        onProgress("Memproses dengan BRIA RMBG-1.4 AI (tanpa API key)...")
+        briaClient.removeBackground(bitmap)?.let { return it }
+
+        onProgress("Mencoba server iLoveIMG AI...")
+        ILoveImgClient.removeBackground(bitmap)?.let { return it }
+
+        onProgress("Mencoba server cadangan BiRefNet AI...")
+        biRefNetClient.removeBackground(bitmap)?.let { return it }
+
+        lastNotice = (lastNotice?.let { "$it " } ?: "") +
+            "Server AI cloud sedang lambat/offline, memakai pemisahan lokal perangkat."
+        onProgress("Memakai pemisahan lokal (offline)...")
+        return null
     }
 
     private suspend fun runRawMask(bmp: Bitmap): FloatArray {
@@ -558,7 +1094,8 @@ object MaskRefiner {
     }
 
     /**
-     * Fallback cerdas pemisahan background berbasis analisis warna latar tepi & sudut gambar.
+     * Fallback cerdas pemisahan background berbasis klaster warna seluruh tepi gambar + center-prior,
+     * jauh lebih akurat dibanding hanya 5 piksel sudut ketika foto bukan selfie manusia atau offline.
      */
     fun fallbackColorSegmentation(bitmap: Bitmap): FloatArray {
         val w = bitmap.width
@@ -567,37 +1104,86 @@ object MaskRefiner {
         val pixels = IntArray(n)
         bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
 
-        val corners = listOf(
-            pixels[0],
-            pixels[min(w - 1, 15)],
-            pixels[w - 1],
-            pixels[(h - 1) * w],
-            pixels[(h - 1) * w + w - 1]
-        )
-        var avgR = 0f
-        var avgG = 0f
-        var avgB = 0f
-        for (c in corners) {
-            avgR += ((c shr 16) and 255).toFloat()
-            avgG += ((c shr 8) and 255).toFloat()
-            avgB += (c and 255).toFloat()
+        // Kumpulkan piksel dari keempat tepi luar (atas, bawah, kiri, kanan) ke bin warna 4-bit (4096 bin)
+        val binCount = 4096
+        val counts = IntArray(binCount)
+        val sumR = FloatArray(binCount)
+        val sumG = FloatArray(binCount)
+        val sumB = FloatArray(binCount)
+
+        fun addBorderSample(x: Int, y: Int) {
+            val c = pixels[y * w + x]
+            val r = (c shr 16) and 255
+            val g = (c shr 8) and 255
+            val b = c and 255
+            val key = ((r ushr 4) shl 8) or ((g ushr 4) shl 4) or (b ushr 4)
+            counts[key]++
+            sumR[key] += r.toFloat()
+            sumG[key] += g.toFloat()
+            sumB[key] += b.toFloat()
         }
-        avgR /= corners.size
-        avgG /= corners.size
-        avgB /= corners.size
+
+        val stepX = max(1, w / 48)
+        val stepY = max(1, h / 48)
+        val marginX = max(1, (w * 0.03f).toInt())
+        val marginY = max(1, (h * 0.03f).toInt())
+        for (x in 0 until w step stepX) {
+            addBorderSample(x, 0)
+            addBorderSample(x, min(h - 1, marginY))
+            addBorderSample(x, h - 1)
+            addBorderSample(x, max(0, h - 1 - marginY))
+        }
+        for (y in 0 until h step stepY) {
+            addBorderSample(0, y)
+            addBorderSample(min(w - 1, marginX), y)
+            addBorderSample(w - 1, y)
+            addBorderSample(max(0, w - 1 - marginX), y)
+        }
+
+        // Pilih hingga 4 klaster warna background yang paling dominan & cukup berbeda
+        val sortedBins = (0 until binCount).filter { counts[it] > 0 }.sortedByDescending { counts[it] }
+        val bgClusters = ArrayList<FloatArray>(4)
+        for (bin in sortedBins) {
+            val cnt = counts[bin].toFloat()
+            val cr = sumR[bin] / cnt
+            val cg = sumG[bin] / cnt
+            val cb = sumB[bin] / cnt
+            val tooClose = bgClusters.any { cl ->
+                abs(cl[0] - cr) + abs(cl[1] - cg) + abs(cl[2] - cb) < 36f
+            }
+            if (!tooClose) {
+                bgClusters.add(floatArrayOf(cr, cg, cb))
+                if (bgClusters.size >= 4) break
+            }
+        }
+        if (bgClusters.isEmpty()) bgClusters.add(floatArrayOf(0f, 0f, 0f))
 
         val conf = FloatArray(n)
-        for (i in 0 until n) {
-            val c = pixels[i]
-            val pr = ((c shr 16) and 255).toFloat()
-            val pg = ((c shr 8) and 255).toFloat()
-            val pb = (c and 255).toFloat()
-            val dist = sqrt(
-                2.1f * (pr - avgR) * (pr - avgR) +
-                    4.0f * (pg - avgG) * (pg - avgG) +
-                    1.9f * (pb - avgB) * (pb - avgB)
-            )
-            conf[i] = smoothstep(20f, 60f, dist)
+        for (y in 0 until h) {
+            val ny = (y.toFloat() / max(1, h - 1) - 0.52f) * 2f
+            val row = y * w
+            for (x in 0 until w) {
+                val nx = (x.toFloat() / max(1, w - 1) - 0.5f) * 2f
+                val c = pixels[row + x]
+                val pr = ((c shr 16) and 255).toFloat()
+                val pg = ((c shr 8) and 255).toFloat()
+                val pb = (c and 255).toFloat()
+
+                var minDist = Float.MAX_VALUE
+                for (cl in bgClusters) {
+                    val dr = pr - cl[0]
+                    val dg = pg - cl[1]
+                    val db = pb - cl[2]
+                    val d = sqrt(2.1f * dr * dr + 4.0f * dg * dg + 1.9f * db * db)
+                    if (d < minDist) minDist = d
+                }
+
+                // Elips tengah memberi bias lembut agar subjek di tengah tidak bolong bila warnanya mirip latar
+                val rDist = hypot(nx * 0.95f, ny * 0.85f)
+                val centerBias = (1f - rDist).coerceIn(0f, 1f) * 0.18f
+                val colorScore = smoothstep(26f, 78f, minDist)
+                conf[row + x] = (colorScore * (0.85f + 0.30f * centerBias) + centerBias * 0.35f).coerceIn(0f, 1f)
+            }
         }
         return conf
     }
@@ -1360,18 +1946,24 @@ class CutoutEditor private constructor(
     companion object {
         /**
          * Proses lengkap di background thread:
-         * 1. Coba iLoveIMG Cloud AI Background Remover (tanpa API key) untuk hasil cutout studio.
-         * 2. Jika tidak ada internet, gunakan segmentasi on-device ML Kit + penghalusan warna + defringe.
+         * 1. Coba cloud AI (Remove.bg jika ber-API-key, lalu BRIA RMBG-1.4 / iLoveIMG / BiRefNet tanpa API key).
+         * 2. Jika tidak ada internet / cloud gagal, gunakan segmentasi on-device ML Kit / Border Color + Guided Filter + Defringe.
          */
-        suspend fun create(original: Bitmap, remover: BackgroundRemover): CutoutEditor {
+        suspend fun create(
+            original: Bitmap,
+            remover: BackgroundRemover,
+            onProgress: (String) -> Unit = {},
+        ): CutoutCreationResult {
             val w = original.width
             val h = original.height
             val n = w * h
 
-            // 1. Coba iLoveIMG terlebih dahulu
-            val cloudCutout = remover.removeBackgroundDirect(original)
-            if (cloudCutout != null) {
-                return withContext(Dispatchers.Default) {
+            // 1. Coba Cloud AI terlebih dahulu
+            val cloudResult = remover.removeBackgroundDirect(original, onProgress)
+            val notice = remover.consumeLastNotice()
+            if (cloudResult != null) {
+                val cloudCutout = cloudResult.bitmap
+                val editor = withContext(Dispatchers.Default) {
                     val srcPixels = IntArray(n)
                     original.getPixels(srcPixels, 0, w, 0, 0, w, h)
 
@@ -1379,25 +1971,32 @@ class CutoutEditor private constructor(
                     cloudCutout.getPixels(cloudPixels, 0, w, 0, 0, w, h)
                     if (cloudCutout !== original) cloudCutout.recycle()
 
-                    val baseAlpha = FloatArray(n)
-                    val mergedRgb = IntArray(n)
-                    for (i in 0 until n) {
-                        val cp = cloudPixels[i]
-                        val a = ((cp ushr 24) and 255) / 255f
-                        baseAlpha[i] = a
-                        // Gunakan RGB dari cloudCutout di area subjek (sudah didefringe oleh iLoveIMG),
-                        // dan RGB dari foto asli di area background agar kuas "Pulihkan" tetap bisa mengembalikan gambar asli!
-                        mergedRgb[i] = if (a > 0.05f) {
-                            (0xFF shl 24) or (cp and 0xFFFFFF)
-                        } else {
-                            (0xFF shl 24) or (srcPixels[i] and 0xFFFFFF)
+                    val baseAlpha = FloatArray(n) { i -> ((cloudPixels[i] ushr 24) and 255) / 255f }
+                    val mergedRgb = if (cloudResult.preserveCloudRgb) {
+                        // Gunakan RGB studio dari cloud PNG asli di area subjek, dan RGB asli di luar agar kuas "Pulihkan" tetap utuh
+                        IntArray(n) { i ->
+                            if (baseAlpha[i] > 0.05f) {
+                                (0xFF shl 24) or (cloudPixels[i] and 0xFFFFFF)
+                            } else {
+                                (0xFF shl 24) or (srcPixels[i] and 0xFFFFFF)
+                            }
                         }
+                    } else {
+                        // Untuk WebP/matte yang di-upscale ke resolusi asli, gunakan piksel RGB asli yang tajam + defringe tepi
+                        MaskRefiner.defringe(srcPixels, baseAlpha, w, h)
                     }
                     CutoutEditor(w, h, mergedRgb, baseAlpha, fromCloudMatte = true)
                 }
+                return CutoutCreationResult(
+                    editor = editor,
+                    engineLabel = cloudResult.engineLabel,
+                    isCloud = true,
+                    notice = notice,
+                )
             }
 
-            // 2. Fallback On-Device jika offline
+            // 2. Fallback On-Device jika offline / cloud tidak merespons
+            onProgress("Memproses pemisahan AI lokal di perangkat...")
             val maxSide = max(w, h)
             val scaleDown = if (maxSide > 800) 800f / maxSide else 1f
             val scaledBmp = if (scaleDown < 0.99f) {
@@ -1418,13 +2017,19 @@ class CutoutEditor private constructor(
                 confScaled
             }
 
-            return withContext(Dispatchers.Default) {
+            val editor = withContext(Dispatchers.Default) {
                 val pixels = IntArray(n)
                 original.getPixels(pixels, 0, w, 0, 0, w, h)
                 val base = MaskRefiner.refine(pixels, fullConf, w, h)
                 val clean = MaskRefiner.defringe(pixels, base, w, h)
                 CutoutEditor(w, h, clean, base, fromCloudMatte = false)
             }
+            return CutoutCreationResult(
+                editor = editor,
+                engineLabel = "Offline AI Perangkat",
+                isCloud = false,
+                notice = notice,
+            )
         }
     }
 }

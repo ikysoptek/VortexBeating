@@ -4,6 +4,8 @@
 
 package com.ikyvortex.vortexmusic.ui.theme
 
+import androidx.compose.runtime.collectAsState
+
 import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -65,6 +67,7 @@ fun TextStyle.tabularNumbers(): TextStyle = copy(fontFeatureSettings = "tnum")
  *   warm paper/carbon surfaces, and crisp architectural hairline borders.
  */
 val LocalAppVisualStyle = staticCompositionLocalOf { "LIQUID_GLASS" }
+val LocalResolvedFonts = staticCompositionLocalOf { com.ikyvortex.vortexmusic.font.ResolvedFontsState() }
 val LocalActiveStyledTheme = staticCompositionLocalOf { com.ikyvortex.vortexmusic.ui.theme.styled.ThemeCatalog.StarRail }
 val LocalStyledThemeEffectEnabled = staticCompositionLocalOf { false }
 
@@ -368,8 +371,10 @@ fun VortexMusicTheme(
         }
     }
 
+    val resolvedFonts by com.ikyvortex.vortexmusic.font.CustomFontManager.resolvedFontsFlow.collectAsState()
     CompositionLocalProvider(
         LocalAppVisualStyle provides (if (isSoft) "EDITORIAL" else visualStyle),
+        LocalResolvedFonts provides resolvedFonts,
         LocalSoftTheme provides isSoft
     ) {
         val effectiveStyledColorScheme = remember(activeStyledTheme, isLegacyStyledTheme, darkTheme, colorScheme) {

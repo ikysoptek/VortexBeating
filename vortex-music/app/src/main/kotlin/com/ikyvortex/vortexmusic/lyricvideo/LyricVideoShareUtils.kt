@@ -1,5 +1,5 @@
 /**
- * Vortex Music Project (C) 2026
+ * Vortex Music Corporation (VMC) Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.lyricvideo
@@ -10,8 +10,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.ikyvortex.vortexmusic.R
 import android.net.ConnectivityManager
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.getSystemService
+import androidx.core.graphics.drawable.toBitmap
 import androidx.media3.common.C
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.CacheDataSource
@@ -28,18 +30,24 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.ikyvortex.vortexmusic.constants.AudioQuality
+import com.ikyvortex.vortexmusic.constants.AudioQualityKey
 import com.ikyvortex.vortexmusic.constants.AudioStyleMode
 import com.ikyvortex.vortexmusic.constants.AudioStyleModeKey
 import com.ikyvortex.vortexmusic.constants.VideoLyricsCardStyle
 import com.ikyvortex.vortexmusic.constants.VideoLyricsCardStyleKey
 import com.ikyvortex.vortexmusic.constants.VideoLyricsEffectStyle
 import com.ikyvortex.vortexmusic.constants.VideoLyricsEffectStyleKey
+import com.ikyvortex.vortexmusic.constants.VideoLyricsFloatAnimation
+import com.ikyvortex.vortexmusic.constants.VideoLyricsFloatAnimationKey
 import com.ikyvortex.vortexmusic.constants.VideoLyricsHideInactiveKey
 import com.ikyvortex.vortexmusic.constants.VideoLyricsJedagJedugKey
 import com.ikyvortex.vortexmusic.constants.VideoLyricsShowUpcomingKey
 import com.ikyvortex.vortexmusic.constants.VideoLyricsSnowKey
 import com.ikyvortex.vortexmusic.constants.VideoLyricsWaveAmplitudePercentKey
 import com.ikyvortex.vortexmusic.constants.VideoLyricsWaveSpeedPercentKey
+import com.ikyvortex.vortexmusic.eq.audio.CustomEqualizerAudioProcessor
+import com.ikyvortex.vortexmusic.eq.data.EQProfileRepository
+import com.ikyvortex.vortexmusic.eq.data.ParametricEQ
 import com.ikyvortex.vortexmusic.lyrics.LyricsEntry
 import com.ikyvortex.vortexmusic.models.MediaMetadata
 import com.ikyvortex.vortexmusic.playback.audio.ReverbAudioProcessor
@@ -47,7 +55,10 @@ import androidx.media3.common.audio.AudioProcessor
 import com.ikyvortex.vortexmusic.utils.ShareUtils
 import com.ikyvortex.vortexmusic.utils.YTPlayerUtils
 import com.ikyvortex.vortexmusic.utils.dataStore
+import com.ikyvortex.vortexmusic.utils.enumPreference
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -74,6 +85,9 @@ object LyricVideoShareUtils {
     private const val TAG = "LyricVideoShareUtils"
     private val clipMutex = Mutex()
 
+    /**
+     * Checks if the given local file is a valid, readable AAC audio file that MediaExtractor and MediaMuxer can handle.
+     */
     fun isValidAudioFile(file: File): Boolean {
         if (!file.exists() || file.length() < 4 * 1024L) return false
         val extractor = MediaExtractor()
@@ -142,9 +156,11 @@ object LyricVideoShareUtils {
 
             if (startUs > 0L) {
                 extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                // Discard audio frames prior to startUs so audio and lyrics start at the exact same timestamp
-                while (extractor.sampleTime in 0L until startUs) {
-                    if (!extractor.advance()) break
+                while (extractor.sampleTime in 0 until startUs) {
+                    if (extractor.sampleTime >= startUs - 12_000L) {
+                        break
+                    }
+                    extractor.advance()
                 }
             }
 
@@ -164,7 +180,7 @@ object LyricVideoShareUtils {
                 }
 
                 if (firstSampleTimeUs == -1L) {
-                    firstSampleTimeUs = maxOf(startUs, sampleTime)
+                    firstSampleTimeUs = sampleTime
                 }
                 val relativePtsUs = (sampleTime - firstSampleTimeUs).coerceAtLeast(0L)
                 if (relativePtsUs > targetDurationUs) break
@@ -187,6 +203,7 @@ object LyricVideoShareUtils {
                 extractor.advance()
             }
 
+            // Require at least 10 valid audio packets and reasonable duration
             val minRequiredDurationUs = minOf(targetDurationUs / 2L, 1_500_000L)
             if (packets.size < 10 || lastPtsUs < minRequiredDurationUs) {
                 return false
@@ -205,13 +222,20 @@ object LyricVideoShareUtils {
         }
     }
 
+    /**
+     * Transcodes any audio format (Opus, Vorbis, WebM, MP3, FLAC, AAC) to standard MP4 AAC
+     * using MediaCodec decoder and encoder, optionally applying [AudioStyleMode]
+     * via [ReverbAudioProcessor] and the active 10-band Equalizer + Bass Boost
+     * via [CustomEqualizerAudioProcessor].
+     */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun transcodeAudioToAac(
         sourceFile: File,
         targetFile: File,
         startTimeMs: Long,
         durationMs: Long,
-        audioStyleMode: AudioStyleMode = AudioStyleMode.NORMAL
+        audioStyleMode: AudioStyleMode = AudioStyleMode.NORMAL,
+        parametricEQ: ParametricEQ? = null
     ): Boolean {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
@@ -245,10 +269,20 @@ object LyricVideoShareUtils {
                 inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceIn(1, 8)
             } else 2
 
+            val pcmFormat = AudioProcessor.AudioFormat(sampleRate, channelCount, C.ENCODING_PCM_16BIT)
+
+            val eqProcessor = if (parametricEQ != null) {
+                CustomEqualizerAudioProcessor().apply {
+                    applyProfile(parametricEQ)
+                    configure(pcmFormat)
+                    flush()
+                }
+            } else null
+
             val reverbProcessor = if (audioStyleMode != AudioStyleMode.NORMAL) {
                 ReverbAudioProcessor().apply {
                     setAudioStyleMode(audioStyleMode)
-                    configure(AudioProcessor.AudioFormat(sampleRate, channelCount, C.ENCODING_PCM_16BIT))
+                    configure(pcmFormat)
                     flush()
                 }
             } else null
@@ -270,16 +304,18 @@ object LyricVideoShareUtils {
                 inputFormat.getLong(MediaFormat.KEY_DURATION)
             } else 0L
 
-            val startUs = if (inputDurationUs in 1L..(startTimeMs * 1000L)) {
+            var startUs = if (inputDurationUs in 1L..(startTimeMs * 1000L)) {
                 0L
             } else {
                 startTimeMs * 1000L
             }
             val targetDurationUs = durationMs * 1000L
-            val endUs = startUs + targetDurationUs
+            var endUs = startUs + targetDurationUs
 
             if (startUs > 0L) {
                 extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                // If seeking failed or jumped to EOF (common on concatenated/VBR MP3 without Xing TOC),
+                // fall back to reading from 0L so we still reach the requested timestamp.
                 if (extractor.sampleTime < 0L) {
                     extractor.seekTo(0L, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                 }
@@ -312,6 +348,7 @@ object LyricVideoShareUtils {
                     return false
                 }
 
+                // 1. Feed extractor into decoder
                 if (!extractorDone) {
                     val inIdx = decoder.dequeueInputBuffer(timeoutUs)
                     if (inIdx >= 0) {
@@ -324,6 +361,7 @@ object LyricVideoShareUtils {
                                 decoder.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                                 extractorDone = true
                             } else {
+                                // Always pass 0 for flags (extractor.sampleFlags uses MediaExtractor constants, not MediaCodec)
                                 decoder.queueInputBuffer(inIdx, 0, sampleSize, maxOf(0L, sampleTime), 0)
                                 extractor.advance()
                             }
@@ -332,6 +370,7 @@ object LyricVideoShareUtils {
                     }
                 }
 
+                // 2. Drain decoder -> optional CustomEqualizerAudioProcessor -> optional ReverbAudioProcessor -> chunked into AAC encoder
                 val currentPending = pendingPcmBuffer
                 if ((currentPending == null || !currentPending.hasRemaining()) && !decoderDone) {
                     val decOutIdx = decoder.dequeueOutputBuffer(decoderBufferInfo, timeoutUs)
@@ -340,20 +379,26 @@ object LyricVideoShareUtils {
                         val decBuf = decoder.getOutputBuffer(decOutIdx)
                         val isEos = (decoderBufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
 
-                        if (decBuf != null && decoderBufferInfo.size > 0) {
-                            val ptsUs = decoderBufferInfo.presentationTimeUs
-                            if (ptsUs >= startUs && ptsUs <= endUs + 50_000L) {
-                                decBuf.position(decoderBufferInfo.offset)
-                                decBuf.limit(decoderBufferInfo.offset + decoderBufferInfo.size)
-                                if (reverbProcessor != null) {
-                                    reverbProcessor.queueInput(decBuf)
-                                    pendingPcmBuffer = reverbProcessor.getOutput()
-                                } else {
-                                    val copy = ByteBuffer.allocateDirect(decoderBufferInfo.size)
-                                    copy.put(decBuf)
-                                    copy.flip()
-                                    pendingPcmBuffer = copy
-                                }
+                        if (decBuf != null && decoderBufferInfo.size > 0 && decoderBufferInfo.presentationTimeUs >= startUs) {
+                            decBuf.position(decoderBufferInfo.offset)
+                            decBuf.limit(decoderBufferInfo.offset + decoderBufferInfo.size)
+
+                            var currentBuf: ByteBuffer = decBuf
+                            if (eqProcessor != null && eqProcessor.isActive) {
+                                eqProcessor.queueInput(currentBuf)
+                                currentBuf = eqProcessor.getOutput()
+                            }
+                            if (reverbProcessor != null && currentBuf.hasRemaining()) {
+                                reverbProcessor.queueInput(currentBuf)
+                                currentBuf = reverbProcessor.getOutput()
+                            }
+                            if (currentBuf === decBuf) {
+                                val copy = ByteBuffer.allocateDirect(decoderBufferInfo.size)
+                                copy.put(decBuf)
+                                copy.flip()
+                                pendingPcmBuffer = copy
+                            } else {
+                                pendingPcmBuffer = currentBuf
                             }
                         }
 
@@ -403,6 +448,7 @@ object LyricVideoShareUtils {
                     }
                 }
 
+                // 3. Drain encoder into memory packet list
                 val encOutIdx = encoder.dequeueOutputBuffer(encoderBufferInfo, timeoutUs)
                 if (encOutIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     lastActivityNs = System.nanoTime()
@@ -474,6 +520,7 @@ object LyricVideoShareUtils {
         startTimeMs: Long,
         durationMs: Long
     ): Boolean {
+        // 1. Try direct remux if audio is already AAC (fastest)
         val extractor = MediaExtractor()
         val directOk = try {
             extractor.setDataSource(sourceFile.absolutePath)
@@ -489,6 +536,7 @@ object LyricVideoShareUtils {
             return true
         }
 
+        // 2. Transcode to standard AAC via MediaCodec (supports Opus, WebM, MP3, etc.)
         Timber.tag(TAG).d("Falling back to MediaCodec transcode to AAC")
         return transcodeAudioToAac(sourceFile, targetFile, startTimeMs, durationMs)
     }
@@ -513,6 +561,10 @@ object LyricVideoShareUtils {
         }
     }
 
+    /**
+     * Resolves strictly the selected audio range (startTimeMs to startTimeMs + durationMs)
+     * and applies [audioStyleMode] + active 10-band Equalizer & Bass Boost if active.
+     */
     suspend fun resolveAudioClip(
         context: Context,
         mediaId: String,
@@ -529,19 +581,23 @@ object LyricVideoShareUtils {
                 .toLong()
                 .coerceAtLeast(1000L)
 
+            val activeParametricEq = EQProfileRepository.loadActiveParametricEQ(context)
+            val eqCacheTag = EQProfileRepository.buildActiveEqCacheTag(context)
+            val needsDspProcessing = audioStyleMode != AudioStyleMode.NORMAL || activeParametricEq != null
+
             val styledClipFile = File(
                 audioDir,
-                "clip_v2_${mediaId}_${startTimeMs}_${durationMs}_${audioStyleMode.name}.m4a"
+                "clip_${mediaId}_${startTimeMs}_${durationMs}_${audioStyleMode.name}_${eqCacheTag}.m4a"
             )
             if (styledClipFile.exists() && isValidAudioFile(styledClipFile)) {
                 Timber.tag(TAG).d("Reusing existing valid styled audio clip: ${styledClipFile.absolutePath}")
                 return@withLock styledClipFile
             }
 
-            val rawClipFile = if (audioStyleMode == AudioStyleMode.NORMAL) {
+            val rawClipFile = if (!needsDspProcessing) {
                 styledClipFile
             } else {
-                File(audioDir, "clip_v2_${mediaId}_${startTimeMs}_${sourceDurationMs}_RAW.m4a")
+                File(audioDir, "clip_${mediaId}_${startTimeMs}_${sourceDurationMs}_RAW.m4a")
             }
 
             if (!rawClipFile.exists() || !isValidAudioFile(rawClipFile)) {
@@ -549,6 +605,7 @@ object LyricVideoShareUtils {
 
                 var rawExtracted = false
 
+                // 0. Check FallbackAudioResolver local disk cache first (complete file already downloaded)
                 FallbackAudioResolver.getCachedStreamFile(mediaId)?.let { fallbackFile ->
                     onProgress?.invoke("Menyiapkan audio dari cache...", 0.10f)
                     if (extractClipFromFile(fallbackFile, rawClipFile, startTimeMs, sourceDurationMs) &&
@@ -559,6 +616,7 @@ object LyricVideoShareUtils {
                     }
                 }
 
+                // 1. Check playerCache and downloadCache (offline / in-memory cache)
                 val activeCaches = listOfNotNull(downloadCache, playerCache)
                 for (cache in activeCaches) {
                     if (rawExtracted) break
@@ -583,6 +641,7 @@ object LyricVideoShareUtils {
                 }
 
                 if (!rawExtracted) {
+                    // 2. Stream online directly according to selected duration
                     val connectivityManager = context.getSystemService<ConnectivityManager>()
                         ?: error("ConnectivityManager tidak tersedia")
 
@@ -594,6 +653,7 @@ object LyricVideoShareUtils {
                         preferMp4Audio = true
                     ).getOrThrow()
 
+                    // 3. Extract clip directly from stream without downloading full audio
                     val durSec = sourceDurationMs / 1000L
                     onProgress?.invoke("Mengunduh audio segmen ($durSec detik)...", 0.12f)
                     val streamSuccess = try {
@@ -611,6 +671,7 @@ object LyricVideoShareUtils {
                     }
 
                     if (!streamSuccess || !isValidAudioFile(rawClipFile)) {
+                        // 4. Fallback: Download temp audio with generous timeout and streaming buffer
                         onProgress?.invoke("Mengunduh audio...", 0.14f)
                         val client = OkHttpClient.Builder()
                             .connectTimeout(30, TimeUnit.SECONDS)
@@ -653,24 +714,36 @@ object LyricVideoShareUtils {
                 }
             }
 
-            if (audioStyleMode == AudioStyleMode.NORMAL) {
+            if (!needsDspProcessing) {
                 return@withLock rawClipFile
             }
 
-            onProgress?.invoke("Menerapkan efek ${audioStyleMode.label}...", 0.18f)
+            val eqSummary = EQProfileRepository.getActiveEqSummaryLabel(context)
+            val effectLabel = buildString {
+                if (audioStyleMode != AudioStyleMode.NORMAL) {
+                    append(audioStyleMode.label)
+                }
+                if (!eqSummary.isNullOrBlank()) {
+                    if (isNotEmpty()) append(" + ")
+                    append(eqSummary)
+                }
+            }.ifBlank { audioStyleMode.label }
+
+            onProgress?.invoke("Menerapkan efek $effectLabel...", 0.18f)
             val styleApplied = transcodeAudioToAac(
                 sourceFile = rawClipFile,
                 targetFile = styledClipFile,
                 startTimeMs = 0L,
                 durationMs = sourceDurationMs + 2000L,
-                audioStyleMode = audioStyleMode
+                audioStyleMode = audioStyleMode,
+                parametricEQ = activeParametricEq
             )
             if (styleApplied && isValidAudioFile(styledClipFile)) {
-                Timber.tag(TAG).d("Styled audio clip (${audioStyleMode.label}) ready: ${styledClipFile.length()} bytes")
+                Timber.tag(TAG).d("Styled audio clip ($effectLabel) ready: ${styledClipFile.length()} bytes")
                 return@withLock styledClipFile
             }
 
-            Timber.tag(TAG).w("Styled transcode fallback to raw clip for ${audioStyleMode.label}")
+            Timber.tag(TAG).w("Styled transcode fallback to raw clip for $effectLabel")
             rawClipFile
         }
     }
@@ -681,7 +754,10 @@ object LyricVideoShareUtils {
                 .setCache(cache)
                 .createDataSource()
 
-            val dataSpec = DataSpec.Builder().setKey(key).build()
+            val dataSpec = DataSpec.Builder()
+                .setUri(Uri.parse("cache://$key"))
+                .setKey(key)
+                .build()
             dataSource.open(dataSpec)
 
             FileOutputStream(destFile).use { output ->
@@ -700,11 +776,15 @@ object LyricVideoShareUtils {
         }
     }
 
+    /**
+     * Loads cover art bitmap via Coil.
+     */
     suspend fun loadCoverBitmap(context: Context, thumbnailUrl: String?): Bitmap? = withContext(Dispatchers.IO) {
         if (thumbnailUrl.isNullOrBlank()) return@withContext null
         try {
             val request = ImageRequest.Builder(context)
                 .data(thumbnailUrl)
+                .size(512, 512)
                 .allowHardware(false)
                 .build()
 
@@ -718,6 +798,10 @@ object LyricVideoShareUtils {
         }
     }
 
+    /**
+     * Generates a complete lyric video file, automatically applying the active [AudioStyleMode]
+     * and active 10-band Equalizer + Bass Boost.
+     */
     suspend fun generateLyricVideo(
         context: Context,
         mediaMetadata: MediaMetadata,
@@ -726,6 +810,7 @@ object LyricVideoShareUtils {
         durationMs: Long,
         cardStyle: VideoLyricsCardStyle? = null,
         effectStyle: VideoLyricsEffectStyle? = null,
+        floatAnimation: VideoLyricsFloatAnimation? = null,
         jedagJedugEnabled: Boolean? = null,
         snowEnabled: Boolean? = null,
         waveAmplitudeScale: Float? = null,
@@ -741,37 +826,68 @@ object LyricVideoShareUtils {
                 runCatching { AudioStyleMode.valueOf(it) }.getOrNull()
             } ?: AudioStyleMode.NORMAL
 
-            onProgress("Menyiapkan segmen audio (${effectiveAudioStyle.label})...", 0.05f)
-            val audioFile = resolveAudioClip(
-                context = context,
-                mediaId = mediaMetadata.id,
-                startTimeMs = startTimeMs,
-                durationMs = durationMs,
-                downloadCache = downloadCache,
-                playerCache = playerCache,
-                audioStyleMode = effectiveAudioStyle,
-                onProgress = onProgress
-            )
-
-            onProgress("Menganalisis amplitudo musik...", 0.22f)
-            val amplitudes = AudioAmplitudeAnalyzer.analyzeAmplitudes(
-                audioFile = audioFile,
-                fps = 30,
-                totalDurationMs = durationMs
-            ) { progress ->
-                onProgress("Menganalisis amplitudo musik...", 0.22f + 0.15f * progress)
+            val eqSummary = EQProfileRepository.getActiveEqSummaryLabel(context)
+            val audioBadge = if (!eqSummary.isNullOrBlank()) {
+                "${effectiveAudioStyle.label} • $eqSummary"
+            } else {
+                effectiveAudioStyle.label
             }
 
-            onProgress("Memuat gambar cover...", 0.38f)
-            val coverBitmap = loadCoverBitmap(context, mediaMetadata.thumbnailUrl)
-            val caseBitmap = try {
-                BitmapFactory.decodeResource(context.resources, R.drawable.lyric_video_cd_case)
-            } catch (e: Exception) {
-                null
+            lateinit var audioFile: File
+            lateinit var amplitudes: FloatArray
+            var coverBitmap: Bitmap? = null
+            var caseBitmap: Bitmap? = null
+            var appLogoBitmap: Bitmap? = null
+
+            coroutineScope {
+                val coverDeferred = async(Dispatchers.IO) {
+                    loadCoverBitmap(context, mediaMetadata.thumbnailUrl)
+                }
+                val caseDeferred = async(Dispatchers.IO) {
+                    try {
+                        BitmapFactory.decodeResource(context.resources, R.drawable.lyric_video_cd_case)
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+                val appLogoDeferred = async(Dispatchers.IO) {
+                    com.ikyvortex.vortexmusic.ui.component.loadTintedVortexLogoBitmap(
+                        context = context,
+                        sizePx = 128,
+                        backgroundForContrast = androidx.compose.ui.graphics.Color(0xFF0A1622),
+                        followThemeTint = false,
+                    )
+                }
+
+                onProgress("Menyiapkan segmen audio ($audioBadge)...", 0.05f)
+                audioFile = resolveAudioClip(
+                    context = context,
+                    mediaId = mediaMetadata.id,
+                    startTimeMs = startTimeMs,
+                    durationMs = durationMs,
+                    downloadCache = downloadCache,
+                    playerCache = playerCache,
+                    audioStyleMode = effectiveAudioStyle,
+                    onProgress = onProgress
+                )
+
+                onProgress("Menganalisis amplitudo musik...", 0.22f)
+                amplitudes = AudioAmplitudeAnalyzer.analyzeAmplitudes(
+                    audioFile = audioFile,
+                    fps = 30,
+                    totalDurationMs = durationMs
+                ) { progress ->
+                    onProgress("Menganalisis amplitudo musik...", 0.22f + 0.15f * progress)
+                }
+
+                onProgress("Menyiapkan gambar & aset...", 0.38f)
+                coverBitmap = coverDeferred.await()
+                caseBitmap = caseDeferred.await()
+                appLogoBitmap = appLogoDeferred.await()
             }
 
             val outputDir = File(context.cacheDir, "lyric_videos").apply { mkdirs() }
-            val outputFile = File(outputDir, "VortexMusic_${mediaMetadata.id}_${System.currentTimeMillis()}.mp4")
+            val outputFile = File(outputDir, "Vortex Music_${mediaMetadata.id}_${System.currentTimeMillis()}.mp4")
 
             val styleStr = prefs[VideoLyricsCardStyleKey] ?: VideoLyricsCardStyle.KASET.name
             val effectiveCardStyle = cardStyle ?: try {
@@ -785,9 +901,15 @@ object LyricVideoShareUtils {
             } catch (e: Exception) {
                 VideoLyricsEffectStyle.KINETIC_SHAKE
             }
+            val floatAnimStr = prefs[VideoLyricsFloatAnimationKey] ?: VideoLyricsFloatAnimation.AUTO_CINEMATIC.name
+            val effectiveFloatAnimation = floatAnimation ?: try {
+                VideoLyricsFloatAnimation.valueOf(floatAnimStr)
+            } catch (e: Exception) {
+                VideoLyricsFloatAnimation.AUTO_CINEMATIC
+            }
             val showUpcoming = prefs[VideoLyricsShowUpcomingKey] ?: true
             val hideInactive = prefs[VideoLyricsHideInactiveKey] ?: (!showUpcoming)
-            val effectiveJedagJedug = jedagJedugEnabled ?: (prefs[VideoLyricsJedagJedugKey] ?: false)
+            val effectiveJedagJedug = jedagJedugEnabled ?: (prefs[VideoLyricsJedagJedugKey] ?: true)
             val effectiveSnow = snowEnabled ?: (prefs[VideoLyricsSnowKey] ?: false)
             val effectiveWaveAmp = waveAmplitudeScale ?: ((prefs[VideoLyricsWaveAmplitudePercentKey] ?: 100) / 100f)
             val effectiveWaveSpeed = waveSpeedScale ?: ((prefs[VideoLyricsWaveSpeedPercentKey] ?: 100) / 100f)
@@ -803,8 +925,10 @@ object LyricVideoShareUtils {
                 durationMs = durationMs,
                 amplitudes = amplitudes,
                 caseBitmap = caseBitmap,
+                appLogoBitmap = appLogoBitmap,
                 cardStyle = effectiveCardStyle,
                 effectStyle = effectiveEffectStyle,
+                floatAnimation = effectiveFloatAnimation,
                 lyricsScale = 1.0f,
                 lyricsOffsetX = 0f,
                 lyricsOffsetY = 0f,
@@ -824,7 +948,13 @@ object LyricVideoShareUtils {
                 audioSpeed = effectiveAudioStyle.speed
             )
 
-            LyricVideoEncoder.encodeLyricVideo(config, onProgress)
+            try {
+                LyricVideoEncoder.encodeLyricVideo(config, onProgress)
+            } finally {
+                try { coverBitmap?.let { if (!it.isRecycled) it.recycle() } } catch (_: Exception) {}
+                try { caseBitmap?.let { if (!it.isRecycled) it.recycle() } } catch (_: Exception) {}
+                try { appLogoBitmap?.let { if (!it.isRecycled) it.recycle() } } catch (_: Exception) {}
+            }
 
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Failed to generate lyric video")
@@ -832,6 +962,9 @@ object LyricVideoShareUtils {
         }
     }
 
+    /**
+     * Shares the rendered lyric video MP4 file to a selected platform or system chooser.
+     */
     fun shareLyricVideo(
         context: Context,
         videoFile: File,
@@ -864,12 +997,16 @@ object LyricVideoShareUtils {
                 context.startActivity(intent)
             }
         } catch (e: Exception) {
+            // Fallback to generic chooser if specific app isn't installed
             if (platform != ShareUtils.SharePlatform.GENERIC) {
                 shareLyricVideo(context, videoFile, songTitle, songArtist, ShareUtils.SharePlatform.GENERIC)
             }
         }
     }
 
+    /**
+     * Saves the generated lyric video MP4 directly to the device Gallery (Movies/Vortex Music).
+     */
     fun saveVideoToGallery(
         context: Context,
         videoFile: File,
@@ -879,13 +1016,13 @@ object LyricVideoShareUtils {
         if (!videoFile.exists() || videoFile.length() == 0L) return null
         return try {
             val safeTitle = songTitle.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(40)
-            val fileName = "VortexMusic_${safeTitle}_${System.currentTimeMillis()}.mp4"
+            val fileName = "Vortex Music_${safeTitle}_${System.currentTimeMillis()}.mp4"
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val contentValues = ContentValues().apply {
                     put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
                     put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                    put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/VortexMusic")
+                    put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Vortex Music")
                     put(MediaStore.Video.Media.IS_PENDING, 1)
                 }
 
@@ -907,7 +1044,7 @@ object LyricVideoShareUtils {
                 @Suppress("DEPRECATION")
                 val moviesDir = File(
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-                    "VortexMusic"
+                    "Vortex Music"
                 ).apply { mkdirs() }
                 val targetFile = File(moviesDir, fileName)
                 videoFile.copyTo(targetFile, overwrite = true)
@@ -925,6 +1062,10 @@ object LyricVideoShareUtils {
         }
     }
 
+    /**
+     * Uploads the generated lyric video MP4 to filebin.net (Primary #1 provider) with automatic fallbacks
+     * (tmpfiles.org, litterbox.catbox.moe, and uguu.se) and returns the public temporary share URL.
+     */
     suspend fun uploadVideoToTempFiles(videoFile: File): Result<String> = withContext(Dispatchers.IO) {
         if (!videoFile.exists() || videoFile.length() == 0L) {
             return@withContext Result.failure(IllegalArgumentException("Berkas video tidak ditemukan"))
@@ -938,18 +1079,19 @@ object LyricVideoShareUtils {
             .followSslRedirects(true)
             .build()
 
-        val compactUploadName = "vortexmusic_${System.currentTimeMillis() % 1_000_000L}.mp4"
+        // 1. Primary (#1 Provider): filebin.net API (POST https://filebin.net/{bin}/{filename})
+        val compactUploadName = "beatles_${System.currentTimeMillis() % 1_000_000L}.mp4"
         try {
             val randomSuffix = java.util.UUID.randomUUID().toString().replace("-", "").take(8).lowercase()
-            val binId = "vortexmusic$randomSuffix"
+            val binId = "beatles$randomSuffix"
             val targetUrl = "https://filebin.net/$binId/$compactUploadName"
             val rawBody = videoFile.asRequestBody("application/octet-stream".toMediaType())
 
             val request = Request.Builder()
                 .url(targetUrl)
                 .header("Accept", "application/json")
-                .header("cid", "vortexmusic-${System.currentTimeMillis()}")
-                .header("User-Agent", "Mozilla/5.0 (Android; VortexMusic)")
+                .header("cid", "beatles-${System.currentTimeMillis()}")
+                .header("User-Agent", "Mozilla/5.0 (Android; Vortex MusicMusic)")
                 .post(rawBody)
                 .build()
 
@@ -972,6 +1114,7 @@ object LyricVideoShareUtils {
         val mediaType = "video/mp4".toMediaType()
         val fileBody = videoFile.asRequestBody(mediaType)
 
+        // 2. Fallback 1: tmpfiles.org API
         try {
             val multipart = MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
@@ -980,7 +1123,7 @@ object LyricVideoShareUtils {
 
             val request = Request.Builder()
                 .url("https://tmpfiles.org/api/v1/upload")
-                .header("User-Agent", "Mozilla/5.0 (Android; VortexMusic)")
+                .header("User-Agent", "Mozilla/5.0 (Android; Vortex MusicMusic)")
                 .post(multipart)
                 .build()
 
@@ -999,6 +1142,7 @@ object LyricVideoShareUtils {
             Timber.tag(TAG).w(e, "tmpfiles.org upload failed, trying litterbox fallback")
         }
 
+        // 3. Fallback 2: litterbox.catbox.moe (24h temp file host)
         try {
             val multipart = MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
@@ -1009,7 +1153,7 @@ object LyricVideoShareUtils {
 
             val request = Request.Builder()
                 .url("https://litterbox.catbox.moe/resources/internals/api.php")
-                .header("User-Agent", "Mozilla/5.0 (Android; VortexMusic)")
+                .header("User-Agent", "Mozilla/5.0 (Android; Vortex MusicMusic)")
                 .post(multipart)
                 .build()
 
@@ -1023,6 +1167,7 @@ object LyricVideoShareUtils {
             Timber.tag(TAG).w(e, "litterbox upload failed, trying uguu.se fallback")
         }
 
+        // 4. Fallback 3: uguu.se temp file host
         try {
             val multipart = MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
@@ -1031,7 +1176,7 @@ object LyricVideoShareUtils {
 
             val request = Request.Builder()
                 .url("https://uguu.se/upload")
-                .header("User-Agent", "Mozilla/5.0 (Android; VortexMusic)")
+                .header("User-Agent", "Mozilla/5.0 (Android; Vortex MusicMusic)")
                 .post(multipart)
                 .build()
 

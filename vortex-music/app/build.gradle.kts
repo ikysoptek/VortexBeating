@@ -366,6 +366,7 @@ dependencies {
 
     implementation(libs.coil)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.work.runtime.ktx)
     implementation(libs.coil.gif)
 
     implementation(libs.ucrop)

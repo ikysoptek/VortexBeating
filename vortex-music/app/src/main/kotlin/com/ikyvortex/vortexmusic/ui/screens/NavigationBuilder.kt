@@ -382,6 +382,15 @@ fun NavGraphBuilder.navigationBuilder(
     composable("settings/appearance/theme") {
         ThemeScreen(navController)
     }
+    composable("settings/appearance/fonts/store") {
+        com.ikyvortex.vortexmusic.ui.screens.settings.fonts.FontStoreScreen(navController)
+    }
+    composable("settings/appearance/fonts/downloaded") {
+        com.ikyvortex.vortexmusic.ui.screens.settings.fonts.DownloadedFontsScreen(navController)
+    }
+    composable("settings/appearance/fonts/licenses") {
+        com.ikyvortex.vortexmusic.ui.screens.settings.fonts.FontLicensesScreen(navController)
+    }
     composable("settings/logo_theme") {
         LogoThemeScreen(navController)
     }

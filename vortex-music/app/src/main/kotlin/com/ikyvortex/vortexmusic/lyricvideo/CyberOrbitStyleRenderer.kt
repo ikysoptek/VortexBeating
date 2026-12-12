@@ -292,7 +292,7 @@ class CyberOrbitStyleRenderer(
                 snowEnabled = snowEnabled
             )
             renderBottomEqualizerBar(canvas, cx, h, s, tSec, amplitude, beatEnergy)
-            renderBottomVortex MusicPosterWatermark(canvas)
+            renderBottomVortexPosterWatermark(canvas)
             return
         }
 
@@ -330,7 +330,7 @@ class CyberOrbitStyleRenderer(
                 snowEnabled = snowEnabled
             )
             renderBottomEqualizerBar(canvas, cx, h, s, tSec, amplitude, beatEnergy)
-            renderBottomVortex MusicPosterWatermark(canvas)
+            renderBottomVortexPosterWatermark(canvas)
             return
         }
 
@@ -431,7 +431,7 @@ class CyberOrbitStyleRenderer(
 
         // Persistent Bottom-Center Mini Audio Spectrum Equalizer Pill + Official Vortex Music Poster Watermark
         renderBottomEqualizerBar(canvas, cx, h, s, tSec, amplitude, beatEnergy)
-        renderBottomVortex MusicPosterWatermark(canvas)
+        renderBottomVortexPosterWatermark(canvas)
     }
 
     // =============================================================================================
@@ -1918,7 +1918,7 @@ class CyberOrbitStyleRenderer(
      * Dark-glass rounded square badge (`#0E2233 -> #061018` gradient + white rim border + Vortex Music app logo)
      * paired with bold white `"Vortex Music"` label anchored at bottom-center.
      */
-    private fun renderBottomVortex MusicPosterWatermark(canvas: Canvas) {
+    private fun renderBottomVortexPosterWatermark(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
         val label = "Vortex Music"

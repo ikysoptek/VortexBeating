@@ -1121,4 +1121,47 @@ object LyricsUtils {
     private fun isCyrillicVowel(char: Char): Boolean {
         return "АаЕеЄєИиІіЇїОоУуЮюЯяЫыЭэ".contains(char)
     }
+
+    fun extractVocalistAndCleanText(rawText: String): Triple<String, String?, Boolean> {
+        var text = rawText.trimStart()
+        var agent: String? = null
+        var isBackground = false
+
+        var changed = true
+        while (changed) {
+            changed = false
+
+            val agentMatch = AGENT_REGEX.find(text)
+            if (agentMatch != null && agentMatch.range.first == 0) {
+                if (agent == null) agent = normalizeAgentId(agentMatch.groupValues[1])
+                text = text.removeRange(agentMatch.range).trimStart()
+                changed = true
+            }
+
+            if (BACKGROUND_REGEX.containsMatchIn(text)) {
+                isBackground = true
+                text = text.replaceFirst(BACKGROUND_REGEX, "").trimStart()
+                changed = true
+            }
+
+            val vocMatch = VOCALIST_PREFIX_REGEX.find(text)
+            if (vocMatch != null) {
+                val num = vocMatch.groupValues.drop(1).firstOrNull { it.isNotEmpty() }
+                if (agent == null && !num.isNullOrEmpty()) {
+                    agent = normalizeAgentId(num)
+                }
+                text = text.substring(vocMatch.range.last + 1).trimStart()
+                changed = true
+            }
+        }
+
+        // Also check if {agent:...} appeared slightly inside the prefix
+        val remainingAgentMatch = AGENT_REGEX.find(text)
+        if (remainingAgentMatch != null) {
+            if (agent == null) agent = normalizeAgentId(remainingAgentMatch.groupValues[1])
+            text = text.replaceFirst(AGENT_REGEX, "").trimStart()
+        }
+
+        return Triple(text, agent, isBackground)
+    }
 }

@@ -143,7 +143,9 @@ fun LyricVideoCreationDialog(
     mediaMetadata: MediaMetadata,
     lyrics: List<LyricsEntry>?,
     currentPlaybackPositionMs: Long = 0L,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    initialStartTimeSec: Float? = null,
+    initialEndTimeSec: Float? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -241,7 +243,7 @@ fun LyricVideoCreationDialog(
             height = 720,
             caseBitmap = caseBitmap,
             appLogoBitmap = appLogoBitmap,
-            brandText = "@Vortex MusicMusic",
+            brandText = "@VortexMusic",
             artistHandle = handle,
         )
     }
@@ -2726,14 +2728,14 @@ private fun WaveSettingsWithDummyPreviewCard(
                         }
                         native.drawCircle(caseCx, caseCy, discR * 0.32f, hubPaint)
 
-                        // Mini @Vortex MusicMusic above dummy case
+                        // Mini @VortexMusic above dummy case
                         val miniTagPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                             color = android.graphics.Color.WHITE
                             textSize = h * 0.085f
                             textAlign = android.graphics.Paint.Align.CENTER
                             typeface = com.ikyvortex.vortexmusic.font.CustomFontManager.resolveExporterTypeface(weight = 700)
                         }
-                        native.drawText("@Vortex MusicMusic", caseCx, dummyCaseRect.top - 4f, miniTagPaint)
+                        native.drawText("@VortexMusic", caseCx, dummyCaseRect.top - 4f, miniTagPaint)
 
                         // Mini bass bars below dummy case
                         val miniBarPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {

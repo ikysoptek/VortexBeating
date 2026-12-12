@@ -887,7 +887,7 @@ object LyricVideoShareUtils {
             }
 
             val outputDir = File(context.cacheDir, "lyric_videos").apply { mkdirs() }
-            val outputFile = File(outputDir, "Vortex Music_${mediaMetadata.id}_${System.currentTimeMillis()}.mp4")
+            val outputFile = File(outputDir, "Vortex_${mediaMetadata.id}_${System.currentTimeMillis()}.mp4")
 
             val styleStr = prefs[VideoLyricsCardStyleKey] ?: VideoLyricsCardStyle.KASET.name
             val effectiveCardStyle = cardStyle ?: try {
@@ -1016,7 +1016,7 @@ object LyricVideoShareUtils {
         if (!videoFile.exists() || videoFile.length() == 0L) return null
         return try {
             val safeTitle = songTitle.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(40)
-            val fileName = "Vortex Music_${safeTitle}_${System.currentTimeMillis()}.mp4"
+            val fileName = "Vortex_${safeTitle}_${System.currentTimeMillis()}.mp4"
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val contentValues = ContentValues().apply {
@@ -1091,7 +1091,7 @@ object LyricVideoShareUtils {
                 .url(targetUrl)
                 .header("Accept", "application/json")
                 .header("cid", "beatles-${System.currentTimeMillis()}")
-                .header("User-Agent", "Mozilla/5.0 (Android; Vortex MusicMusic)")
+                .header("User-Agent", "Mozilla/5.0 (Android; VortexMusic)")
                 .post(rawBody)
                 .build()
 
@@ -1123,7 +1123,7 @@ object LyricVideoShareUtils {
 
             val request = Request.Builder()
                 .url("https://tmpfiles.org/api/v1/upload")
-                .header("User-Agent", "Mozilla/5.0 (Android; Vortex MusicMusic)")
+                .header("User-Agent", "Mozilla/5.0 (Android; VortexMusic)")
                 .post(multipart)
                 .build()
 
@@ -1153,7 +1153,7 @@ object LyricVideoShareUtils {
 
             val request = Request.Builder()
                 .url("https://litterbox.catbox.moe/resources/internals/api.php")
-                .header("User-Agent", "Mozilla/5.0 (Android; Vortex MusicMusic)")
+                .header("User-Agent", "Mozilla/5.0 (Android; VortexMusic)")
                 .post(multipart)
                 .build()
 
@@ -1176,7 +1176,7 @@ object LyricVideoShareUtils {
 
             val request = Request.Builder()
                 .url("https://uguu.se/upload")
-                .header("User-Agent", "Mozilla/5.0 (Android; Vortex MusicMusic)")
+                .header("User-Agent", "Mozilla/5.0 (Android; VortexMusic)")
                 .post(multipart)
                 .build()
 

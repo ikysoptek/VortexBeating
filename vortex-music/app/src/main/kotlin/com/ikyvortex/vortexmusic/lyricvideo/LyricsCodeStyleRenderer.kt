@@ -312,7 +312,7 @@ internal class LyricsCodeStyleRenderer(
         val statements = cachedStatements
         val flatRows = cachedFlattenedRows
         if (statements.isEmpty() || flatRows.isEmpty()) {
-            renderBottomVortex MusicWatermark(canvas)
+            renderBottomVortexWatermark(canvas)
             return
         }
 
@@ -586,7 +586,7 @@ internal class LyricsCodeStyleRenderer(
         }
 
         // 7. Poster-style Vortex Music Music watermark anchored cleanly at the bottom center
-        renderBottomVortex MusicWatermark(canvas)
+        renderBottomVortexWatermark(canvas)
     }
 
     /**
@@ -824,7 +824,7 @@ internal class LyricsCodeStyleRenderer(
      * Renders the Vortex Music Music bottom-center watermark matching the Poster WatermarkMode2 design:
      * dark-glass rounded badge with app logo + bold white "Vortex Music Music" label anchored at the base.
      */
-    private fun renderBottomVortex MusicWatermark(canvas: Canvas) {
+    private fun renderBottomVortexWatermark(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
         val label = "Vortex Music Music"

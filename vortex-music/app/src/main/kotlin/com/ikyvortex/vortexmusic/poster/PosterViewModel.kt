@@ -1720,7 +1720,7 @@ class PosterViewModel @Inject constructor(
     }
 
     private fun writeToGallery(bitmap: Bitmap): PosterSaveResult {
-        val name = "Vortex Music_Poster_${System.currentTimeMillis()}"
+        val name = "Vortex_Poster_${System.currentTimeMillis()}"
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
@@ -1980,7 +1980,7 @@ class PosterViewModel @Inject constructor(
 
     fun createTempPosterVideoFile(): File {
         val dir = File(context.cacheDir, "images").apply { mkdirs() }
-        return File(dir, "Vortex Music_Poster_${System.currentTimeMillis()}.mp4")
+        return File(dir, "Vortex_Poster_${System.currentTimeMillis()}.mp4")
     }
 
     fun sharePosterVideoFile(file: File): Uri? {
@@ -2002,7 +2002,7 @@ class PosterViewModel @Inject constructor(
         if (!mp4File.exists() || mp4File.length() <= 0L) {
             return PosterSaveResult.Failed("File video poster tidak ditemukan")
         }
-        val name = "Vortex Music_Poster_${System.currentTimeMillis()}"
+        val name = "Vortex_Poster_${System.currentTimeMillis()}"
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
@@ -2046,7 +2046,7 @@ class PosterViewModel @Inject constructor(
 
     fun createTempLivePhotoFile(): File {
         val dir = File(context.cacheDir, "images").apply { mkdirs() }
-        return File(dir, "MVIMG_Vortex Music_${System.currentTimeMillis()}.jpg")
+        return File(dir, "MVIMG_Vortex_${System.currentTimeMillis()}.jpg")
     }
 
     fun shareLivePhotoFile(file: File): Uri? {
@@ -2068,7 +2068,7 @@ class PosterViewModel @Inject constructor(
         if (!motionJpegFile.exists() || motionJpegFile.length() <= 0L) {
             return PosterSaveResult.Failed("File Foto Live tidak ditemukan")
         }
-        val name = "MVIMG_Vortex Music_${System.currentTimeMillis()}"
+        val name = "MVIMG_Vortex_${System.currentTimeMillis()}"
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {

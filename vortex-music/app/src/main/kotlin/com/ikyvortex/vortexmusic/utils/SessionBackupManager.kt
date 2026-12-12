@@ -548,8 +548,7 @@ object SessionBackupManager {
                         themeObj.optBoolean("styledThemeEffectBeatReact", false)
                 }
                 themeObj.optString("activeLauncherIconAlias")?.takeIf { it.isNotBlank() }?.let { aliasStr ->
-                    val alias = com.ikyvortex.vortexmusic.utils.LauncherIconAlias.fromPrefValue(aliasStr)
-                    prefs[com.ikyvortex.vortexmusic.constants.ActiveLauncherIconAliasKey] = alias.name
+                    prefs[com.ikyvortex.vortexmusic.constants.ActiveLauncherIconAliasKey] = aliasStr
                 }
             }
 

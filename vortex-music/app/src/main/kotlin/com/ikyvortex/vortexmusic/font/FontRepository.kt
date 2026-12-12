@@ -75,7 +75,7 @@ object FontRepository {
     const val CELLULAR_WARNING_THRESHOLD_BYTES = 5L * 1024L * 1024L // 5 MB
 
     val userAgentString: String =
-        "Vortex MusicMusic/${BuildConfig.VERSION_NAME} (Android; +https://beatles-app.my.id)"
+        "VortexMusic/${BuildConfig.VERSION_NAME} (Android; +https://beatles-app.my.id)"
 
     val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()

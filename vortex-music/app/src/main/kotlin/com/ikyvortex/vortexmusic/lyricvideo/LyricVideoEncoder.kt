@@ -134,7 +134,7 @@ object LyricVideoEncoder {
             height = VIDEO_HEIGHT,
             caseBitmap = config.caseBitmap,
             appLogoBitmap = config.appLogoBitmap,
-            brandText = "@Vortex MusicMusic",
+            brandText = "@VortexMusic",
             artistHandle = artistHandle,
             cardStyle = config.cardStyle,
             effectStyle = config.effectStyle,

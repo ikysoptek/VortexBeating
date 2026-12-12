@@ -48,7 +48,7 @@ class LyricVideoRenderer(
     val height: Int = 720,
     private val caseBitmap: Bitmap? = null,
     private val appLogoBitmap: Bitmap? = null,
-    private val brandText: String = "@Vortex MusicMusic",
+    private val brandText: String = "@VortexMusic",
     private val artistHandle: String = "@Vortex Music",
     var cardStyle: VideoLyricsCardStyle = VideoLyricsCardStyle.KASET,
     var effectStyle: VideoLyricsEffectStyle = VideoLyricsEffectStyle.KINETIC_SHAKE,
@@ -1629,9 +1629,9 @@ class LyricVideoRenderer(
         // 3. Subtle stroke border around cover
         canvas.drawRoundRect(normalCardRect, cardCornerRadius, cardCornerRadius, normalCardBorderPaint)
 
-        // 3b. @Vortex MusicMusic Brand Tag above cover
+        // 3b. @VortexMusic Brand Tag above cover
         val tagText = when {
-            brandText.isBlank() || brandText.equals("Vortex Music", ignoreCase = true) -> "@Vortex MusicMusic"
+            brandText.isBlank() || brandText.equals("Vortex Music", ignoreCase = true) -> "@VortexMusic"
             brandText.startsWith("@") -> brandText
             else -> "@$brandText"
         }
@@ -1841,7 +1841,7 @@ class LyricVideoRenderer(
 
     private fun renderBrandText(canvas: Canvas, cam: CameraRigState) {
         val tagText = when {
-            brandText.isBlank() || brandText.equals("Vortex Music", ignoreCase = true) -> "@Vortex MusicMusic"
+            brandText.isBlank() || brandText.equals("Vortex Music", ignoreCase = true) -> "@VortexMusic"
             brandText.startsWith("@") -> brandText
             else -> "@$brandText"
         }

@@ -22,6 +22,7 @@ android {
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
+        buildConfigField("String", "REMOVE_BG_API_KEY", "\"\"")
         applicationId = "com.ikyvortex.vortexmusic"
         minSdk = 23
         targetSdk = 36

@@ -21,4 +21,7 @@ object AppLocaleManager {
     fun localized(context: Context, en: String, id: String): String {
         return if (isIndonesian(context)) id else en
     }
+
+    val currentLanguageTag: String
+        get() = if (isIndonesian()) "id" else "en"
 }

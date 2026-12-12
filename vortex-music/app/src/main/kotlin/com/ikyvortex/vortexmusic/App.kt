@@ -263,6 +263,25 @@ class App : Application(), SingletonImageLoader.Factory {
         }
     }
 
+    private val imageOkHttpClient: okhttp3.OkHttpClient by lazy {
+        okhttp3.OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val host = req.url.host.lowercase()
+                val referer = com.ikyvortex.vortexmusic.webtoon.StoryServer.resolveImageReferer(host)
+                if (referer != null) {
+                    val b = req.newBuilder()
+                        .header("Referer", referer)
+                        .header("User-Agent", com.ikyvortex.vortexmusic.webtoon.WebtoonRepository.MOBILE_UA)
+                    if (host.contains("shinigami") || host.contains("shngm")) {
+                        b.header("Origin", referer.trimEnd('/'))
+                    }
+                    chain.proceed(b.build())
+                } else chain.proceed(req)
+            }
+            .build()
+    }
+
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         val isTv = packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
         val defaultCacheSize = if (isTv) 64 else 512 // Smaller default for TV to prevent storage accumulation
@@ -288,6 +307,7 @@ class App : Application(), SingletonImageLoader.Factory {
                 } else {
                     add(coil3.gif.GifDecoder.Factory())
                 }
+                add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { imageOkHttpClient }))
                 add(object : Interceptor {
                     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
                         val result = chain.proceed()

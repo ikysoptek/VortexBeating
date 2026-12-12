@@ -4,6 +4,14 @@
 
 package com.ikyvortex.vortexmusic.ui.screens
 
+import com.ikyvortex.vortexmusic.ui.screens.story.StoryDetailScreen
+import com.ikyvortex.vortexmusic.ui.screens.story.StoryExploreScreen
+import com.ikyvortex.vortexmusic.ui.screens.story.StoryHomeScreen
+import com.ikyvortex.vortexmusic.ui.screens.story.StoryLibraryScreen
+import com.ikyvortex.vortexmusic.ui.screens.story.StorySearchScreen
+import com.ikyvortex.vortexmusic.ui.screens.story.StoryViewerScreen
+import java.net.URLDecoder
+
 import com.ikyvortex.vortexmusic.ui.screens.settings.vx.*
 import android.app.Activity
 import androidx.compose.animation.core.tween
@@ -475,5 +483,116 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("recognition_history") {
         RecognitionHistoryScreen(navController)
+    }
+
+    // Baca Cerita / Webtoon Indonesia Mode Routes
+    composable(Screens.StoryHome.route) {
+        StoryHomeScreen(navController)
+    }
+
+    composable(Screens.StorySchedule.route) {
+        StoryExploreScreen(navController = navController, initialTab = null)
+    }
+
+    composable(
+        route = "story_schedule?tab={tab}",
+        arguments = listOf(
+            navArgument("tab") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        )
+    ) { backStackEntry ->
+        StoryExploreScreen(
+            navController = navController,
+            initialTab = backStackEntry.arguments?.getString("tab"),
+        )
+    }
+
+    composable(Screens.StorySearch.route) {
+        StorySearchScreen(navController)
+    }
+
+    composable(Screens.StoryLibrary.route) {
+        StoryLibraryScreen(navController)
+    }
+
+    composable(
+        route = "story_detail/{titleNo}?type={type}&server={server}&url={url}",
+        arguments = listOf(
+            navArgument("titleNo") { type = NavType.LongType },
+            navArgument("type") {
+                type = NavType.StringType
+                defaultValue = "WEBTOON"
+            },
+            navArgument("server") {
+                type = NavType.StringType
+                defaultValue = "SERVER_1"
+            },
+            navArgument("url") {
+                type = NavType.StringType
+                defaultValue = ""
+            },
+        )
+    ) { backStackEntry ->
+        val tNo = backStackEntry.arguments?.getLong("titleNo") ?: 0L
+        val typeRaw = backStackEntry.arguments?.getString("type") ?: "WEBTOON"
+        val serverRaw = backStackEntry.arguments?.getString("server") ?: "SERVER_1"
+        val encUrl = backStackEntry.arguments?.getString("url").orEmpty()
+        val decUrl = runCatching { URLDecoder.decode(encUrl, "UTF-8") }.getOrDefault(encUrl)
+        StoryDetailScreen(
+            titleNo = tNo,
+            typeRaw = typeRaw,
+            serverRaw = serverRaw,
+            urlHint = decUrl,
+            navController = navController,
+        )
+    }
+
+    composable(
+        route = "story_viewer/{titleNo}/{episodeNo}?type={type}&server={server}&viewerUrl={viewerUrl}&posterUrl={posterUrl}",
+        enterTransition = { fadeIn(tween(170)) },
+        exitTransition = { fadeOut(tween(140)) },
+        popEnterTransition = { fadeIn(tween(150)) },
+        popExitTransition = { fadeOut(tween(140)) },
+        arguments = listOf(
+            navArgument("titleNo") { type = NavType.LongType },
+            navArgument("episodeNo") { type = NavType.IntType },
+            navArgument("type") {
+                type = NavType.StringType
+                defaultValue = "WEBTOON"
+            },
+            navArgument("server") {
+                type = NavType.StringType
+                defaultValue = "SERVER_1"
+            },
+            navArgument("viewerUrl") {
+                type = NavType.StringType
+                defaultValue = ""
+            },
+            navArgument("posterUrl") {
+                type = NavType.StringType
+                defaultValue = ""
+            },
+        )
+    ) { backStackEntry ->
+        val tNo = backStackEntry.arguments?.getLong("titleNo") ?: 0L
+        val epNo = backStackEntry.arguments?.getInt("episodeNo") ?: 1
+        val typeRaw = backStackEntry.arguments?.getString("type") ?: "WEBTOON"
+        val serverRaw = backStackEntry.arguments?.getString("server") ?: "SERVER_1"
+        val encViewer = backStackEntry.arguments?.getString("viewerUrl").orEmpty()
+        val encPoster = backStackEntry.arguments?.getString("posterUrl").orEmpty()
+        val decViewer = runCatching { URLDecoder.decode(encViewer, "UTF-8") }.getOrDefault(encViewer)
+        val decPoster = runCatching { URLDecoder.decode(encPoster, "UTF-8") }.getOrDefault(encPoster)
+        StoryViewerScreen(
+            titleNo = tNo,
+            episodeNo = epNo,
+            typeRaw = typeRaw,
+            serverRaw = serverRaw,
+            viewerUrl = decViewer,
+            posterUrl = decPoster,
+            navController = navController,
+        )
     }
 }

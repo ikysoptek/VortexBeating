@@ -51,7 +51,36 @@ sealed class Screens(
         route = "profile"
     )
 
+    object StoryHome : Screens(
+        titleId = R.string.tab_story_home,
+        iconIdInactive = R.drawable.home_outlined,
+        iconIdActive = R.drawable.home_filled,
+        route = "story_home"
+    )
+
+    object StorySchedule : Screens(
+        titleId = R.string.tab_story_schedule,
+        iconIdInactive = R.drawable.grid_view,
+        iconIdActive = R.drawable.grid_view,
+        route = "story_schedule"
+    )
+
+    object StorySearch : Screens(
+        titleId = R.string.tab_story_search,
+        iconIdInactive = R.drawable.search,
+        iconIdActive = R.drawable.search,
+        route = "story_search"
+    )
+
+    object StoryLibrary : Screens(
+        titleId = R.string.tab_story_library,
+        iconIdInactive = R.drawable.favorite_border,
+        iconIdActive = R.drawable.favorite,
+        route = "story_library"
+    )
+
     companion object {
         val MainScreens = listOf(Home, Search, Library, Tools, Profile)
+        val StoryScreens = listOf(StoryHome, StorySchedule, StorySearch, StoryLibrary)
     }
 }

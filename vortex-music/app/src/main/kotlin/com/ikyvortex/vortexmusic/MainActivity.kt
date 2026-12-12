@@ -822,8 +822,21 @@ class MainActivity : ComponentActivity() {
                     com.ikyvortex.vortexmusic.streak.MusicJourneyManager.ensureInitialized(this@MainActivity)
                 }
 
-                val navigationItems = remember {
-                    listOf(Screens.Home, Screens.Search, Screens.Library, Screens.Tools, Screens.Profile)
+                val (appExperienceModePref, onAppExperienceModePrefChange) = rememberPreference(
+                    com.ikyvortex.vortexmusic.constants.AppExperienceModeKey,
+                    defaultValue = com.ikyvortex.vortexmusic.webtoon.AppExperienceMode.MUSIC.name
+                )
+                val activeExperienceMode = remember(appExperienceModePref) {
+                    com.ikyvortex.vortexmusic.webtoon.AppExperienceMode.fromPref(appExperienceModePref)
+                }
+                var showModeSwitcherDialog by rememberSaveable { mutableStateOf(false) }
+
+                val navigationItems = remember(activeExperienceMode) {
+                    if (activeExperienceMode == com.ikyvortex.vortexmusic.webtoon.AppExperienceMode.STORY) {
+                        Screens.StoryScreens
+                    } else {
+                        listOf(Screens.Home, Screens.Search, Screens.Library, Screens.Tools, Screens.Profile)
+                    }
                 }
                 
                 val (useNewMiniPlayerDesign) = rememberPreference(UseNewMiniPlayerDesignKey, defaultValue = true)
@@ -884,8 +897,10 @@ class MainActivity : ComponentActivity() {
                 val shouldShowNavigationBar = remember(currentRoute, navigationItemRoutes) {
                     currentRoute == null ||
                         navigationItemRoutes.contains(currentRoute) ||
-                        currentRoute!!.startsWith("search/")
+                        currentRoute!!.startsWith("search/") ||
+                        currentRoute!!.startsWith("story_schedule")
                 }
+                val isStoryViewerRoute = currentRoute?.startsWith("story_viewer") == true
 
                 val windowSize = configuration.containerDpSize
                 val isLandscape = windowSize.width > windowSize.height
@@ -934,7 +949,7 @@ class MainActivity : ComponentActivity() {
                     if (shouldShowNavigationBar && !showRail) {
                         bottom += NavigationBarHeight
                     }
-                    if (!playerBottomSheetState.isDismissed) bottom += MiniPlayerHeight
+                    if (!playerBottomSheetState.isDismissed && !isStoryViewerRoute) bottom += MiniPlayerHeight
                     val topOffset = if (currentRoute == Screens.Search.route || currentRoute == Screens.Profile.route) 0.dp else AppBarHeight
                     windowsInsets
                         .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
@@ -1046,7 +1061,8 @@ class MainActivity : ComponentActivity() {
                     shouldShowTopBar = route in topLevelScreens &&
                         route != "settings" &&
                         route != Screens.Search.route &&
-                        route != Screens.Profile.route
+                        route != Screens.Profile.route &&
+                        route?.startsWith("story_") != true
                 }
 
                 val coroutineScope = rememberCoroutineScope()
@@ -1146,7 +1162,37 @@ class MainActivity : ComponentActivity() {
                     LocalListenTogetherManager provides listenTogetherManager,
                     LocalHardwareIntegrationManager provides hardwareIntegrationManager,
                     LocalVoiceCommandController provides voiceCommandController,
+                    com.ikyvortex.vortexmusic.ui.screens.story.LocalAppExperienceMode provides activeExperienceMode,
+                    com.ikyvortex.vortexmusic.ui.screens.story.LocalOpenModeMenu provides { showModeSwitcherDialog = true },
+                    com.ikyvortex.vortexmusic.ui.screens.story.LocalExpandMusicPlayer provides { playerBottomSheetState.expandSoft() },
                 ) {
+                    if (showModeSwitcherDialog) {
+                        com.ikyvortex.vortexmusic.ui.screens.story.AppModeSwitcherDialog(
+                            currentMode = activeExperienceMode,
+                            navController = navController,
+                            onSelectMode = { targetMode ->
+                                showModeSwitcherDialog = false
+                                if (targetMode != activeExperienceMode) {
+                                    onAppExperienceModePrefChange(targetMode.name)
+                                    val targetRoute = if (targetMode == com.ikyvortex.vortexmusic.webtoon.AppExperienceMode.STORY) {
+                                        Screens.StoryHome.route
+                                    } else {
+                                        Screens.Home.route
+                                    }
+                                    navController.navigate(targetRoute) {
+                                        popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            onOpenFullPlayer = {
+                                showModeSwitcherDialog = false
+                                playerBottomSheetState.expandSoft()
+                            },
+                            onDismiss = { showModeSwitcherDialog = false }
+                        )
+                    }
 
                     Scaffold(
                         containerColor = Color.Transparent,
@@ -1509,6 +1555,7 @@ class MainActivity : ComponentActivity() {
                                         navigationItems.indexOfFirst { item ->
                                             item.route == route ||
                                                 (item.route == Screens.Search.route && (route.startsWith("search/") || route == "search_input")) ||
+                                                (item.route == Screens.StorySchedule.route && route.startsWith("story_schedule")) ||
                                                 route.startsWith("${item.route}/")
                                         }
                                     }

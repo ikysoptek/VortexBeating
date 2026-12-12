@@ -1062,3 +1062,8 @@ val UiFontIdKey = stringPreferencesKey("uiFontId")
 val UseMaterialYouKey = booleanPreferencesKey("useMaterialYouDynamicColor")
 
 val VideoLyricsFloatAnimationKey = stringPreferencesKey("videoLyricsFloatAnimation")
+
+// === Batch 4B: Story / Webtoon Reader ===
+val AppExperienceModeKey = stringPreferencesKey("appExperienceMode")
+val ActiveStoryServerKey = stringPreferencesKey("activeStoryServer")
+val StoryReaderSettingsJsonKey = stringPreferencesKey("storyReaderSettingsJson")

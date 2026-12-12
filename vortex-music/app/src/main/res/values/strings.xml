@@ -1412,4 +1412,10 @@
     <string name="widget_auralys_blur_square_desc">Widget musik kotak/potret berlatar cover blur halus dengan api streak dan kontrol lengkap</string>
     <string name="explore">Explore</string>
     <string name="show_uploaded_playlist">Show uploaded playlist</string>
+
+    <!-- Batch 4B Story/Webtoon strings -->
+    <string name="tab_story_home">Stories</string>
+    <string name="tab_story_library">Shelf</string>
+    <string name="tab_story_schedule">Explore</string>
+    <string name="tab_story_search">Search</string>
 </resources>

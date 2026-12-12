@@ -48,5 +48,3 @@ fun AntidopPosterLogo(
         )
     }
 }
-
-.getOrNull()

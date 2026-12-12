@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.ikyvortex.lastfm"
+    namespace = "com.antidop.lastfm"
     compileSdk = 36
 
     defaultConfig {

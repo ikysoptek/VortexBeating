@@ -5,7 +5,7 @@ platform :android do
   task :foss do
     gradle(
       "assembleFossUniversalRelease",
-      "-PpackageName=com.ikyvortex.vortexmusic"
+      "-PpackageName=com.antidop.music"
     )
   end
 
@@ -13,7 +13,7 @@ platform :android do
   task :gms do
     gradle(
       "assembleGmsUniversalRelease",
-      "-PpackageName=com.ikyvortex.vortexmusic"
+      "-PpackageName=com.antidop.music"
     )
   end
 end

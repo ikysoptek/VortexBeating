@@ -21,7 +21,7 @@
             android:banner="@mipmap/tv_banner"
             android:launchMode="singleTask"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
-            android:theme="@style/Theme.VortexMusic">
+            android:theme="@style/Theme.Antidop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -52,6 +52,66 @@
 
         <activity-alias
             android:name="${applicationId}.MainActivityStatic"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle01"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle02"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle03"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle04"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle05"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle06"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle07"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle08"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle09"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle10"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle11"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle12"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle13"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle14"
+            tools:node="remove" />
+
+        <activity-alias
+            android:name="${applicationId}.MainActivityAliasStyle15"
             tools:node="remove" />
     </application>
 </manifest>

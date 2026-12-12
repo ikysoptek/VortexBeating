@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.ikyvortex.kugou"
+    namespace = "com.antidop.kugou"
     compileSdk = 36
 
     defaultConfig {

@@ -1,4 +1,4 @@
-package com.ikyvortex.music.betterlyrics
+package com.antidop.music.betterlyrics
 
 import org.w3c.dom.Element
 import org.w3c.dom.Node

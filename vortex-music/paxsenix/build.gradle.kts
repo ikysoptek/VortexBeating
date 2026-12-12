@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.ikyvortex.paxsenix"
+    namespace = "com.antidop.paxsenix"
     compileSdk = 36
 
     defaultConfig {

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.ikyvortex.auravideo"
+    namespace = "com.antidop.auravideo"
     compileSdk = 36
 
     defaultConfig {

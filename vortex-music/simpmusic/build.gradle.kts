@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.ikyvortex.simpmusic"
+    namespace = "com.antidop.simpmusic"
     compileSdk = 36
 
     defaultConfig {

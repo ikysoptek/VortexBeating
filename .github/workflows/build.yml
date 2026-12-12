@@ -1,4 +1,4 @@
-name: Build Vortex Music APK
+name: Build Antidop Musik APK
 
 on:
   push:
@@ -47,7 +47,7 @@ jobs:
       working-directory: vortex-music
       run: ./gradlew assembleFossMobileArm64Release
 
-    # 5. Ambil APK asli dari outputs/apk lalu pindahkan sebagai VortexMusic-Release.apk
+    # 5. Ambil APK asli dari outputs/apk lalu pindahkan sebagai AntidopMusik-Release.apk
     - name: Rename APK
       run: |
         APK_FILE=$(find vortex-music/app/build/outputs/apk -type f -name '*.apk' ! -name '*-unsigned.apk' | head -n 1)
@@ -59,15 +59,15 @@ jobs:
           ls -laR vortex-music/app/build/outputs/apk/ || true
           exit 1
         fi
-        cp "$APK_FILE" vortex-music/VortexMusic-Release.apk
-        ls -lh vortex-music/VortexMusic-Release.apk
+        cp "$APK_FILE" vortex-music/AntidopMusik-Release.apk
+        ls -lh vortex-music/AntidopMusik-Release.apk
 
-    # 6. Upload hanya VortexMusic-Release.apk ke GitHub Release
+    # 6. Upload hanya AntidopMusik-Release.apk ke GitHub Release
     - name: Upload APK ke GitHub Release
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        APK_FILE="vortex-music/VortexMusic-Release.apk"
+        APK_FILE="vortex-music/AntidopMusik-Release.apk"
         if [ ! -s "$APK_FILE" ]; then
           echo "ERROR: $APK_FILE kosong atau tidak ada!"
           exit 1

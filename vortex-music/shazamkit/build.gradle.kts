@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.ikyvortex.shazamkit"
+    namespace = "com.antidop.shazamkit"
     compileSdk = 36
 
     defaultConfig {

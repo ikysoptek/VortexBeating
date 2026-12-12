@@ -8,7 +8,7 @@
 extern "C" {
 
 JNIEXPORT jstring JNICALL
-Java_com_ikyvortex_vortexmusic_recognition_VibraSignature_fromI16(
+Java_com_antidop_music_recognition_VibraSignature_fromI16(
         JNIEnv* env,
         jobject /* this */,
         jbyteArray /* samples */) {

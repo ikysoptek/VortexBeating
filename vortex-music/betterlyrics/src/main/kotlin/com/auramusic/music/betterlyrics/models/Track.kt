@@ -1,4 +1,4 @@
-package com.ikyvortex.music.betterlyrics.models
+package com.antidop.music.betterlyrics.models
 
 import kotlinx.serialization.Serializable
 

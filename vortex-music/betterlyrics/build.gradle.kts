@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.ikyvortex.betterlyrics"
+    namespace = "com.antidop.betterlyrics"
     compileSdk = 36
 
     defaultConfig {

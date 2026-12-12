@@ -2,13 +2,60 @@
 # You can control the set of applied configuration files using the
 # proguardFiles setting in build.gradle.kts.
 
+# ==============================================================================
+# R8 Anti-Decompilation & Aggressive Obfuscation Hardening
+# ==============================================================================
+
+# Flatten all non-kept obfuscated classes into a single package 'o'
+-repackageclasses 'o'
+-allowaccessmodification
+
+# Use lookalike identifier dictionary (I/l/O/0/1) to confuse decompilers (JADX/CFR)
+-obfuscationdictionary proguard-dict.txt
+-classobfuscationdictionary proguard-dict.txt
+-packageobfuscationdictionary proguard-dict.txt
+
+# Reuse identical obfuscated names for methods with differing signatures
+-overloadaggressively
+
+# Aggressive multi-pass optimization (inlining, class merging, dead code stripping)
+-optimizationpasses 5
+
+# Erase original .kt/.java source file names from DEX metadata
+-renamesourcefileattribute SourceFile
+
+# Strip verbose/debug logging calls in release builds (void methods only)
+-assumenosideeffects class android.util.Log {
+    public static boolean isLoggable(java.lang.String, int);
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+    public static int w(...);
+}
+-assumenosideeffects class timber.log.Timber {
+    public static void v(...);
+    public static void d(...);
+    public static void i(...);
+    public static void w(...);
+}
+-assumenosideeffects class timber.log.Timber$Tree {
+    public void v(...);
+    public void d(...);
+    public void i(...);
+    public void w(...);
+}
+
+# ==============================================================================
+# Required Framework & Reflection Keep Rules
+# ==============================================================================
+
 # Ignore missing service warnings
 -dontwarn javax.script.**
 -dontwarn com.google.re2j.**
 -dontwarn java.beans.**
 
-# Keep Kotlin metadata
--keepattributes *Annotation*, InnerClasses
+# Keep required runtime attributes for Compose/Hilt/Serialization/Room
+-keepattributes *Annotation*, InnerClasses, Signature
 -dontnote kotlinx.serialization.AnnotationsKt
 
 # Keep Kotlin Serialization
@@ -18,6 +65,13 @@
 -keepclasseswithmembers class kotlinx.serialization.json.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keepclassmembers class **$Companion {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keepclasseswithmembers class * {
+    public static kotlinx.serialization.KSerializer serializer(...);
+}
+-keep class *$$serializer { *; }
 
 # Keep data classes for serialization
 -keepclassmembers @kotlinx.serialization.Serializable class ** {
@@ -30,6 +84,14 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+
+# Keep JNI native bindings (must never be repackaged or renamed)
+-keep class com.antidop.music.recognition.VibraSignature { *; }
+
+# Keep runtime Class.forName reflection targets
+-keep class com.antidop.music.TvMainActivity { *; }
+-keep class com.antidop.music.tv.TvRecommendationHelper { *; }
+-keep class com.antidop.music.lyrics.LanguageDetectionHelper { *; }
 
 # Hilt
 -keep class dagger.hilt.** { *; }
@@ -69,10 +131,6 @@
 # Protobuf
 -keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
 
-# Zstandard JNI (MLBB TCP protocol)
--keep class com.github.luben.zstd.** { *; }
--dontwarn com.github.luben.zstd.**
-
 # Kuromoji loads dictionary .bin files via Class.getResourceAsStream with
 # package-relative paths. If R8 obfuscates these classes/packages, release
 # builds look for the dictionaries under the obfuscated package and crash.
@@ -80,12 +138,20 @@
 -dontwarn com.atilika.kuromoji.**
 
 # Innertube / YouTube models
--keep class com.ikyvortex.innertube.models.** { *; }
+-keep class com.antidop.innertube.models.** { *; }
 
 # App entities and DAOs
--keep class com.ikyvortex.vortexmusic.db.entities.** { *; }
--keep class com.ikyvortex.vortexmusic.db.dao.** { *; }
--keep class com.ikyvortex.vortexmusic.db.MusicDatabase { *; }
+-keep class com.antidop.music.db.entities.** { *; }
+-keep class com.antidop.music.db.dao.** { *; }
+-keep class com.antidop.music.db.MusicDatabase { *; }
 
-# Home Screen Widgets & Photo Picker Activity
--keep class com.ikyvortex.vortexmusic.widget.** { *; }
+# ML Kit Selfie Segmentation
+-keep class com.google.mlkit.vision.segmentation.selfie.** { *; }
+-keep class com.google.mlkit.vision.segmentation.** { *; }
+-dontwarn com.google.mlkit.**
+
+# WorkManager workers (reflected by WorkerFactory across R8 repackaging)
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class com.antidop.music.font.FontDownloadWorker { *; }

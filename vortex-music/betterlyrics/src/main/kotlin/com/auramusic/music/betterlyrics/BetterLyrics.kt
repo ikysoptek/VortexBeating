@@ -1,6 +1,6 @@
-package com.ikyvortex.music.betterlyrics
+package com.antidop.music.betterlyrics
 
-import com.ikyvortex.music.betterlyrics.models.TTMLResponse
+import com.antidop.music.betterlyrics.models.TTMLResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp

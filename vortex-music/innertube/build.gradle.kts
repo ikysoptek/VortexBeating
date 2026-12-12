@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.ikyvortex.innertube"
+    namespace = "com.antidop.innertube"
     compileSdk = 36
 
     defaultConfig {

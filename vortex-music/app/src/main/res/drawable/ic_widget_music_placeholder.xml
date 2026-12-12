@@ -6,8 +6,8 @@
         </shape>
     </item>
     <item
-        android:width="96dp"
-        android:height="96dp"
+        android:width="72dp"
+        android:height="72dp"
         android:gravity="center"
-        android:drawable="@drawable/vortex_icon" />
+        android:drawable="@drawable/ic_widget_music_logo" />
 </layer-list>

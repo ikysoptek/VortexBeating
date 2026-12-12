@@ -1,4 +1,4 @@
-# Vortex (VortexMusic)
+# Antidop Musik
 
 A modern, elegant Android music streaming and player app powered by Jetpack Compose and Media3.
 

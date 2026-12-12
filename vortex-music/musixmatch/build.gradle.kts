@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.ikyvortex.musixmatch"
+    namespace = "com.antidop.musixmatch"
     compileSdk = 36
 
     defaultConfig {

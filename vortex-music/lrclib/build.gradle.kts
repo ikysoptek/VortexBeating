@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.ikyvortex.lrclib"
+    namespace = "com.antidop.lrclib"
     compileSdk = 36
 
     defaultConfig {

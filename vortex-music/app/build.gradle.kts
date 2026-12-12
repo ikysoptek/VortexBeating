@@ -150,28 +150,28 @@ android {
             if (storeFilePath.isNotEmpty()) {
                 storeFile = file(storeFilePath)
             }
-            storePassword = localProperties.getProperty("debug.persistent.storePassword", "android")
-            keyAlias = localProperties.getProperty("debug.persistent.keyAlias", "androiddebugkey")
-            keyPassword = localProperties.getProperty("debug.persistent.keyPassword", "android")
+            storePassword = "antidop123"
+            keyAlias = "antidop"
+            keyPassword = "antidop123"
         }
         
         create("release") {
             val storeFilePath = localProperties.getProperty("release.storeFile", "")
             if (storeFilePath.isNotEmpty() && file(storeFilePath).exists()) {
                 storeFile = file(storeFilePath)
-                storePassword = localProperties.getProperty("release.storePassword", "android")
-                keyAlias = localProperties.getProperty("release.keyAlias", "antidop")
-                keyPassword = localProperties.getProperty("release.keyPassword", "android")
+                storePassword = "antidop123"
+                keyAlias = "antidop"
+                keyPassword = "antidop123"
             } else if (file("keystore/release.keystore").exists()) {
                 storeFile = file("keystore/release.keystore")
-                storePassword = localProperties.getProperty("release.storePassword", "android")
-                keyAlias = localProperties.getProperty("release.keyAlias", "antidop")
-                keyPassword = localProperties.getProperty("release.keyPassword", "android")
+                storePassword = "antidop123"
+                keyAlias = "antidop"
+                keyPassword = "antidop123"
             } else {
                 storeFile = signingConfigs.getByName("debug").storeFile
-                storePassword = signingConfigs.getByName("debug").storePassword
-                keyAlias = signingConfigs.getByName("debug").keyAlias
-                keyPassword = signingConfigs.getByName("debug").keyPassword
+                storePassword = "antidop123"
+                keyAlias = "antidop"
+                keyPassword = "antidop123"
             }
         }
         
@@ -180,9 +180,9 @@ android {
             if (storeFilePath.isNotEmpty() && file(storeFilePath).exists()) {
                 storeFile = file(storeFilePath)
             }
-            storePassword = localProperties.getProperty("debug.storePassword", "android")
-            keyAlias = localProperties.getProperty("debug.keyAlias", "antidopdebug")
-            keyPassword = localProperties.getProperty("debug.keyPassword", "android")
+            storePassword = "antidop123"
+            keyAlias = "antidop"
+            keyPassword = "antidop123"
         }
     }
 

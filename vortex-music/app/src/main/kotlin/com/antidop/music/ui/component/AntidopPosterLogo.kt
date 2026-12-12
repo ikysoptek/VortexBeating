@@ -49,21 +49,4 @@ fun AntidopPosterLogo(
     }
 }
 
-fun loadTintedAntidopLogoBitmap(
-    context: Context,
-    sizePx: Int = 128,
-    backgroundForContrast: Color = Color(0xFF0A1622),
-    explicitTint: Color? = null,
-    followThemeTint: Boolean = true,
-): Bitmap? = runCatching {
-    val drawable = ContextCompat.getDrawable(context, R.drawable.small_icon)?.mutate() ?: return@runCatching null
-    if (followThemeTint && explicitTint != null) {
-        drawable.colorFilter = PorterDuffColorFilter(explicitTint.toArgb(), PorterDuff.Mode.SRC_IN)
-    }
-    val size = sizePx.coerceAtLeast(16)
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bmp)
-    drawable.setBounds(0, 0, size, size)
-    drawable.draw(canvas)
-    bmp
-}.getOrNull()
+.getOrNull()

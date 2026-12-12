@@ -430,7 +430,7 @@ fun PosterCard(
 private fun BrandWaveIcon(color: Color, modifier: Modifier = Modifier) {
     // Logo Antidop Musik (kepala singa) - tipis dan sedikit transparan
     Image(
-        painter = painterResource(R.drawable.vortex_mark),
+        painter = painterResource(R.drawable.antidop_mark),
         contentDescription = null,
         contentScale = ContentScale.Crop,
         alpha = 0.78f,
@@ -1321,7 +1321,7 @@ private fun BoxScope.WatermarkMode2(cw: Float, ch: Float) {
     ) {
         // Logo yang sama dengan ikon aplikasi (kotak, tidak ditarik/lonjong)
         Image(
-            painter = painterResource(R.drawable.vortex_icon),
+            painter = painterResource(R.drawable.antidop_icon),
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = Modifier

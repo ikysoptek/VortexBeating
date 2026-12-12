@@ -1941,16 +1941,6 @@ fun ProfileScreen(
                     }
                 }
             }
-
-            // =========================================================================
-            // 9. DUKUNGAN DEVELOPER — BUY ME A COFFEE CARD
-            // =========================================================================
-            item(key = "profile_buy_me_a_coffee_card") {
-                com.antidop.music.ui.screens.settings.BuyMeACoffeeSupportCard(
-                    cardTestTag = "profile_buymeacoffee_card",
-                    buttonTestTag = "profile_buymeacoffee_button",
-                )
-            }
         }
     }
 

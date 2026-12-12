@@ -92,7 +92,7 @@ private fun star4(cx: Float, cy: Float, r: Float): Path = Path().apply {
 /** -1 = padam, 0 = 1-10, 1 = 11-30, 2 = 31-70, 3 = 71-100, 4 = 101-200, 5 = 201+ */
 internal fun flameTierIndex(f: StreakFlameVisual): Int {
     if (f.isUnlit) return -1
-    val d = if (f.days > 0) f.days else f.minLevel.coerceAtLeast(1)
+    val d = f.minLevel.coerceAtLeast(1)
     return when {
         d <= 10 -> 0
         d <= 30 -> 1

@@ -756,7 +756,8 @@ enum class DynamicIslandMode {
 
 enum class DynamicIslandTheme {
     NORMAL,
-    LIQUID_GLASS
+    LIQUID_GLASS,
+    SOFT,
 }
 
 val DynamicIslandEnabledKey = booleanPreferencesKey("dynamicIslandEnabled")

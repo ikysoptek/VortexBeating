@@ -1137,8 +1137,6 @@ object LyricsUtils {
         }
     }
 
-        val cleaned = rawAgent.trim().lowercase().removePrefix("v")
-
     fun extractVocalistAndCleanText(rawText: String): Triple<String, String?, Boolean> {
         var text = rawText.trimStart()
         var agent: String? = null

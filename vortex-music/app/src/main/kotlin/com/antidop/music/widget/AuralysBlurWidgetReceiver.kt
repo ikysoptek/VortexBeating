@@ -83,7 +83,7 @@ class AuralysBlurWidgetReceiver : AppWidgetProvider() {
                 ACTION_AURALYS_PLAY_PAUSE -> "com.antidop.music.WIDGET_PLAY_PAUSE"
                 ACTION_AURALYS_LIKE -> "com.antidop.music.WIDGET_LIKE"
                 ACTION_AURALYS_NEXT -> "com.antidop.music.WIDGET_NEXT"
-                ACTION_AURALYS_PREVIOUS -> "com.antidop.music.WIDGET_PREV"IOUS
+                ACTION_AURALYS_PREVIOUS -> "com.antidop.music.WIDGET_PREVIOUS"
                 else -> return
             }
             val serviceIntent = Intent(context, MusicService::class.java).apply {

@@ -1219,7 +1219,7 @@ private fun SystemSettingsContent(
                     icon = painterResource(R.drawable.whatsapp),
                     title = { Text(stringResource(R.string.settings_whatsapp_channel_title)) },
                     description = { Text(stringResource(R.string.settings_whatsapp_channel_desc)) },
-                    onClick = { uriHandler.openUri("https://whatsapp.com/channel/0029VbCsS2r2phHIV3O0nO1a") }
+                    onClick = { uriHandler.openUri("https://chat.whatsapp.com/Bcw1p69U9MU1IHofPbQhRm?s=cl&p=a&iam=2") }
                 )
             )
             add(
@@ -1234,8 +1234,8 @@ private fun SystemSettingsContent(
                     description = {
                         Text(
                             AppLocaleManager.localized(
-                                "Antidop Musik • Antidop Musik",
-                                "Antidop Musik • Antidop Musik"
+                                "Vortex CORPORATION • Info & Kontak Developer",
+                                "Vortex CORPORATION • Info & Kontak Developer"
                             )
                         )
                     },

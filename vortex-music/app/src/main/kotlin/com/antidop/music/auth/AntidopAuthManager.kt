@@ -53,7 +53,7 @@ object AntidopAuthManager {
                     .toString()
                     .toRequestBody("application/json".toMediaType())
                 val req = Request.Builder()
-                    .url("${DeveloperRealtimeManager.SUPABASE_REST_URL}/rpc/antidop_auth")
+                    .url("${DeveloperRealtimeManager.SUPABASE_REST_URL.trimEnd('/')}/rpc/antidop_auth")
                     .addHeader("apikey", DeveloperRealtimeManager.SUPABASE_ANON_KEY)
                     .addHeader("Authorization", "Bearer ${DeveloperRealtimeManager.SUPABASE_ANON_KEY}")
                     .post(body)

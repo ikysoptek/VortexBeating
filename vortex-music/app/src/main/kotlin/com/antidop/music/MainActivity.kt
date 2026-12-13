@@ -844,12 +844,35 @@ class MainActivity : ComponentActivity() {
                     navigationItems.map { it.route }.toSet()
                 }
 
-                val shouldShowNavigationBar = remember(currentRoute, navigationItemRoutes) {
+                val routeShowsNavigationBar = remember(currentRoute, navigationItemRoutes) {
                     currentRoute == null ||
                         navigationItemRoutes.contains(currentRoute) ||
                         currentRoute!!.startsWith("search/") ||
                         currentRoute!!.startsWith("story_schedule")
                 }
+                // Auto-hide: turun (slide down) saat scroll ke bawah, muncul lagi saat scroll ke atas.
+                // MiniPlayer ikut turun karena seluruh perhitungan posisinya memakai flag ini.
+                var navHiddenByScroll by remember { mutableStateOf(false) }
+                LaunchedEffect(currentRoute) { navHiddenByScroll = false }
+                val navAutoHideConnection = remember {
+                    object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                        private var accumulated = 0f
+                        override fun onPreScroll(
+                            available: androidx.compose.ui.geometry.Offset,
+                            source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+                        ): androidx.compose.ui.geometry.Offset {
+                            val dy = available.y
+                            if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
+                            // reset akumulasi saat arah berubah
+                            if (accumulated != 0f && (dy > 0f) != (accumulated > 0f)) accumulated = 0f
+                            accumulated += dy
+                            if (accumulated < -48f) navHiddenByScroll = true
+                            else if (accumulated > 24f) navHiddenByScroll = false
+                            return androidx.compose.ui.geometry.Offset.Zero
+                        }
+                    }
+                }
+                val shouldShowNavigationBar = routeShowsNavigationBar && !navHiddenByScroll
                 val isStoryViewerRoute = currentRoute?.startsWith("story_viewer") == true
 
                 val windowSize = configuration.containerDpSize
@@ -859,29 +882,6 @@ class MainActivity : ComponentActivity() {
                 val showRail = (isLandscape || isTabletWidth) && !inSearchScreen
                 val navDragTransitionState = com.antidop.music.ui.component.rememberNavDragTransitionState()
 
-                // Nav bar menyusut saat scroll ke bawah, normal lagi saat scroll ke atas.
-                var navCollapsed by remember { mutableStateOf(false) }
-                LaunchedEffect(currentRoute) { navCollapsed = false }
-                val navShrinkConnection = remember {
-                    object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-                        override fun onPreScroll(
-                            available: androidx.compose.ui.geometry.Offset,
-                            source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
-                        ): androidx.compose.ui.geometry.Offset {
-                            if (available.y < -8f) navCollapsed = true
-                            else if (available.y > 8f) navCollapsed = false
-                            return androidx.compose.ui.geometry.Offset.Zero
-                        }
-                    }
-                }
-                val navShrinkScale by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = if (navCollapsed) 0.80f else 1f,
-                    animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = androidx.compose.animation.core.Spring.DampingRatioLowBouncy,
-                        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
-                    ),
-                    label = "navShrinkScale",
-                )
 
                 val navPadding = if (shouldShowNavigationBar && !showRail) {
                     if (slimNav) SlimNavBarHeight else NavigationBarHeight
@@ -1060,6 +1060,29 @@ class MainActivity : ComponentActivity() {
 
                 var showAccountDialog by remember { mutableStateOf(false) }
                 var showSplashOverlay by rememberSaveable { mutableStateOf(true) }
+                // Login wajib di awal: (sudahDimuat, idAkun)
+                val loginCtx = androidx.compose.ui.platform.LocalContext.current
+                val accountGate by androidx.compose.runtime.produceState(initialValue = Pair(false, ""), loginCtx) {
+                    loginCtx.dataStore.data
+                        .map { it[com.antidop.music.constants.AntidopAccountIdKey].orEmpty() }
+                        .distinctUntilChanged()
+                        .collect { value = true to it }
+                }
+                val accountLoaded = accountGate.first
+                androidx.compose.runtime.LaunchedEffect(accountGate.second) {
+                    if (accountGate.second.isNotBlank()) {
+                        com.antidop.music.streak.StreakManager.ensureInitialized(loginCtx)
+                        com.antidop.music.streak.MusicJourneyManager.ensureInitialized(loginCtx)
+                        val isDev = loginCtx.dataStore.data
+                            .map { it[com.antidop.music.constants.AntidopAccountDeveloperKey] ?: false }
+                            .first()
+                        if (isDev) {
+                            kotlinx.coroutines.delay(1500)
+                            com.antidop.music.auth.AntidopAuthManager.applyDeveloperPerks(loginCtx)
+                        }
+                    }
+                }
+                val needLogin = accountLoaded && accountGate.second.isBlank()
                 val (appLogoTheme, _) = rememberEnumPreference(
                     com.antidop.music.constants.AppLogoThemeKey,
                     defaultValue = com.antidop.music.ui.theme.AppLogoTheme.MONOCHROME_WHITE
@@ -1467,10 +1490,6 @@ class MainActivity : ComponentActivity() {
                                             .height(bottomInset + navPadding)
                                             .graphicsLayer {
                                                 clip = false
-                                                scaleX = navShrinkScale
-                                                scaleY = navShrinkScale
-                                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                                                alpha = 0.78f + 0.22f * ((navShrinkScale - 0.80f) / 0.20f).coerceIn(0f, 1f)
                                                 val navBarHeightPx = navigationBarHeight.toPx()
                                                 val totalHeightPx = navBarTotalHeight.toPx()
 
@@ -1511,7 +1530,7 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier
                             .fillMaxSize()
                             .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
-                            .nestedScroll(navShrinkConnection)
+                            .nestedScroll(navAutoHideConnection)
                     ) {
                         Row(Modifier.fillMaxSize()) {
                             val onRailItemClick: (Screens, Boolean) -> Unit = remember(navController, coroutineScope, topAppBarScrollBehavior, playerBottomSheetState) {
@@ -1826,26 +1845,21 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    val antidopAccountId by remember {
-                        this@MainActivity.dataStore.data.map {
-                            it[com.antidop.music.constants.AntidopAccountIdKey] ?: ""
-                        }
-                    }.collectAsState(initial = "__LOADING__")
-
-                    if (antidopAccountId.isEmpty()) {
-                        androidx.compose.foundation.layout.Box(
+                    if (needLogin) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .zIndex(210f)
+                                .clickable(
+                                    indication = null,
+                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                ) { }
                         ) {
-                            com.antidop.music.auth.AuthLoginScreen(
-                                onBack = {},
-                                onSuccess = { showSplashOverlay = true }
-                            )
+                            com.antidop.music.auth.AuthLoginScreen(onBack = null, onSuccess = { })
                         }
                     }
 
-                    if (showSplashOverlay) {
+                    if (showSplashOverlay && accountLoaded && !needLogin) {
                         com.antidop.music.ui.component.AntidopSplashOverlay(
                             logoTheme = appLogoTheme,
                             onFinished = { showSplashOverlay = false },

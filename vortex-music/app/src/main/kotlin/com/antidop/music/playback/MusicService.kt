@@ -632,8 +632,9 @@ class MusicService :
                 .distinctUntilChanged()
             combine(
                 currentMediaMetadata.map { it?.id }.distinctUntilChanged(),
-                wantLyricsFlow
-            ) { id, want -> id to want }
+                wantLyricsFlow,
+                com.antidop.music.lyrics.AmbientModeState.open
+            ) { id, want, ambient -> id to (want || ambient) }
                 .flowCollectLatest { (id, want) ->
                     if (id.isNullOrBlank() || !want) {
                         com.antidop.music.lyrics.LiveLyricsRepository.publish(

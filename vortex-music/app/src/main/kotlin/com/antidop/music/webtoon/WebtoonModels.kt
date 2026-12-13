@@ -509,3 +509,22 @@ data class OfflineComicGroup(
     val identityKey: String
         get() = storyIdentityKey(server, titleNo, canonicalUrl)
 }
+
+/**
+ * Judul yang aman ditampilkan. Beberapa sumber salah mengisi judul dengan nomor urut (mis. `"1"`),
+ * sehingga menimpa judul komik. Bila judul hanya angka/kosong, judul diturunkan dari slug URL.
+ */
+val WebtoonSummary.displayTitle: String
+    get() {
+        val cleaned = title.trim().trim('"', '\u201C', '\u201D', '\'').trim()
+        if (cleaned.isNotEmpty() && !cleaned.all { it.isDigit() }) return title.trim()
+        val segments = titleUrl.substringBefore('?').split('/').filter { it.isNotBlank() }
+        val listIdx = segments.indexOfFirst { it.equals("list", true) || it.equals("viewer", true) }
+        val slug = if (listIdx > 0) segments[listIdx - 1] else ""
+        if (slug.length > 1 && !slug.all { it.isDigit() } && slug != "b") {
+            return slug.replace('-', ' ').replace('_', ' ')
+                .split(' ').filter { it.isNotBlank() }
+                .joinToString(" ") { w -> w.replaceFirstChar { c -> c.uppercase() } }
+        }
+        return if (cleaned.isNotEmpty()) "Judul #$cleaned" else genre.ifBlank { "Tanpa judul" }
+    }

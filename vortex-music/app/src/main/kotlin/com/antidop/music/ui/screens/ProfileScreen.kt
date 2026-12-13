@@ -1025,29 +1025,6 @@ fun ProfileScreen(
                             }
                         }
 
-                        // Akun Antidop (Supabase)
-                        val antidopAccountName by remember {
-                            context.dataStore.data.map { it[com.antidop.music.constants.AntidopAccountNameKey].orEmpty() }
-                        }.collectAsState(initial = "")
-                        Spacer(modifier = Modifier.height(8.dp))
-                        if (false) { Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(headerTextPrimary.copy(alpha = 0.08f))
-                                .border(1.dp, headerTextPrimary.copy(alpha = 0.16f), RoundedCornerShape(50))
-                                .clickable { navController.navigate("auth_login") }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
-                                .testTag("profile_antidop_account_chip"),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (antidopAccountName.isBlank()) "Masuk Akun Antidop" else antidopAccountName,
-                                color = headerTextPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        } }
-
                         // Connected Account Badges (YouTube Music & Spotify)
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(

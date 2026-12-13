@@ -326,3 +326,8 @@ fun LiveLine.karaokeFill(rawPosMs: Long, nextStartMs: Long?): Float {
 
     return ((posMs - startMs).toFloat() / span.toFloat()).coerceIn(0f, 1f)
 }
+
+/** Penanda bahwa Mode Ambient sedang terbuka, agar lirik tetap dimuat meski Dynamic Island/layar kunci mati. */
+object AmbientModeState {
+    val open = kotlinx.coroutines.flow.MutableStateFlow(false)
+}

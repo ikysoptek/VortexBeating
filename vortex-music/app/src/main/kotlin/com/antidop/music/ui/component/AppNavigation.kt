@@ -352,6 +352,16 @@ fun AppNavigationBar(
         label = "navLensIndex"
     )
 
+    // Aksen neon indikator liquid: berganti warna mengikuti tab aktif (Beranda, Cari, Perpustakaan, Tools, Profil)
+    val neonTabPalette = remember {
+        listOf(Color(0xFF00E5FF), Color(0xFFB36BFF), Color(0xFFFF4DA6), Color(0xFF39FF88), Color(0xFFFFB020))
+    }
+    val tabNeonAccent by animateColorAsState(
+        targetValue = neonTabPalette[selectedIndex.coerceIn(0, neonTabPalette.size - 1)],
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow),
+        label = "navNeonAccent",
+    )
+
     val animatedVelocityNorm by animateFloatAsState(
         targetValue = if (isInteracting) rawVelocityNorm.coerceIn(-1f, 1f) else 0f,
         animationSpec = spring(
@@ -608,9 +618,7 @@ fun AppNavigationBar(
                         val bubbleRadius = bubbleH / 2f
                         val bubbleCr = CornerRadius(bubbleRadius, bubbleRadius)
 
-                        val v2BlueAccent = com.antidop.music.ui.theme.AntidopThemeRuntimeState.activePrimaryColor.let {
-                            if (it.isMonochromeSeed()) Color(0xFF1E90FF) else it
-                        }
+                        val v2BlueAccent = tabNeonAccent
                         val v2ElectricBlue = lerp(v2BlueAccent, Color(0xFF0077FF), 0.35f)
                         val v2CyanCaustic = lerp(v2BlueAccent, Color(0xFF00E5FF), 0.45f)
                         val v2VioletFringe = lerp(v2BlueAccent, Color(0xFF7C4DFF), 0.50f)

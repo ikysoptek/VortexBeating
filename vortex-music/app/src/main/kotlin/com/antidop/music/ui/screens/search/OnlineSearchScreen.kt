@@ -165,7 +165,7 @@ fun OnlineSearchScreen(
         verticalArrangement = Arrangement.spacedBy(7.dp),
         modifier = Modifier
             .fillMaxSize()
-            .background(if (isSoft) MaterialTheme.colorScheme.background else Color.Transparent)
+            .background(if (pureBlack && !isSoft) Color.Black else MaterialTheme.colorScheme.background)
             .softPaperLines()
             .testTag("online_search_history_list")
     ) {

@@ -563,6 +563,12 @@ import timber.log.Timber
 
     val audioStyleMode = service.audioStyleMode
 
+    val roomAmount = service.roomAmount
+
+    fun setRoomAmount(amount: Float) {
+        service.setRoomAmount(amount)
+    }
+
     fun setAudioStyleMode(mode: com.antidop.music.constants.AudioStyleMode) {
         service.setAudioStyleMode(mode)
     }

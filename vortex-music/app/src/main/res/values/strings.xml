@@ -1382,8 +1382,8 @@
     <string name="settings_backup_restore_desc">Cadangkan dan pulihkan data, pengaturan, atau daftar putar</string>
     <string name="settings_default_links_desc">Buka tautan YouTube Music secara otomatis di aplikasi</string>
     <string name="settings_updater_desc">Periksa pembaruan versi terbaru aplikasi</string>
-    <string name="settings_whatsapp_channel_title">Gabung Saluran WhatsApp</string>
-    <string name="settings_whatsapp_channel_desc">Gabung saluran WhatsApp resmi Antidop</string>
+    <string name="settings_whatsapp_channel_title">Gabung Grup WhatsApp</string>
+    <string name="settings_whatsapp_channel_desc">Gabung grup WhatsApp komunitas Antidop Musik</string>
     <string name="romanization">Romanisasi</string>
     <string name="filter_uploaded">Uploaded</string>
 </resources>

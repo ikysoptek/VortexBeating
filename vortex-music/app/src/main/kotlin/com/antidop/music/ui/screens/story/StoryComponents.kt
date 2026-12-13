@@ -4,8 +4,8 @@
 
 package com.antidop.music.ui.screens.story
 
-import androidx.compose.runtime.setValue
-
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -72,6 +72,7 @@ import com.antidop.music.ui.utils.liquidGlassPill
 import com.antidop.music.utils.AppLocaleManager
 import com.antidop.music.webtoon.AppExperienceMode
 import com.antidop.music.webtoon.StoryServer
+import com.antidop.music.webtoon.displayTitle
 import com.antidop.music.webtoon.WebtoonParser
 import com.antidop.music.webtoon.WebtoonSummary
 import com.antidop.music.webtoon.WebtoonType
@@ -163,7 +164,8 @@ fun HamburgerModeButton(
 }
 
 /**
- * Clean 2-button Mode Switcher pop-up: Mode Musik vs Mode Baca.
+ * Pop-up "Pilih Mode" bergaya liquid glassmorphism: backdrop translucent (blur di Android 12+),
+ * border cahaya lembut, kartu pilihan Mode Musik / Mode Baca, dan transisi pegas.
  */
 @Suppress("UNUSED_PARAMETER")
 @Composable
@@ -174,24 +176,65 @@ fun AppModeSwitcherDialog(
     onOpenFullPlayer: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val surfaceBg = MaterialTheme.colorScheme.surfaceContainerHigh
-    val surfaceFg = onColorFor(surfaceBg, minContrast = 4.5f)
-    val primaryBg = MaterialTheme.colorScheme.primary
-    val primaryFg = onColorFor(primaryBg, minContrast = 4.5f)
+    val primary = MaterialTheme.colorScheme.primary
+    val tertiary = MaterialTheme.colorScheme.tertiary
+    val glassFg = Color.White
+    val shape = RoundedCornerShape(30.dp)
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = surfaceBg,
-            contentColor = surfaceFg,
-            tonalElevation = 8.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+        // Blur di belakang dialog (Android 12+) + dim lembut
+        val dialogView = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            runCatching {
+                val window = (dialogView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+                window?.setDimAmount(0.42f)
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    window?.attributes = window?.attributes?.apply { blurBehindRadius = 36 }
+                }
+            }
+        }
+
+        var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(Unit) { shown = true }
+        val enter by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (shown) 1f else 0f,
+            animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 380f),
+            label = "modeDialogEnter",
+        )
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 24.dp)
+                .graphicsLayer {
+                    alpha = enter.coerceIn(0f, 1f)
+                    scaleX = 0.88f + 0.12f * enter
+                    scaleY = 0.88f + 0.12f * enter
+                    translationY = (1f - enter) * 40f
+                }
+                .clip(shape)
+                .background(Color(0xFF0B1020).copy(alpha = 0.58f))
+                .background(
+                    Brush.linearGradient(
+                        listOf(primary.copy(alpha = 0.20f), Color.Transparent, tertiary.copy(alpha = 0.14f))
+                    )
+                )
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.03f))
+                    )
+                )
+                .border(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(Color.White.copy(alpha = 0.60f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.28f))
+                    ),
+                    shape,
+                ),
         ) {
             Column(
                 modifier = Modifier
@@ -207,13 +250,20 @@ fun AppModeSwitcherDialog(
                     Text(
                         text = AppLocaleManager.localized("Select Mode", "Pilih Mode"),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                        color = surfaceFg,
+                        color = glassFg,
                     )
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp)) {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.12f)),
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = AppLocaleManager.localized("Close", "Tutup"),
-                            tint = surfaceFg,
+                            tint = glassFg,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -226,9 +276,7 @@ fun AppModeSwitcherDialog(
                     ),
                     icon = Icons.Rounded.Headphones,
                     selected = currentMode == AppExperienceMode.MUSIC,
-                    primaryBg = primaryBg,
-                    primaryFg = primaryFg,
-                    surfaceFg = surfaceFg,
+                    accent = primary,
                     onClick = {
                         onDismiss()
                         onSelectMode(AppExperienceMode.MUSIC)
@@ -243,9 +291,7 @@ fun AppModeSwitcherDialog(
                     ),
                     icon = Icons.Rounded.AutoStories,
                     selected = currentMode == AppExperienceMode.STORY,
-                    primaryBg = primaryBg,
-                    primaryFg = primaryFg,
-                    surfaceFg = surfaceFg,
+                    accent = tertiary,
                     onClick = {
                         onDismiss()
                         onSelectMode(AppExperienceMode.STORY)
@@ -262,67 +308,82 @@ private fun ModeChoiceCard(
     subtitle: String,
     icon: ImageVector,
     selected: Boolean,
-    primaryBg: Color,
-    primaryFg: Color,
-    surfaceFg: Color,
+    accent: Color,
     onClick: () -> Unit,
 ) {
-    val cardBg = if (selected) primaryBg.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer
-    val borderCol = if (selected) primaryBg else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = cardBg,
-        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderCol),
+    val shape = RoundedCornerShape(20.dp)
+    val glow by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(320),
+        label = "modeCardGlow",
+    )
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.06f + 0.05f * glow))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(accent.copy(alpha = 0.30f * glow), Color.Transparent)
+                )
+            )
+            .border(
+                BorderStroke(
+                    if (selected) 1.5.dp else 1.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            if (selected) accent.copy(alpha = 0.95f) else Color.White.copy(alpha = 0.32f),
+                            Color.White.copy(alpha = 0.05f),
+                        )
+                    ),
+                ),
+                shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .size(46.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(
+                    if (selected) Brush.linearGradient(listOf(Color.White, Color.White.copy(alpha = 0.78f)))
+                    else Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.07f)))
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(if (selected) primaryBg else MaterialTheme.colorScheme.surfaceContainerHighest),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (selected) primaryFg else surfaceFg,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = surfaceFg,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = surfaceFg.copy(alpha = 0.72f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = null,
-                    tint = primaryBg,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) Color(0xFF0B1020) else Color.White,
+                modifier = Modifier.size(23.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.72f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.CheckCircle,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(22.dp),
+            )
         }
     }
 }
@@ -445,7 +506,7 @@ fun StoryPosterCard(
                     .data(item.thumbnailUrl)
                     .crossfade(true)
                     .build(),
-                contentDescription = item.title,
+                contentDescription = item.displayTitle,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -467,18 +528,7 @@ fun StoryPosterCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (rankBadge != null && rankBadge > 0) {
-                    Surface(
-                        shape = RoundedCornerShape(7.dp),
-                        color = Color.Black.copy(alpha = 0.78f),
-                    ) {
-                        Text(
-                            text = "#$rankBadge",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
+                    RankMedalBadge(rank = rankBadge)
                 }
                 if (item.isNew) {
                     BadgePill(text = "BARU", containerColor = Color(0xFF00C853))
@@ -543,7 +593,7 @@ fun StoryPosterCard(
 
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = item.title,
+            text = item.displayTitle,
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
             color = fgColor,
             maxLines = 1,
@@ -583,6 +633,43 @@ fun BadgePill(
             fontWeight = FontWeight.ExtraBold,
             color = fg,
             modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+        )
+    }
+}
+
+/** Badge peringkat: #1 emas, #2 perak, #3 perunggu (medali), #4 dst. pill rapi. */
+@Composable
+fun RankMedalBadge(rank: Int, modifier: Modifier = Modifier, large: Boolean = false) {
+    val (c1, c2, fg) = when (rank) {
+        1 -> Triple(Color(0xFFFFE27A), Color(0xFFE0A100), Color(0xFF3B2A00))
+        2 -> Triple(Color(0xFFF1F5F9), Color(0xFF94A3B8), Color(0xFF1E293B))
+        3 -> Triple(Color(0xFFF2B27A), Color(0xFFB4631F), Color(0xFF3A1B00))
+        else -> Triple(Color(0xFF1F2937), Color(0xFF0F172A), Color.White)
+    }
+    val medal = rank in 1..3
+    val h = if (large) 26.dp else 20.dp
+    Row(
+        modifier = modifier
+            .height(h)
+            .clip(RoundedCornerShape(50))
+            .background(Brush.verticalGradient(listOf(c1, c2)))
+            .padding(horizontal = if (large) 10.dp else 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        if (medal) {
+            Box(
+                modifier = Modifier
+                    .size(if (large) 14.dp else 11.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.55f)),
+            )
+        }
+        Text(
+            text = "#$rank",
+            fontSize = if (large) 13.sp else 10.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = fg,
         )
     }
 }

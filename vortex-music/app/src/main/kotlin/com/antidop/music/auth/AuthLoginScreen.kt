@@ -1,19 +1,26 @@
+/**
+ * Antidop Musik Project (C) 2026
+ *
+ * Layar Login/Daftar: MASUK = lampu berdiri (Lamp Login V5), DAFTAR = colokan & stopkontak.
+ */
+
 package com.antidop.music.auth
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,24 +29,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -49,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,15 +61,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -76,468 +78,228 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
+private val StageBg = Color(0xFF0B0E14)
+private val Amber = Color(0xFFFACC15)
+
+/**
+ * @param onBack    null = tidak ada tombol kembali (login wajib di awal)
+ * @param onSuccess dipanggil setelah animasi sukses selesai
+ */
 @Composable
 fun AuthLoginScreen(
-    onBack: () -> Unit = {},
-    onSuccess: () -> Unit = {},
+    onBack: (() -> Unit)?,
+    onSuccess: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var isRegisterMode by remember { mutableStateOf(false) }
-    var lampOn by remember { mutableStateOf(false) }
-    var cordPullPx by remember { mutableFloatStateOf(0f) }
-
+    var tab by remember { mutableIntStateOf(0) } // 0 = MASUK, 1 = DAFTAR
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
-    var isLoading by remember { mutableStateOf(false) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
-    var sparkError by remember { mutableStateOf(false) }
-    var plugConnected by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var messageOk by remember { mutableStateOf(false) }
 
-    val cordAnim by animateFloatAsState(
-        targetValue = cordPullPx,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "cord"
-    )
-    val lightAlpha by animateFloatAsState(
-        targetValue = if (lampOn) 1f else 0f,
-        animationSpec = tween(420),
-        label = "lampGlow"
-    )
-    val beamAlpha by animateFloatAsState(
-        targetValue = if (showPassword) 0.34f else 0f,
-        animationSpec = tween(260),
-        label = "flashlight"
-    )
-    val formProgress = ((identifier.length.coerceAtMost(12) / 12f) * 0.5f) +
-        ((password.length.coerceAtMost(8) / 8f) * 0.5f)
-    val plugSlide by animateFloatAsState(
-        targetValue = when {
-            plugConnected -> 1f
-            sparkError -> 0.12f
-            else -> (0.18f + formProgress * 0.62f).coerceAtMost(0.82f)
-        },
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "plugSlide"
-    )
+    var lampOn by remember { mutableStateOf(false) }
+    val flicker = remember { Animatable(0f) }
+    val shake = remember { Animatable(0f) }
 
-    val bgColor = if (!isRegisterMode && lampOn) Color(0xFF0E131B) else Color(0xFF07090D)
+    var plugTarget by remember { mutableFloatStateOf(0f) }
+    var connected by remember { mutableStateOf(false) }
+    var led by remember { mutableStateOf(OutletLed.IDLE) }
+    var sparkTrigger by remember { mutableIntStateOf(0) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(bgColor)
-            .statusBarsPadding()
-    ) {
+    val voltage = run {
+        var v = 0
+        if (identifier.isNotEmpty()) v += minOf(45, identifier.length * 4)
+        if (password.isNotEmpty()) v += minOf(55, Math.round(password.length / 10f * 55))
+        minOf(100, v)
+    }
+
+    // Steker maju mengikuti ketikan (hanya saat tidak sedang proses/terhubung)
+    LaunchedEffect(voltage, tab) {
+        if (tab == 1 && !loading && !connected) plugTarget = voltage / 100f * 66f
+    }
+
+    fun clearStatus() {
+        message = null
+        if (led == OutletLed.ERROR) led = OutletLed.IDLE
+    }
+
+    suspend fun failFx(msg: String) {
+        AntidopAuthSfx.fail()
+        message = msg
+        messageOk = false
+        if (tab == 1) {
+            led = OutletLed.ERROR
+            sparkTrigger++
+            plugTarget = -16f
+        } else {
+            scope.launch {
+                flicker.snapTo(1f)
+                flicker.animateTo(0f, tween(450))
+            }
+        }
+        repeat(3) {
+            shake.animateTo(14f, tween(45))
+            shake.animateTo(-14f, tween(45))
+        }
+        shake.animateTo(0f, spring(Spring.DampingRatioMediumBouncy))
+        if (tab == 1) {
+            delay(250)
+            plugTarget = voltage / 100f * 66f
+        }
+    }
+
+    fun submit() {
+        if (loading) return
+        scope.launch {
+            loading = true
+            message = null
+            if (tab == 1) {
+                plugTarget = 94f
+                delay(650)
+                AntidopAuthSfx.plugIn()
+            } else {
+                AntidopAuthSfx.tick()
+            }
+            val started = System.currentTimeMillis()
+            val result = AntidopAuthManager.authenticate(context, identifier, password)
+            val wait = 500L - (System.currentTimeMillis() - started)
+            if (wait > 0) delay(wait)
+            loading = false
+            when (result) {
+                is AuthResult.Success -> {
+                    messageOk = true
+                    message = if (result.registered) "Akun dibuat! Selamat datang, ${result.name}"
+                    else "Selamat datang kembali, ${result.name}"
+                    if (tab == 1) {
+                        connected = true
+                        led = OutletLed.OK
+                    }
+                    AntidopAuthSfx.success()
+                    delay(1300)
+                    onSuccess()
+                }
+                is AuthResult.Failure -> failFx(result.message)
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(StageBg).systemBarsPadding()) {
+        if (onBack != null) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+            ) { Icon(Icons.Rounded.ArrowBack, contentDescription = "Kembali", tint = Color.White) }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 22.dp)
+                .padding(top = 56.dp, bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Switcher Masuk (Lamp V5) vs Daftar (Kabel Listrik)
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF141A24))
-                    .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(50))
-                    .padding(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ModePillTab(
-                    label = "Masuk",
-                    icon = Icons.Rounded.Lightbulb,
-                    selected = !isRegisterMode,
-                    accent = Color(0xFFFACC15),
-                    onClick = { isRegisterMode = false; errorMsg = null }
+            AuthTabs(selected = tab, onSelect = {
+                if (it != tab && !loading) {
+                    tab = it
+                    message = null
+                    connected = false
+                    led = OutletLed.IDLE
+                    plugTarget = if (it == 1) voltage / 100f * 66f else 0f
+                }
+            })
+            Spacer(Modifier.height(10.dp))
+
+            if (tab == 0) {
+                LampScene(
+                    on = lampOn,
+                    flicker = flicker.value,
+                    onToggle = {
+                        lampOn = !lampOn
+                        AntidopAuthSfx.switchClick()
+                    },
                 )
-                Spacer(Modifier.width(4.dp))
-                ModePillTab(
-                    label = "Daftar",
-                    icon = Icons.Rounded.Bolt,
-                    selected = isRegisterMode,
-                    accent = Color(0xFF38BDF8),
-                    onClick = { isRegisterMode = true; lampOn = true; errorMsg = null }
+                if (!lampOn) {
+                    Text(
+                        "Tarik tali lampu untuk menyalakan",
+                        color = Color.White.copy(alpha = 0.6f),
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                PlugScene(plugOffset = plugTarget, connected = connected, led = led, sparkTrigger = sparkTrigger)
+                VoltageMeter(
+                    percent = voltage,
+                    status = when {
+                        connected -> "TERHUBUNG"
+                        led == OutletLed.ERROR -> "KORSLETING!"
+                        else -> "SIAP"
+                    },
                 )
             }
 
             Spacer(Modifier.height(14.dp))
 
-            if (!isRegisterMode) {
-                // === PANGGUNG LAMP LOGIN V5 (TARIK TALI LAMPU) ===
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(235.dp)
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onDragEnd = {
-                                    if (cordPullPx > 28f) {
-                                        lampOn = !lampOn
-                                    }
-                                    cordPullPx = 0f
-                                },
-                                onDragCancel = { cordPullPx = 0f },
-                                onVerticalDrag = { _, dragAmount ->
-                                    cordPullPx = (cordPullPx + dragAmount).coerceIn(0f, 88f)
-                                }
-                            )
-                        }
-                        .clickable { lampOn = !lampOn },
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val cx = size.width / 2f
-                        // Sorotan cahaya kerucut saat lampu menyala
-                        if (lightAlpha > 0.01f) {
-                            val cone = Path().apply {
-                                moveTo(cx - 46f, 118f)
-                                lineTo(cx + 46f, 118f)
-                                lineTo(cx + 210f, size.height)
-                                lineTo(cx - 210f, size.height)
-                                close()
-                            }
-                            drawPath(
-                                path = cone,
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color(0xFFFDE047).copy(alpha = 0.42f * lightAlpha),
-                                        Color(0xFF38BDF8).copy(alpha = 0.14f * lightAlpha),
-                                        Color.Transparent
-                                    ),
-                                    startY = 110f,
-                                    endY = size.height
-                                )
-                            )
-                        }
-                        // Tiang & alas lampu berdiri
-                        drawLine(
-                            color = Color(0xFF64748B),
-                            start = Offset(cx, 120f),
-                            end = Offset(cx, size.height - 16f),
-                            strokeWidth = 9f,
-                            cap = StrokeCap.Round
-                        )
-                        drawRoundRect(
-                            color = Color(0xFF334155),
-                            topLeft = Offset(cx - 54f, size.height - 20f),
-                            size = Size(108f, 14f),
-                            cornerRadius = CornerRadius(10f, 10f)
-                        )
-                        // Kap lampu
-                        val shadePath = Path().apply {
-                            moveTo(cx - 42f, 40f)
-                            lineTo(cx + 42f, 40f)
-                            lineTo(cx + 68f, 122f)
-                            lineTo(cx - 68f, 122f)
-                            close()
-                        }
-                        drawPath(
-                            path = shadePath,
-                            color = if (lampOn) Color(0xFFFEF08A) else Color(0xFF334155)
-                        )
-                        drawPath(
-                            path = shadePath,
-                            color = if (lampOn) Color(0xFFFACC15) else Color(0xFF475569),
-                            style = Stroke(width = 3f)
-                        )
-                        // Tali tarik lampu (pull-cord)
-                        val cordEndY = 186f + cordAnim
-                        drawLine(
-                            color = Color(0xFFE2E8F0),
-                            start = Offset(cx + 28f, 122f),
-                            end = Offset(cx + 28f, cordEndY),
-                            strokeWidth = 3.5f
-                        )
-                        drawCircle(
-                            color = if (lampOn) Color(0xFFFACC15) else Color(0xFF38BDF8),
-                            radius = 10f,
-                            center = Offset(cx + 28f, cordEndY + 8f)
-                        )
-                    }
-
-                    if (!lampOn) {
-                        Text(
-                            text = "Tarik tali atau ketuk lampu untuk Masuk",
-                            color = Color(0xFF94A3B8),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 26.dp)
-                        )
-                    }
-                }
-            } else {
-                // === PANGGUNG DAFTAR: COLOKAN & STOPKONTAK (KABEL LISTRIK) ===
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(185.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val cy = size.height * 0.52f
-                        val socketX = size.width * 0.78f
-                        val plugX = size.width * (0.14f + plugSlide * 0.52f)
-
-                        // Kabel listrik dari kiri ke steker
-                        val cableColor = when {
-                            sparkError -> Color(0xFFEF4444)
-                            plugConnected -> Color(0xFF22C55E)
-                            else -> Color(0xFF38BDF8)
-                        }
-                        drawLine(
-                            color = cableColor.copy(alpha = 0.85f),
-                            start = Offset(0f, cy),
-                            end = Offset(plugX, cy),
-                            strokeWidth = 10f,
-                            cap = StrokeCap.Round
-                        )
-                        // Badan steker
-                        drawRoundRect(
-                            color = Color(0xFF1E293B),
-                            topLeft = Offset(plugX, cy - 26f),
-                            size = Size(54f, 52f),
-                            cornerRadius = CornerRadius(14f, 14f)
-                        )
-                        drawRoundRect(
-                            color = cableColor,
-                            topLeft = Offset(plugX, cy - 26f),
-                            size = Size(54f, 52f),
-                            cornerRadius = CornerRadius(14f, 14f),
-                            style = Stroke(width = 3f)
-                        )
-                        // Pin steker
-                        drawLine(Color(0xFFE2E8F0), Offset(plugX + 54f, cy - 11f), Offset(plugX + 76f, cy - 11f), 6f, StrokeCap.Round)
-                        drawLine(Color(0xFFE2E8F0), Offset(plugX + 54f, cy + 11f), Offset(plugX + 76f, cy + 11f), 6f, StrokeCap.Round)
-
-                        // Stopkontak di kanan
-                        drawRoundRect(
-                            color = Color(0xFF111827),
-                            topLeft = Offset(socketX, cy - 42f),
-                            size = Size(64f, 84f),
-                            cornerRadius = CornerRadius(18f, 18f)
-                        )
-                        drawRoundRect(
-                            color = Color.White.copy(alpha = 0.16f),
-                            topLeft = Offset(socketX, cy - 42f),
-                            size = Size(64f, 84f),
-                            cornerRadius = CornerRadius(18f, 18f),
-                            style = Stroke(width = 2.5f)
-                        )
-                        // Lubang stopkontak & LED status
-                        drawCircle(Color(0xFF020617), 7f, Offset(socketX + 26f, cy - 11f))
-                        drawCircle(Color(0xFF020617), 7f, Offset(socketX + 26f, cy + 11f))
-                        drawCircle(
-                            color = when {
-                                sparkError -> Color(0xFFEF4444)
-                                plugConnected -> Color(0xFF22C55E)
-                                else -> Color(0xFFFACC15)
-                            },
-                            radius = 6f,
-                            center = Offset(socketX + 46f, cy - 26f)
-                        )
-                    }
-                    Text(
-                        text = "Tegangan Form: ${(formProgress * 100).roundToInt()}%",
-                        color = Color(0xFF38BDF8),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 8.dp)
-                    )
-                }
-            }
-
-            // === FORM GLASSMORPHISM (MUNCUL SAAT LAMPU NYALA ATAU MODE DAFTAR) ===
             AnimatedVisibility(
-                visible = lampOn || isRegisterMode,
-                enter = fadeIn(tween(350)) + slideInVertically(initialOffsetY = { it / 5 }),
-                exit = fadeOut(tween(220))
+                visible = tab == 1 || lampOn,
+                enter = fadeIn(tween(450)) + expandVertically(tween(450)),
+                exit = fadeOut(tween(200)) + shrinkVertically(tween(200)),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xFF111827).copy(alpha = 0.78f))
-                        .border(
-                            1.dp,
-                            Brush.linearGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.22f),
-                                    Color(0xFF38BDF8).copy(alpha = 0.18f)
-                                )
-                            ),
-                            RoundedCornerShape(24.dp)
-                        )
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                GlassCard(Modifier.offset { IntOffset(shake.value.toInt(), 0) }) {
                     Text(
-                        text = if (isRegisterMode) "Daftar Akun Antidop" else "Masuk ke Antidop Musik",
-                        color = Color.White,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold
+                        if (tab == 0) "Selamat datang kembali" else "Buat akun baru",
+                        color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                     )
-                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = if (isRegisterMode)
-                            "Buat nama/email & password, langsung aktif otomatis."
-                        else
-                            "Lampu menyala — silakan masuk dengan akunmu.",
-                        color = Color(0xFF94A3B8),
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center
+                        if (tab == 0) "Masuk untuk menyimpan streak & level kamu."
+                        else "Isi saja, otomatis terdaftar tanpa verifikasi rumit.",
+                        color = Color.White.copy(alpha = 0.65f), fontSize = 12.5.sp,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 14.dp),
                     )
-
-                    Spacer(Modifier.height(18.dp))
-
-                    OutlinedTextField(
+                    AuthField(
                         value = identifier,
-                        onValueChange = { identifier = it; errorMsg = null; sparkError = false },
-                        label = { Text("Nama / Email") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color(0xFF38BDF8),
-                            unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedLabelColor = Color(0xFF38BDF8),
-                            unfocusedLabelColor = Color(0xFF94A3B8)
-                        )
+                        onValueChange = { identifier = it; clearStatus(); if (tab == 1) AntidopAuthSfx.tick() },
+                        label = "Nama / Email",
+                        keyboardType = KeyboardType.Email,
                     )
-
-                    Spacer(Modifier.height(12.dp))
-
-                    // Kolom Password dengan Efek Sorotan Senter Kuning saat Intip Password
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        if (beamAlpha > 0.01f) {
-                            Canvas(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .padding(top = 8.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                            ) {
-                                val beam = Path().apply {
-                                    moveTo(size.width - 36f, size.height / 2f)
-                                    lineTo(0f, 0f)
-                                    lineTo(0f, size.height)
-                                    close()
-                                }
-                                drawPath(
-                                    path = beam,
-                                    brush = Brush.horizontalGradient(
-                                        colors = listOf(
-                                            Color(0xFFFDE047).copy(alpha = beamAlpha * 0.45f),
-                                            Color(0xFFFACC15).copy(alpha = beamAlpha)
-                                        )
-                                    )
-                                )
-                            }
-                        }
-
-                        OutlinedTextField(
-                            value = password,
-                            onValueChange = { password = it; errorMsg = null; sparkError = false },
-                            label = { Text("Password") },
-                            singleLine = true,
-                            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            trailingIcon = {
-                                IconButton(onClick = { showPassword = !showPassword }) {
-                                    Icon(
-                                        imageVector = if (showPassword) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
-                                        contentDescription = "Intip password",
-                                        tint = if (showPassword) Color(0xFFFACC15) else Color(0xFF94A3B8)
-                                    )
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = if (showPassword) Color(0xFFFACC15) else Color(0xFF38BDF8),
-                                unfocusedBorderColor = Color.White.copy(alpha = 0.18f),
-                                focusedTextColor = if (showPassword) Color(0xFFFEF08A) else Color.White,
-                                unfocusedTextColor = Color.White,
-                                focusedLabelColor = if (showPassword) Color(0xFFFACC15) else Color(0xFF38BDF8),
-                                unfocusedLabelColor = Color(0xFF94A3B8)
-                            )
-                        )
-                    }
-
-                    if (!errorMsg.isNullOrBlank()) {
-                        Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(10.dp))
+                    FlashlightPasswordField(
+                        value = password,
+                        onValueChange = { password = it; clearStatus(); if (tab == 1) AntidopAuthSfx.tick() },
+                        visible = showPassword,
+                        onToggle = { showPassword = !showPassword; AntidopAuthSfx.switchClick() },
+                    )
+                    message?.let {
                         Text(
-                            text = errorMsg!!,
-                            color = Color(0xFFF87171),
-                            fontSize = 12.sp,
-                            textAlign = TextAlign.Center
+                            it,
+                            color = if (messageOk) Color(0xFF34D399) else Color(0xFFF87171),
+                            fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 10.dp),
                         )
                     }
-
-                    Spacer(Modifier.height(18.dp))
-
+                    Spacer(Modifier.height(14.dp))
                     Button(
-                        onClick = {
-                            val idClean = identifier.trim()
-                            if (idClean.isEmpty() || password.length < 4) {
-                                errorMsg = "Isi nama/email dan password minimal 4 karakter."
-                                sparkError = true
-                                AntidopAuthSfx.playError()
-                                return@Button
-                            }
-                            isLoading = true
-                            errorMsg = null
-                            sparkError = false
-                            scope.launch {
-                                val res = AntidopAuthManager.authenticate(context, idClean, password)
-                                isLoading = false
-                                when (res) {
-                                    is AuthResult.Success -> {
-                                        plugConnected = true
-                                        delay(350)
-                                        onSuccess()
-                                    }
-                                    is AuthResult.Failure -> {
-                                        sparkError = true
-                                        AntidopAuthSfx.playError()
-                                        errorMsg = res.message
-                                    }
-                                }
-                            }
-                        },
-                        enabled = !isLoading,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isRegisterMode) Color(0xFF38BDF8) else Color(0xFFFACC15),
-                            contentColor = Color(0xFF07090D)
-                        )
+                        onClick = { submit() },
+                        enabled = !loading && identifier.isNotBlank() && password.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Color(0xFF111315)),
                     ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = Color(0xFF07090D),
-                                strokeWidth = 2.5.dp
-                            )
-                        } else {
-                            Text(
-                                text = if (isRegisterMode) "Daftar & Sambungkan" else "Masuk Sekarang",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp
-                            )
-                        }
+                        Text(
+                            when {
+                                loading -> "Memeriksa…"
+                                tab == 0 -> "Masuk"
+                                else -> "Colokkan & Daftar"
+                            },
+                            fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                        )
                     }
                 }
             }
@@ -546,38 +308,174 @@ fun AuthLoginScreen(
 }
 
 @Composable
-private fun ModePillTab(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    selected: Boolean,
-    accent: Color,
-    onClick: () -> Unit,
-) {
+private fun AuthTabs(selected: Int, onSelect: (Int) -> Unit) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) accent.copy(alpha = 0.2f) else Color.Transparent)
-            .border(
-                width = if (selected) 1.dp else 0.dp,
-                color = if (selected) accent.copy(alpha = 0.65f) else Color.Transparent,
-                shape = RoundedCornerShape(50)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .background(Color.White.copy(alpha = 0.07f))
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(50))
+            .padding(4.dp),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (selected) accent else Color(0xFF94A3B8),
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = label,
-            color = if (selected) Color.White else Color(0xFF94A3B8),
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+        listOf("MASUK", "DAFTAR").forEachIndexed { i, label ->
+            val active = selected == i
+            val bg by animateFloatAsState(if (active) 1f else 0f, tween(220), label = "tab")
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Amber.copy(alpha = bg))
+                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onSelect(i) }
+                    .padding(horizontal = 28.dp, vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    color = lerp(Color.White.copy(alpha = 0.7f), Color(0xFF111315), bg),
+                    fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 1.sp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VoltageMeter(percent: Int, status: String) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("TEGANGAN $percent%", color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(
+                status,
+                color = when (status) { "TERHUBUNG" -> Color(0xFF34D399); "KORSLETING!" -> Color(0xFFF87171); else -> Color.White.copy(alpha = 0.6f) },
+                fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+            )
+        }
+        Spacer(Modifier.height(5.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            val lit = Math.round(percent / 100f * 12)
+            repeat(12) { i ->
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(if (i < lit) Amber else Color.White.copy(alpha = 0.1f))
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.05f))
+                )
+            )
+            .border(
+                BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.06f)))),
+                RoundedCornerShape(26.dp),
+            )
+            .padding(20.dp),
+    ) { content() }
+}
+
+@Composable
+private fun AuthField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    keyboardType: KeyboardType,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        shape = RoundedCornerShape(14.dp),
+        colors = fieldColors(Color.White),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun fieldColors(text: Color, border: Color = Color.White.copy(alpha = 0.22f)) =
+    OutlinedTextFieldDefaults.colors(
+        focusedTextColor = text,
+        unfocusedTextColor = text,
+        focusedBorderColor = Amber,
+        unfocusedBorderColor = border,
+        focusedLabelColor = Amber,
+        unfocusedLabelColor = Color.White.copy(alpha = 0.6f),
+        cursorColor = Amber,
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+    )
+
+/**
+ * Kolom password dengan efek senter: saat ikon mata ditekan, kerucut cahaya kuning menyorot
+ * dari ikon mata ke seluruh lebar kotak, dan teks berubah gelap agar kontras.
+ */
+@Composable
+private fun FlashlightPasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    visible: Boolean,
+    onToggle: () -> Unit,
+) {
+    val lit by animateFloatAsState(if (visible) 1f else 0f, tween(300), label = "flashlight")
+    val textColor = lerp(Color.White, Color(0xFF0F172A), lit)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(60.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .drawBehind {
+                if (lit > 0.01f) {
+                    val eyeX = size.width - 30.dp.toPx()
+                    val cy = size.height / 2f
+                    val beam = Path().apply {
+                        moveTo(eyeX, cy - 7.dp.toPx())
+                        lineTo(0f, 0f)
+                        lineTo(0f, size.height)
+                        lineTo(eyeX, cy + 7.dp.toPx())
+                        close()
+                    }
+                    drawPath(
+                        beam,
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFFFEF08A).copy(alpha = lit), Color(0xFFFACC15).copy(alpha = lit)),
+                            startX = 0f, endX = eyeX,
+                        ),
+                    )
+                    // halo kecil di ikon mata
+                    drawCircle(Color(0xFFFEF08A).copy(alpha = 0.65f * lit), 17.dp.toPx(), Offset(eyeX, cy))
+                }
+            },
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = { Text("Password", color = lerp(Color.White.copy(alpha = 0.6f), Color(0xFF334155), lit)) },
+            singleLine = true,
+            visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            shape = RoundedCornerShape(14.dp),
+            colors = fieldColors(textColor, border = lerp(Color.White.copy(alpha = 0.22f), Amber, lit)),
+            trailingIcon = {
+                IconButton(onClick = onToggle) {
+                    Icon(
+                        if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        contentDescription = "Lihat password",
+                        tint = lerp(Color.White.copy(alpha = 0.8f), Color(0xFF0F172A), lit),
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }

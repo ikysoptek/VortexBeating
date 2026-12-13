@@ -1,0 +1,447 @@
+/**
+ * Antidop Musik Project (C) 2026
+ *
+ * Mode Ambient: jam & tanggal, kartu glassmorphism dengan poster cover, judul/artis, lirik sinkron,
+ * seekbar dan kontrol. Mendukung portrait dan landscape (tombol rotasi + rotasi perangkat).
+ */
+
+package com.antidop.music.ui.player
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil3.compose.AsyncImage
+import com.antidop.music.LocalPlayerConnection
+import com.antidop.music.R
+import com.antidop.music.lyrics.AmbientModeState
+import com.antidop.music.lyrics.LiveLine
+import com.antidop.music.lyrics.LiveLyricsRepository
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+private fun formatAmbientTime(ms: Long): String {
+    val totalSec = (ms / 1000L).coerceAtLeast(0L)
+    return "%d:%02d".format(totalSec / 60L, totalSec % 60L)
+}
+
+@Composable
+fun AmbientModeOverlay(
+    songTitle: String,
+    artistName: String,
+    thumbnailUrl: String?,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    val playerConnection = LocalPlayerConnection.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var positionMs by remember { mutableLongStateOf(0L) }
+    var durationMs by remember { mutableLongStateOf(1L) }
+    var seeking by remember { mutableStateOf(false) }
+    var seekValue by remember { mutableStateOf(0f) }
+
+    val isPlaying by (playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
+    val currentSong by (playerConnection?.currentSong?.collectAsState(initial = null) ?: remember { mutableStateOf(null) })
+    val isLiked = currentSong?.song?.liked == true
+    val lyricsState by LiveLyricsRepository.state.collectAsState()
+    val songId = playerConnection?.player?.currentMediaItem?.mediaId
+
+    // Ambient terbuka -> paksa lirik dimuat; orientasi dikembalikan saat ditutup.
+    DisposableEffect(Unit) {
+        AmbientModeState.open.value = true
+        val prev = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+        onDispose {
+            AmbientModeState.open.value = false
+            activity?.requestedOrientation = prev
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            val pl = playerConnection?.player
+            if (pl != null) {
+                positionMs = pl.currentPosition.coerceAtLeast(0L)
+                durationMs = pl.duration.coerceAtLeast(1L)
+            }
+            delay(120L)
+        }
+    }
+
+    val timeStr = remember(nowMs / 1000L / 20L) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(nowMs)) }
+    val dateStr = remember(nowMs / 60_000L) { SimpleDateFormat("EEEE, d MMM", Locale("id", "ID")).format(Date(nowMs)) }
+
+    val lines: List<LiveLine> = if (lyricsState.mediaId == songId) lyricsState.lines else emptyList()
+    val activeIndex = lines.indexOfLast { it.startMs <= positionMs + 150L }
+
+    fun toggleRotation() {
+        activity?.requestedOrientation =
+            if (isLandscape) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+        ),
+    ) {
+        Box(Modifier.fillMaxSize().background(Color(0xFF050507))) {
+            if (!thumbnailUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().blur(46.dp),
+                )
+            }
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.50f), Color.Black.copy(alpha = 0.72f)))
+                )
+            )
+
+            val onPrev = { playerConnection?.player?.seekToPrevious(); Unit }
+            val onNext = { playerConnection?.player?.seekToNext(); Unit }
+            val onPlayPause = {
+                playerConnection?.player?.let { if (it.isPlaying) it.pause() else it.play() }
+                Unit
+            }
+            val seekUi: @Composable () -> Unit = {
+                val shown = if (seeking) seekValue else positionMs.toFloat() / durationMs.coerceAtLeast(1L)
+                Slider(
+                    value = shown.coerceIn(0f, 1f),
+                    onValueChange = { seeking = true; seekValue = it },
+                    onValueChangeFinished = {
+                        playerConnection?.player?.seekTo((seekValue * durationMs).toLong())
+                        seeking = false
+                    },
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color.White,
+                        activeTrackColor = Color.White,
+                        inactiveTrackColor = Color.White.copy(alpha = 0.25f),
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(28.dp),
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    val shownMs = if (seeking) (seekValue * durationMs).toLong() else positionMs
+                    Text(formatAmbientTime(shownMs), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(formatAmbientTime(durationMs), color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            if (!isLandscape) {
+                // ───────────── PORTRAIT ─────────────
+                Column(
+                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        AmbientRoundButton(onClick = onDismiss) {
+                            Icon(painterResource(R.drawable.close), "Tutup", tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
+                        AmbientRoundButton(onClick = { toggleRotation() }) {
+                            Icon(Icons.Rounded.ScreenRotation, "Putar layar", tint = Color.White, modifier = Modifier.size(22.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(timeStr, color = Color.White, fontSize = 78.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(dateStr, color = Color.White.copy(alpha = 0.72f), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    AmbientGlassCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            AmbientCover(thumbnailUrl, Modifier.fillMaxWidth(0.62f).aspectRatio(1f))
+                            Spacer(Modifier.height(16.dp))
+                            AmbientTitleRow(songTitle, artistName, isLiked, onLike = { playerConnection?.toggleLike() }, center = true)
+                            Spacer(Modifier.height(8.dp))
+                            AmbientLyricLine(lines, activeIndex, positionMs, Modifier.fillMaxWidth().height(58.dp))
+                            Spacer(Modifier.height(6.dp))
+                            seekUi()
+                            Spacer(Modifier.height(6.dp))
+                            AmbientControls(isPlaying, onPrev, onPlayPause, onNext)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+            } else {
+                // ───────────── LANDSCAPE ─────────────
+                Row(
+                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    Column(
+                        Modifier.fillMaxHeight().width(190.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column {
+                            Text(timeStr, color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(dateStr, color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            AmbientRoundButton(onClick = onDismiss) {
+                                Icon(painterResource(R.drawable.close), "Tutup", tint = Color.White, modifier = Modifier.size(20.dp))
+                            }
+                            AmbientRoundButton(onClick = { toggleRotation() }) {
+                                Icon(Icons.Rounded.ScreenRotation, "Putar layar", tint = Color.White, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                    }
+                    AmbientGlassCard(Modifier.weight(1f).fillMaxHeight()) {
+                        Row(
+                            Modifier.fillMaxSize().padding(18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AmbientCover(thumbnailUrl, Modifier.fillMaxHeight().aspectRatio(1f))
+                            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                                AmbientTitleRow(songTitle, artistName, isLiked, onLike = { playerConnection?.toggleLike() }, center = false)
+                                Spacer(Modifier.height(8.dp))
+                                AmbientLyricLine(lines, activeIndex, positionMs, Modifier.fillMaxWidth().height(60.dp), center = false)
+                                Spacer(Modifier.height(6.dp))
+                                seekUi()
+                                Spacer(Modifier.height(4.dp))
+                                AmbientControls(isPlaying, onPrev, onPlayPause, onNext)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AmbientGlassCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(32.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(Color(0xFF0B1020).copy(alpha = 0.42f))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f))))
+            .border(
+                1.dp,
+                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.25f))),
+                shape,
+            ),
+    ) { content() }
+}
+
+@Composable
+private fun AmbientRoundButton(onClick: () -> Unit, content: @Composable BoxScope.() -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(46.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.14f))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
+}
+
+@Composable
+private fun AmbientCover(url: String?, modifier: Modifier) {
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier = modifier
+            .shadow(24.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.08f)),
+    ) {
+        if (!url.isNullOrBlank()) {
+            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Composable
+private fun AmbientTitleRow(title: String, artist: String, liked: Boolean, onLike: () -> Unit, center: Boolean) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            Modifier.weight(1f),
+            horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start,
+        ) {
+            Text(
+                title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = if (center) TextAlign.Center else TextAlign.Start,
+            )
+            Text(
+                artist, color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = if (center) TextAlign.Center else TextAlign.Start,
+            )
+        }
+        Box(
+            Modifier.size(42.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onLike),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(if (liked) R.drawable.favorite else R.drawable.favorite_border),
+                contentDescription = "Suka",
+                tint = if (liked) Color(0xFFFF5D8F) else Color.White,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+/** Baris lirik sinkron tepat di bawah judul/artis; kata aktif disorot bila lirik per-kata tersedia. */
+@Composable
+private fun AmbientLyricLine(
+    lines: List<LiveLine>,
+    activeIndex: Int,
+    positionMs: Long,
+    modifier: Modifier = Modifier,
+    center: Boolean = true,
+) {
+    Box(modifier, contentAlignment = if (center) Alignment.Center else Alignment.CenterStart) {
+        if (lines.isEmpty() || activeIndex < 0) {
+            Text(
+                if (lines.isEmpty()) "♪" else "• • •",
+                color = Color.White.copy(alpha = 0.45f), fontSize = 16.sp,
+                textAlign = if (center) TextAlign.Center else TextAlign.Start,
+            )
+        } else {
+            AnimatedContent(
+                targetState = activeIndex,
+                transitionSpec = {
+                    (slideInVertically(tween(280)) { it / 2 } + fadeIn(tween(280))) togetherWith
+                        (slideOutVertically(tween(220)) { -it / 2 } + fadeOut(tween(180)))
+                },
+                label = "ambientLyric",
+            ) { idx ->
+                val line = lines.getOrNull(idx)
+                if (line != null) {
+                    val annotated: AnnotatedString = if (idx == activeIndex && line.words.isNotEmpty()) {
+                        buildAnnotatedString {
+                            line.words.forEachIndexed { i, w ->
+                                val on = w.startMs <= positionMs + 60L
+                                withStyle(SpanStyle(color = if (on) Color.White else Color.White.copy(alpha = 0.45f))) {
+                                    append(w.text)
+                                    if (i < line.words.lastIndex && !w.text.endsWith(" ")) append(" ")
+                                }
+                            }
+                        }
+                    } else AnnotatedString(line.text)
+                    Text(
+                        annotated,
+                        color = Color.White,
+                        fontSize = 17.sp, fontWeight = FontWeight.Bold, lineHeight = 22.sp,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        textAlign = if (center) TextAlign.Center else TextAlign.Start,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AmbientControls(isPlaying: Boolean, onPrev: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onPrev),
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(R.drawable.skip_previous), "Sebelumnya", tint = Color.White, modifier = Modifier.size(26.dp)) }
+        Box(
+            Modifier.size(68.dp).clip(CircleShape).background(Color.White).clickable(onClick = onPlayPause),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
+                if (isPlaying) "Jeda" else "Putar",
+                tint = Color.Black, modifier = Modifier.size(32.dp),
+            )
+        }
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onNext),
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(R.drawable.skip_next), "Berikutnya", tint = Color.White, modifier = Modifier.size(26.dp)) }
+    }
+}

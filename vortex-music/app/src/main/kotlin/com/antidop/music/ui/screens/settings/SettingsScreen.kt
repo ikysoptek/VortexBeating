@@ -428,7 +428,129 @@ private fun GeneralSettingsContent(
     onShowTokenEditor: () -> Unit,
     onShowLogoutDialog: () -> Unit,
 ) {
-    
+    // 0A. Theme & Logo Color Customization Quick Card (Visible immediately on Settings opening)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .testTag("theme_and_logo_quick_setting")
+            .clickable { navController.navigate("settings/appearance/theme") },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            com.antidop.music.ui.component.AntidopLogoBadge(
+                size = 44.dp,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            )
+
+            Spacer(Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = AppLocaleManager.localized(
+                        "Theme & Logo Color Customization",
+                        "Kostumisasi Warna Tema & Logo"
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = AppLocaleManager.localized(
+                        "Pick theme seed color, custom Antidop logo color, HSV/Hex & auto WCAG contrast",
+                        "Pilih warna dasar tema, warna logo Antidop terpisah, HSV/Hex & kontras teks otomatis"
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            Button(
+                onClick = { navController.navigate("settings/appearance/theme") },
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = AppLocaleManager.localized("Customize", "Atur Warna"),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    // 0B. App Language Quick Card
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .testTag("app_language_setting")
+            .clickable { onShowAppLanguageDialog() },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.language),
+                    contentDescription = stringResource(R.string.app_language),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.app_language),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = appLanguageDisplayName(appLanguage),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            OutlinedButton(
+                onClick = onShowAppLanguageDialog,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.select),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
 
     // 1. YouTube Music Account Card
     Card(
@@ -1065,8 +1187,8 @@ private fun SystemSettingsContent(
                     description = {
                         Text(
                             AppLocaleManager.localized(
-                                "Vortex CORPORATION • Info & Kontak Developer",
-                                "Vortex CORPORATION • Info & Kontak Developer"
+                                "Antidop Musik • Antidop Musik",
+                                "Antidop Musik • Antidop Musik"
                             )
                         )
                     },

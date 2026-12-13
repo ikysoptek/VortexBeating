@@ -1372,7 +1372,7 @@
     <string name="settings_backup_restore_desc">Back up and restore data, settings, or playlists</string>
     <string name="settings_default_links_desc">Open YouTube Music links automatically in this app</string>
     <string name="settings_updater_desc">Check for the latest app version updates</string>
-    <string name="settings_whatsapp_channel_title">Join WhatsApp Channel</string>
+    <string name="settings_whatsapp_channel_title">Join WhatsApp Group</string>
     <string name="settings_whatsapp_channel_desc">Join the official Antidop WhatsApp channel</string>
     <string name="romanization">Romanization</string>
 </resources>

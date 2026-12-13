@@ -2,7 +2,6 @@
  * Antidop Musik Project (C) 2026
  */
 
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 package com.antidop.music.ui.player
 
 import android.content.ClipData
@@ -592,6 +591,74 @@ fun BottomSheetPlayer(
             lyricsOffsetMs = (currentSong?.song?.lyricsOffset ?: 0).toLong(),
             playerConnection = playerConnection,
             onDismiss = { showLearnChordsDialog = false },
+        )
+    }
+
+    // Sheet & menu glassmorphism (Suara, Volume/Perangkat, menu titik 3, Mode Ambient)
+    var showAmbientMode by remember { mutableStateOf(false) }
+    var showAudioStyleSheet by remember { mutableStateOf(false) }
+    var showTopMoreDropdown by remember { mutableStateOf(false) }
+    var showOutputSheet by remember { mutableStateOf(false) }
+    var showListenTogetherFromOutput by remember { mutableStateOf(false) }
+
+    if (showAudioStyleSheet) {
+        AudioStyleDialog(
+            onDismiss = { showAudioStyleSheet = false },
+            onOpenEqualizer = {
+                showAudioStyleSheet = false
+                state.collapseSoft()
+                navController.navigate("equalizer")
+            },
+        )
+    }
+    if (showOutputSheet) {
+        PlayerOutputSheet(
+            onDismiss = { showOutputSheet = false },
+            onSwitchDevice = {
+                showOutputSheet = false
+                showHardwareIntegrationDialog = true
+            },
+            onListenTogether = {
+                showOutputSheet = false
+                showListenTogetherFromOutput = true
+            },
+            onSleepTimer = {
+                showOutputSheet = false
+                showSleepTimerDialog = true
+            },
+        )
+    }
+    if (showListenTogetherFromOutput) {
+        com.antidop.music.ui.menu.ListenTogetherDialog(
+            visible = true,
+            mediaMetadata = mediaMetadata,
+            onDismiss = { showListenTogetherFromOutput = false },
+        )
+    }
+    if (showTopMoreDropdown) {
+        val menuMeta = mediaMetadata
+        if (menuMeta != null) {
+            PlayerTopMenu(
+                meta = menuMeta,
+                navController = navController,
+                onDismiss = { showTopMoreDropdown = false },
+                onCollapsePlayer = { state.collapseSoft() },
+                onAdjustSound = { showAudioStyleSheet = true },
+                onAmbient = { showAmbientMode = true },
+                onShare = { showShareSheet = true },
+                onPoster = { state.collapseSoft(); navController.navigate("poster") },
+                onOpenLearnChords = { showLearnChordsDialog = true },
+            )
+        } else {
+            showTopMoreDropdown = false
+        }
+    }
+    if (showAmbientMode) {
+        AmbientModeOverlay(
+            songTitle = mediaMetadata?.title ?: "",
+            artistName = mediaMetadata?.artists?.joinToString { it.name } ?: "",
+            thumbnailUrl = mediaMetadata?.thumbnailUrl,
+            onDismiss = { showAmbientMode = false },
         )
     }
 
@@ -2093,12 +2160,16 @@ fun BottomSheetPlayer(
                                                 if (isSleepTimerActive) TextBackgroundColor.copy(alpha = 0.18f)
                                                 else TextBackgroundColor.copy(alpha = 0.08f)
                                             )
-                                            .clickable { showSleepTimerDialog = true },
+                                            .clickable { showOutputSheet = true },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             painter = painterResource(
-                                                if (isSleepFading) R.drawable.volume_down else R.drawable.bedtime
+                                                when {
+                                                    isSleepFading -> R.drawable.volume_down
+                                                    isSleepTimerActive -> R.drawable.bedtime
+                                                    else -> R.drawable.cast
+                                                }
                                             ),
                                             contentDescription = stringResource(R.string.sleep_timer),
                                             tint = if (isSleepTimerActive) {
@@ -2130,9 +2201,7 @@ fun BottomSheetPlayer(
                                     }
 
                                     IconButton(
-                                        onClick = {
-                                            mediaMetadata?.let { openPlayerMoreMenu(it) }
-                                        },
+                                        onClick = { showTopMoreDropdown = true },
                                         modifier = Modifier.size(32.dp)
                                     ) {
                                         Icon(

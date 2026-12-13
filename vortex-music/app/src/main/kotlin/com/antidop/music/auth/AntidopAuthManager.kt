@@ -53,7 +53,7 @@ object AntidopAuthManager {
                     .toString()
                     .toRequestBody("application/json".toMediaType())
                 val req = Request.Builder()
-                    .url("${DeveloperRealtimeManager.SUPABASE_REST_URL.trimEnd('/')}/rpc/antidop_auth")
+                    .url("${DeveloperRealtimeManager.SUPABASE_REST_URL}/rpc/antidop_auth")
                     .addHeader("apikey", DeveloperRealtimeManager.SUPABASE_ANON_KEY)
                     .addHeader("Authorization", "Bearer ${DeveloperRealtimeManager.SUPABASE_ANON_KEY}")
                     .post(body)
@@ -74,9 +74,7 @@ object AntidopAuthManager {
                                 p[AntidopAccountNameKey] = name
                                 p[AntidopAccountDeveloperKey] = dev
                             }
-                            if (dev) {
-                                com.antidop.music.streak.StreakManager.setCustomStreakCount(context, days = 999, longestDays = 999, markListenedToday = true)
-                            }
+                            if (dev) applyDeveloperPerks(context)
                             AuthResult.Success(name, dev, json.optString("status") == "registered")
                         }
                         else -> AuthResult.Failure("Respons server tidak dikenali.")
@@ -88,6 +86,17 @@ object AntidopAuthManager {
                 AuthResult.Failure("Terjadi kesalahan: ${e.message ?: "tidak diketahui"}")
             }
         }
+
+    /** Akun developer: streak 999 hari + Level 10 (maksimal), tanpa animasi level-up. */
+    fun applyDeveloperPerks(context: Context) {
+        val app = context.applicationContext
+        if (com.antidop.music.streak.MusicJourneyManager.state.value.levelSpec.level < 10) {
+            com.antidop.music.streak.MusicJourneyManager.setCustomLevel(app, 10, triggerCelebration = false)
+        }
+        if (com.antidop.music.streak.StreakManager.state.value.currentStreak < 999) {
+            com.antidop.music.streak.StreakManager.setCustomStreakCount(app, 999)
+        }
+    }
 
     suspend fun logout(context: Context) {
         context.applicationContext.dataStore.edit { p ->

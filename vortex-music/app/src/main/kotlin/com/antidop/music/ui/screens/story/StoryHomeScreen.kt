@@ -77,6 +77,7 @@ import com.antidop.music.utils.AppLocaleManager
 import com.antidop.music.webtoon.StoryHomeViewModel
 import com.antidop.music.webtoon.StoryReaderSettingsStore
 import com.antidop.music.webtoon.StoryServer
+import com.antidop.music.webtoon.displayTitle
 import com.antidop.music.webtoon.WebtoonReadProgress
 import com.antidop.music.webtoon.WebtoonSummary
 
@@ -442,18 +443,7 @@ private fun StoryHeroCarousel(
                     .padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color.Black.copy(alpha = 0.72f),
-                ) {
-                    Text(
-                        text = "#${item.rankInfo?.currentRank ?: (page + 1)} POPULER",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                    )
-                }
+                RankMedalBadge(rank = item.rankInfo?.currentRank ?: (page + 1), large = true)
                 if (item.genre.isNotBlank()) {
                     BadgePill(text = item.genre.uppercase(), containerColor = Color.White.copy(alpha = 0.90f))
                 }
@@ -469,7 +459,7 @@ private fun StoryHeroCarousel(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.title,
+                        text = item.displayTitle,
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                         color = Color.White,
                         maxLines = 2,

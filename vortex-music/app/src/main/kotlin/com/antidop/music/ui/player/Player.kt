@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 /**
  * Antidop Musik Project (C) 2026
  */

@@ -74,6 +74,9 @@ object AntidopAuthManager {
                                 p[AntidopAccountNameKey] = name
                                 p[AntidopAccountDeveloperKey] = dev
                             }
+                            if (dev) {
+                                com.antidop.music.streak.StreakManager.setCustomStreakCount(context, days = 999, longestDays = 999, markListenedToday = true)
+                            }
                             AuthResult.Success(name, dev, json.optString("status") == "registered")
                         }
                         else -> AuthResult.Failure("Respons server tidak dikenali.")

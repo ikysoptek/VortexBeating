@@ -1030,7 +1030,7 @@ fun ProfileScreen(
                             context.dataStore.data.map { it[com.antidop.music.constants.AntidopAccountNameKey].orEmpty() }
                         }.collectAsState(initial = "")
                         Spacer(modifier = Modifier.height(8.dp))
-                        Row(
+                        if (false) { Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(headerTextPrimary.copy(alpha = 0.08f))
@@ -1046,7 +1046,7 @@ fun ProfileScreen(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                             )
-                        }
+                        } }
 
                         // Connected Account Badges (YouTube Music & Spotify)
                         Spacer(modifier = Modifier.height(12.dp))

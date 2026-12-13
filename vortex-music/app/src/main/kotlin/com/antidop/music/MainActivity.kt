@@ -1826,6 +1826,25 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    val antidopAccountId by remember {
+                        this@MainActivity.dataStore.data.map {
+                            it[com.antidop.music.constants.AntidopAccountIdKey] ?: ""
+                        }
+                    }.collectAsState(initial = "__LOADING__")
+
+                    if (antidopAccountId.isEmpty()) {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .zIndex(210f)
+                        ) {
+                            com.antidop.music.auth.AuthLoginScreen(
+                                onBack = {},
+                                onSuccess = { showSplashOverlay = true }
+                            )
+                        }
+                    }
+
                     if (showSplashOverlay) {
                         com.antidop.music.ui.component.AntidopSplashOverlay(
                             logoTheme = appLogoTheme,

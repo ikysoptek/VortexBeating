@@ -747,7 +747,7 @@ fun OriginalLyrics(
     }
 
     // Define max selection limit
-    val maxSelectionLimit = 5
+    val maxSelectionLimit = 999
 
     // Show toast when max selection is reached
     LaunchedEffect(showMaxSelectionToast) {

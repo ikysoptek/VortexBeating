@@ -383,7 +383,7 @@ fun EnhancedLyricsView(
         selectedIndices.clear()
     }
 
-    val maxSelectionLimit = 5
+    val maxSelectionLimit = 999
     LaunchedEffect(showMaxSelectionToast) {
         if (showMaxSelectionToast) {
             Toast.makeText(context, context.getString(R.string.max_selection_limit), Toast.LENGTH_SHORT).show()

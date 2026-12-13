@@ -2531,18 +2531,29 @@ class MotionPainter(private val ctx: Context) {
                 (startMs + 2800L) to m.artist.ifBlank { "Now Playing" }
             )
         }
-        val jsLines = effectiveLyrics.mapIndexed { idx, (_, txt) -> buildJsLine(idx, txt) }
+        val inRangeLyrics = effectiveLyrics.filter { it.first in (startMs - 500L)..(startMs + durMs) }
+        val timedLyrics: List<Pair<Long, String>> = if (inRangeLyrics.isNotEmpty()) {
+            inRangeLyrics
+        } else {
+            val stepMs = (durMs.coerceAtLeast(3000L) / effectiveLyrics.size.coerceAtLeast(1)).coerceAtLeast(1200L)
+            effectiveLyrics.mapIndexed { i, (_, lTxt) -> (startMs + i * stepMs) to lTxt }
+        }
+        val jsLines = timedLyrics.mapIndexed { idx, (_, txt) -> buildJsLine(idx, txt) }
 
         var activeIdx = -1
-        for (i in effectiveLyrics.indices) {
-            if (effectiveLyrics[i].first <= curSongMs) activeIdx = i else break
+        for (i in timedLyrics.indices) {
+            if (timedLyrics[i].first <= curSongMs) activeIdx = i else break
         }
         val safeActiveIdx = activeIdx.coerceAtLeast(0)
-        val activeLineMs = effectiveLyrics[safeActiveIdx].first
-        val nextLineMs = effectiveLyrics.getOrNull(safeActiveIdx + 1)?.first ?: (activeLineMs + 3200L)
-        val activeTypeDur = LyricTiming.typeDurMs(nextLineMs - activeLineMs, effectiveLyrics[safeActiveIdx].second.length).toFloat().coerceAtLeast(260f)
-        val activeElapsed = if (activeIdx >= 0) (curSongMs - activeLineMs).toFloat().coerceAtLeast(0f) else 0f
-        val activeTypeProg = if (activeIdx >= 0) (activeElapsed / activeTypeDur).coerceIn(0f, 1f) else 0f
+        val activeLineMs = timedLyrics[safeActiveIdx].first
+        val nextLineMs = timedLyrics.getOrNull(safeActiveIdx + 1)?.first ?: (activeLineMs + 3200L)
+        val activeTypeDur = LyricTiming.typeDurMs((nextLineMs - activeLineMs).coerceAtLeast(800L), timedLyrics[safeActiveIdx].second.length).toFloat().coerceAtLeast(260f)
+        val activeElapsed = if (activeIdx >= 0) {
+            (curSongMs - activeLineMs).toFloat().coerceAtLeast(0f)
+        } else {
+            (curSongMs - startMs).toFloat().coerceAtLeast(240f)
+        }
+        val activeTypeProg = (activeElapsed / activeTypeDur).coerceIn(0.08f, 1f)
 
         // 6. Area Editor Kode & Smooth Camera Pan + Vertical Follow
         val footerTopY = h - (if (isWide) 136f else 188f) * u

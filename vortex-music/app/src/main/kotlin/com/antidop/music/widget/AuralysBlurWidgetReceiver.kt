@@ -80,10 +80,10 @@ class AuralysBlurWidgetReceiver : AppWidgetProvider() {
 
         internal fun handleAuralysAction(context: Context, intent: Intent) {
             val mappedAction = when (intent.action) {
-                ACTION_AURALYS_PLAY_PAUSE -> WidgetActions.ACTION_PLAY_PAUSE
-                ACTION_AURALYS_LIKE -> WidgetActions.ACTION_LIKE
-                ACTION_AURALYS_NEXT -> WidgetActions.ACTION_NEXT
-                ACTION_AURALYS_PREVIOUS -> WidgetActions.ACTION_PREVIOUS
+                ACTION_AURALYS_PLAY_PAUSE -> "com.antidop.music.WIDGET_PLAY_PAUSE"
+                ACTION_AURALYS_LIKE -> "com.antidop.music.WIDGET_LIKE"
+                ACTION_AURALYS_NEXT -> "com.antidop.music.WIDGET_NEXT"
+                ACTION_AURALYS_PREVIOUS -> "com.antidop.music.WIDGET_PREV"IOUS
                 else -> return
             }
             val serviceIntent = Intent(context, MusicService::class.java).apply {
@@ -283,5 +283,14 @@ class AuralysBlurSquareWidgetReceiver : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         AuralysBlurWidgetReceiver.handleAuralysAction(context, intent)
+    }
+}
+
+private fun getCurrentStreakFast(context: android.content.Context): Int {
+    return try {
+        com.antidop.music.streak.StreakManager.ensureInitialized(context)
+        com.antidop.music.streak.StreakManager.state.value.currentStreak
+    } catch (_: Throwable) {
+        0
     }
 }

@@ -115,7 +115,7 @@ object WidgetBitmapUtils {
         }
         canvas.drawRect(0f, 0f, s.toFloat(), s.toFloat(), bgPaint)
 
-        val iconDrawable = ContextCompat.getDrawable(context, R.drawable.vortex_icon)
+        val iconDrawable = ContextCompat.getDrawable(context, R.drawable.ic_widget_music_logo)
             ?: ContextCompat.getDrawable(context, R.drawable.ic_widget_music_logo)
         if (iconDrawable != null) {
             val iconSize = (s * 0.54f).roundToInt()

@@ -82,3 +82,12 @@ class StreakWidgetReceiver : AppWidgetProvider() {
         }
     }
 }
+
+private fun getCurrentStreakFast(context: android.content.Context): Int {
+    return try {
+        com.antidop.music.streak.StreakManager.ensureInitialized(context)
+        com.antidop.music.streak.StreakManager.state.value.currentStreak
+    } catch (_: Throwable) {
+        0
+    }
+}

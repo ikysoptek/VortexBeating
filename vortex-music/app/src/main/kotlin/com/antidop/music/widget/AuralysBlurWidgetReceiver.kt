@@ -118,7 +118,7 @@ class AuralysBlurWidgetReceiver : AppWidgetProvider() {
         }
 
         fun buildDefaultLandscapeViews(context: Context): RemoteViews {
-            val streakDays = StreakManager.com.antidop.music.streak.StreakManager.state.value.currentStreak
+            val streakDays = StreakManager.getCurrentStreakFast(context)
             val flameBmp = FlameBitmapRenderer.render(streakDays, 64)
             val defaultCoverRaw = WidgetBitmapUtils.loadDefaultMusicIconBitmap(context, 192)
             val roundedCover = WidgetBitmapUtils.clipRoundedRect(defaultCoverRaw, 192, 192, 48f)
@@ -174,7 +174,7 @@ class AuralysBlurWidgetReceiver : AppWidgetProvider() {
         }
 
         fun buildDefaultSquareViews(context: Context): RemoteViews {
-            val streakDays = StreakManager.com.antidop.music.streak.StreakManager.state.value.currentStreak
+            val streakDays = StreakManager.getCurrentStreakFast(context)
             val flameBmp = FlameBitmapRenderer.render(streakDays, 64)
             val defaultCoverRaw = WidgetBitmapUtils.loadDefaultMusicIconBitmap(context, 180)
             val roundedCover = WidgetBitmapUtils.clipRoundedRect(defaultCoverRaw, 180, 180, 44f)
@@ -286,7 +286,7 @@ class AuralysBlurSquareWidgetReceiver : AppWidgetProvider() {
     }
 }
 
-private fun com.antidop.music.streak.StreakManager.state.value.currentStreak: Int {
+private fun getCurrentStreakFast(context: android.content.Context): Int {
     return try {
         com.antidop.music.streak.StreakManager.ensureInitialized(context)
         com.antidop.music.streak.StreakManager.state.value.currentStreak

@@ -4,6 +4,8 @@
 
 package com.antidop.music.ui.screens.story
 
+import androidx.compose.runtime.setValue
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee

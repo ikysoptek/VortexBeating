@@ -564,7 +564,7 @@ import timber.log.Timber
     val audioStyleMode = service.audioStyleMode
 
     private val _roomAmount = MutableStateFlow(0f)
-    val roomAmount: kotlinx.coroutines.flow.StateFlow<Float> = _roomAmount.asStateFlow()
+    val roomAmount: kotlinx.coroutines.flow.StateFlow<Float> = _roomAmount
 
     fun setRoomAmount(amount: Float) {
         _roomAmount.value = (amount).coerceIn(0f, 1f)

@@ -492,6 +492,7 @@ fun AuthLoginScreen(
                             if (idClean.isEmpty() || password.length < 4) {
                                 errorMsg = "Isi nama/email dan password minimal 4 karakter."
                                 sparkError = true
+                                AntidopAuthSfx.playError()
                                 return@Button
                             }
                             isLoading = true
@@ -508,6 +509,7 @@ fun AuthLoginScreen(
                                     }
                                     is AuthResult.Failure -> {
                                         sparkError = true
+                                        AntidopAuthSfx.playError()
                                         errorMsg = res.message
                                     }
                                 }

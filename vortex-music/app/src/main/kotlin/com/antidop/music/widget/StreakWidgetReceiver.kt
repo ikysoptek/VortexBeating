@@ -40,7 +40,7 @@ class StreakWidgetReceiver : AppWidgetProvider() {
     }
 
     private fun buildStreakRemoteViews(context: Context): RemoteViews {
-        val days = StreakManager.getCurrentStreakFast(context)
+        val days = StreakManager.com.antidop.music.streak.StreakManager.state.value.currentStreak
         val statusText = when {
             days <= 0 -> "Putar musik hari ini"
             days <= 10 -> "Percikan • Jaga ritme!"
@@ -83,7 +83,7 @@ class StreakWidgetReceiver : AppWidgetProvider() {
     }
 }
 
-private fun getCurrentStreakFast(context: android.content.Context): Int {
+private fun com.antidop.music.streak.StreakManager.state.value.currentStreak: Int {
     return try {
         com.antidop.music.streak.StreakManager.ensureInitialized(context)
         com.antidop.music.streak.StreakManager.state.value.currentStreak

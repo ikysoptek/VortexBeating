@@ -1478,7 +1478,14 @@ class MainActivity : ComponentActivity() {
                                         pureBlack = pureBlack
                                     )
 
-                                    AppNavigationBar(
+                                    androidx.compose.foundation.layout.Box(
+                                    modifier = Modifier.graphicsLayer {
+                                        val hideNav = useNewMiniPlayerDesign && !shouldShowNavigationBar
+                                        translationY = if (hideNav) 220f else 0f
+                                        alpha = if (hideNav) 0f else 1f
+                                    }
+                                ) {
+                                AppNavigationBar(
                                         navigationItems = navigationItems,
                                         currentRoute = currentRoute,
                                         onItemClick = onNavItemClick,
@@ -1503,6 +1510,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                     )
+                                }
                                 }
                             } else {
                                 if (currentRoute != "wrapped") {

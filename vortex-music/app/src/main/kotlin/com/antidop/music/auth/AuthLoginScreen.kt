@@ -173,15 +173,23 @@ fun AuthLoginScreen(
             when (result) {
                 is AuthResult.Success -> {
                     messageOk = true
-                    message = if (result.registered) "Akun dibuat! Selamat datang, ${result.name}"
-                    else "Selamat datang kembali, ${result.name}"
-                    if (tab == 1) {
+                    if (tab == 1 || result.registered) {
                         connected = true
                         led = OutletLed.OK
+                        AntidopAuthSfx.success()
+                        message = "Pendaftaran berhasil! Silakan masuk menggunakan saklar lampu."
+                        delay(1100)
+                        tab = 0
+                        connected = false
+                        led = OutletLed.IDLE
+                        plugTarget = 0f
+                        lampOn = false
+                    } else {
+                        message = "Selamat datang kembali, ${result.name}"
+                        AntidopAuthSfx.success()
+                        delay(1100)
+                        onSuccess()
                     }
-                    AntidopAuthSfx.success()
-                    delay(1300)
-                    onSuccess()
                 }
                 is AuthResult.Failure -> failFx(result.message)
             }
@@ -254,7 +262,7 @@ fun AuthLoginScreen(
             ) {
                 GlassCard(Modifier.offset { IntOffset(shake.value.toInt(), 0) }) {
                     Text(
-                        if (tab == 0) "Selamat datang kembali" else "Buat akun baru",
+                        if (tab == 0) "Selamat datang kembali" else "Colok dulu, baru daftar.",
                         color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                     )
                     Text(

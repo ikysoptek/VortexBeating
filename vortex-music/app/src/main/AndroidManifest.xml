@@ -667,6 +667,53 @@
             </intent-filter>
         </receiver>
 
+    
+        <!-- Widget Galeri Foto & Vortex Lama -->
+        <activity
+            android:name=".widget.PhotoWidgetPickerActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".widget.PhotoWidgetReceiver"
+            android:exported="true"
+            android:label="Galeri Foto (Antidop)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/photo_widget_2x2_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.AuralysBlurWidgetReceiver"
+            android:exported="true"
+            android:label="Antidop Blur">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralys_blur_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.StreakWidgetReceiver"
+            android:exported="true"
+            android:label="Streak Musik">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/streak_widget_info" />
+        </receiver>
+
     </application>
 
 </manifest>

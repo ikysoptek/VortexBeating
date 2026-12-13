@@ -1187,8 +1187,8 @@ private fun SystemSettingsContent(
                     description = {
                         Text(
                             AppLocaleManager.localized(
-                                "Antidop Musik • Antidop Musik",
-                                "Antidop Musik • Antidop Musik"
+                                "ɪᴋʏ ᴠᴏʀᴛᴇx | 技術者 | AntiDop Music",
+                                "ɪᴋʏ ᴠᴏʀᴛᴇx | 技術者 | AntiDop Music"
                             )
                         )
                     },

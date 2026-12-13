@@ -467,7 +467,7 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     composable("auth_login") {
-        com.antidop.music.auth.AuthLoginScreen(navController)
+        com.antidop.music.auth.AuthLoginScreen(onBack = { navController.navigateUp() }, onSuccess = { navController.navigateUp() })
     }
 
     composable(

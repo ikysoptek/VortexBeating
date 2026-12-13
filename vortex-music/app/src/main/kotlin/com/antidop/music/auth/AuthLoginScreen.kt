@@ -498,15 +498,18 @@ fun AuthLoginScreen(
                             errorMsg = null
                             sparkError = false
                             scope.launch {
-                                val res = AntidopAuthManager.signInOrRegister(context, idClean, password)
+                                val res = AntidopAuthManager.authenticate(context, idClean, password)
                                 isLoading = false
-                                if (res.isSuccess) {
-                                    plugConnected = true
-                                    delay(350)
-                                    onSuccess()
-                                } else {
-                                    sparkError = true
-                                    errorMsg = res.exceptionOrNull()?.message ?: "Gagal masuk. Periksa koneksi."
+                                when (res) {
+                                    is AuthResult.Success -> {
+                                        plugConnected = true
+                                        delay(350)
+                                        onSuccess()
+                                    }
+                                    is AuthResult.Failure -> {
+                                        sparkError = true
+                                        errorMsg = res.message
+                                    }
                                 }
                             }
                         },

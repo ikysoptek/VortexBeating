@@ -1,3 +1,4 @@
+import java.security.KeyStore
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import java.util.Properties
@@ -170,7 +171,7 @@ android {
                 val wantedAlias = localProperties.getProperty("release.keyAlias", "")
                 // Pilih alias yang benar-benar ada di keystore (fallback ke alias pertama).
                 val resolvedAlias = runCatching {
-                    val ks = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType())
+                    val ks = KeyStore.getInstance(KeyStore.getDefaultType())
                     chosen.inputStream().use { ks.load(it, pass.toCharArray()) }
                     val all = ks.aliases().toList()
                     if (wantedAlias.isNotEmpty() && all.contains(wantedAlias)) wantedAlias else all.firstOrNull() ?: wantedAlias

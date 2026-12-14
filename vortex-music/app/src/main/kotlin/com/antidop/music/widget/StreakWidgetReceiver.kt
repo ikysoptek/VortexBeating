@@ -10,7 +10,6 @@ import android.widget.RemoteViews
 import com.antidop.music.MainActivity
 import com.antidop.music.R
 import com.antidop.music.streak.StreakManager
-import com.antidop.music.streak.StreakTier
 
 class StreakWidgetReceiver : AppWidgetProvider() {
 
@@ -43,11 +42,10 @@ class StreakWidgetReceiver : AppWidgetProvider() {
             } catch (_: Throwable) {
                 0
             }
-            val tier = StreakTier.fromStreak(streakDays)
             val displayStreak = if (streakDays >= 999) "999+" else streakDays.toString()
 
-            views.setTextViewText(R.id.tv_streak_count, "$displayStreak Hari")
-            views.setTextViewText(R.id.tv_streak_tier, tier.titleId)
+            views.setTextViewText(R.id.widget_streak_badge, "$displayStreak Hari")
+            views.setTextViewText(R.id.widget_streak_status, "Streak Aktif")
 
             val launchIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP

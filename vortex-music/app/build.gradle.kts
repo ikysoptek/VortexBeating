@@ -1,3 +1,5 @@
+import java.security.KeyStore
+
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import java.util.Properties

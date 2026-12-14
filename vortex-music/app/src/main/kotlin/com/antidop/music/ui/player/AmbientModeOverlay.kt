@@ -246,18 +246,16 @@ fun AmbientModeOverlay(
             } else {
                 // ───────────── LANDSCAPE ─────────────
                 Row(
-                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     Column(
-                        Modifier.fillMaxHeight().width(168.dp),
+                        Modifier.fillMaxHeight().width(190.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column {
-                            Text(timeStr, color = Color.White, fontSize = 46.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
-                            Spacer(Modifier.height(2.dp))
-                            Text(dateStr, color = Color.White.copy(alpha = 0.78f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(timeStr, color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(dateStr, color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             AmbientRoundButton(onClick = onDismiss) {
@@ -270,22 +268,19 @@ fun AmbientModeOverlay(
                     }
                     AmbientGlassCard(Modifier.weight(1f).fillMaxHeight()) {
                         Row(
-                            Modifier.fillMaxSize().padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(18.dp),
+                            Modifier.fillMaxSize().padding(18.dp),
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            AmbientCover(thumbnailUrl, Modifier.fillMaxHeight(0.86f).aspectRatio(1f))
-                            Column(
-                                Modifier.weight(1f).fillMaxHeight(),
-                                verticalArrangement = Arrangement.SpaceEvenly
-                            ) {
+                            AmbientCover(thumbnailUrl, Modifier.fillMaxHeight().aspectRatio(1f))
+                            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                                 AmbientTitleRow(songTitle, artistName, isLiked, onLike = { playerConnection?.toggleLike() }, center = false)
-                                AmbientLyricLine(lines, activeIndex, positionMs, Modifier.fillMaxWidth().height(54.dp), center = false)
-                                Column {
-                                    seekUi()
-                                    Spacer(Modifier.height(2.dp))
-                                    AmbientControls(isPlaying, onPrev, onPlayPause, onNext)
-                                }
+                                Spacer(Modifier.height(8.dp))
+                                AmbientLyricLine(lines, activeIndex, positionMs, Modifier.fillMaxWidth().height(60.dp), center = false)
+                                Spacer(Modifier.height(6.dp))
+                                seekUi()
+                                Spacer(Modifier.height(4.dp))
+                                AmbientControls(isPlaying, onPrev, onPlayPause, onNext)
                             }
                         }
                     }

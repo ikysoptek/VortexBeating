@@ -822,12 +822,12 @@ internal class LyricsCodeStyleRenderer(
 
     /**
      * Renders the Antidop Musik Music bottom-center watermark matching the Poster WatermarkMode2 design:
-     * dark-glass rounded badge with app logo + bold white "Antidop Musik" label anchored at the base.
+     * dark-glass rounded badge with app logo + bold white "Antidop Musik Music" label anchored at the base.
      */
     private fun renderBottomAntidopWatermark(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        val label = "Antidop Musik"
+        val label = "Antidop Musik Music"
 
         val badgeSize = h * 0.044f
         val cornerRadius = badgeSize * 0.27f

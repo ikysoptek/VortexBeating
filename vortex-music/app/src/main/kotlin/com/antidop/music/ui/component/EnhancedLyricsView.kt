@@ -4,12 +4,6 @@
 
 package com.antidop.music.ui.component
 
-import androidx.compose.foundation.layout.height
-
-import androidx.compose.foundation.layout.Spacer
-
-import androidx.compose.foundation.layout.Arrangement
-
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
@@ -389,7 +383,7 @@ fun EnhancedLyricsView(
         selectedIndices.clear()
     }
 
-    val maxSelectionLimit = 999
+    val maxSelectionLimit = 5
     LaunchedEffect(showMaxSelectionToast) {
         if (showMaxSelectionToast) {
             Toast.makeText(context, context.getString(R.string.max_selection_limit), Toast.LENGTH_SHORT).show()
@@ -952,84 +946,12 @@ fun EnhancedLyricsView(
 
     if (showShareDialog && shareDialogData != null) {
         val (txt, title, arts) = shareDialogData!!
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showShareDialog = false },
-            containerColor = androidx.compose.ui.graphics.Color(0xFF0E131D),
-            title = {
-                Text(
-                    "Mau dibuat apa lirik ini?",
-                    color = androidx.compose.ui.graphics.Color.White,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        txt.take(120) + if (txt.length > 120) "…" else "",
-                        color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f),
-                        fontSize = 12.sp,
-                        maxLines = 3
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    androidx.compose.material3.FilledTonalButton(
-                        onClick = { showShareDialog = false; showColorPickerDialog = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("🖼️  Bagikan sebagai Kartu Gambar") }
-                    androidx.compose.material3.FilledTonalButton(
-                        onClick = {
-                            showShareDialog = false
-                            val selPairs = txt.lines().filter { it.isNotBlank() }.mapIndexed { idx, l -> (idx * 2500L) to l }
-                            com.antidop.music.tools.MotionPosterSession.open(
-                                com.antidop.music.tools.MotionPosterSession.EditorRequest(
-                                    title = title,
-                                    artist = arts,
-                                    thumbnailUrl = mediaMetadata?.thumbnailUrl,
-                                    lyrics = selPairs,
-                                    audioUri = null,
-                                    mediaId = mediaMetadata?.id ?: "",
-                                    durationMs = (selPairs.size * 2500L).coerceAtLeast(8000L),
-                                    codeOnly = false,
-                                )
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("✨  Buat Poster Bergerak / Motion") }
-                    androidx.compose.material3.FilledTonalButton(
-                        onClick = {
-                            showShareDialog = false
-                            val selPairs = txt.lines().filter { it.isNotBlank() }.mapIndexed { idx, l -> (idx * 2500L) to l }
-                            com.antidop.music.tools.MotionPosterSession.open(
-                                com.antidop.music.tools.MotionPosterSession.EditorRequest(
-                                    title = title,
-                                    artist = arts,
-                                    thumbnailUrl = mediaMetadata?.thumbnailUrl,
-                                    lyrics = selPairs,
-                                    audioUri = null,
-                                    mediaId = mediaMetadata?.id ?: "",
-                                    durationMs = (selPairs.size * 2500L).coerceAtLeast(8000L),
-                                    codeOnly = true,
-                                )
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("💻  Buat di Code Studio (JS)") }
-                    androidx.compose.material3.OutlinedButton(
-                        onClick = {
-                            showShareDialog = false
-                            val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(android.content.Intent.EXTRA_TEXT, "$txt\n\n— $title ($arts)")
-                            }
-                            context.startActivity(android.content.Intent.createChooser(sendIntent, "Bagikan lirik"))
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("📋  Bagikan Teks Biasa") }
-                }
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { showShareDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
+        LyricsShareDialog(
+            txt = txt, title = title, arts = arts, songId = mediaMetadata?.id ?: "",
+            onDismiss = { showShareDialog = false },
+            onShareAsImage = {
+                showShareDialog = false
+                showColorPickerDialog = true
             }
         )
     }

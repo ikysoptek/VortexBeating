@@ -4,8 +4,6 @@
 
 package com.antidop.music.ui.menu
 
-import androidx.compose.foundation.layout.Arrangement
-
 import android.app.SearchManager
 import android.content.Intent
 import android.content.res.Configuration
@@ -173,81 +171,6 @@ fun LyricsMenu(
         mutableStateOf(false)
     }
 
-    var showStudioModeChooser by rememberSaveable { mutableStateOf(false) }
-    if (showStudioModeChooser) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showStudioModeChooser = false },
-            containerColor = androidx.compose.ui.graphics.Color(0xFF0E131D),
-            title = {
-                Text(
-                    com.antidop.music.utils.AppLocaleManager.localized("Choose Creation Mode", "Pilih Mode Pembuatan"),
-                    color = androidx.compose.ui.graphics.Color.White,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    androidx.compose.material3.FilledTonalButton(
-                        onClick = { showStudioModeChooser = false; showLyricVideoDialog = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("🎬  Video Lirik (Normal / CD / Code / Orbit)") }
-                    androidx.compose.material3.FilledTonalButton(
-                        onClick = {
-                            showStudioModeChooser = false
-                            val meta = mediaMetadataProvider()
-                            val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
-                            val posterLyrics = if (rawLyrics.isNotBlank()) {
-                                LyricsUtils.parseLyrics(rawLyrics).filter { it.text.isNotBlank() && !it.isInstrumental }.map { it.time to it.text }
-                            } else emptyList()
-                            com.antidop.music.tools.MotionPosterSession.open(
-                                com.antidop.music.tools.MotionPosterSession.EditorRequest(
-                                    title = meta.title,
-                                    artist = meta.artists.joinToString(", ") { it.name },
-                                    thumbnailUrl = meta.thumbnailUrl,
-                                    lyrics = posterLyrics,
-                                    audioUri = null,
-                                    mediaId = meta.id,
-                                    durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
-                                    codeOnly = false,
-                                )
-                            )
-                            onDismiss()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("✨  Poster Bergerak & Motion Studio") }
-                    androidx.compose.material3.FilledTonalButton(
-                        onClick = {
-                            showStudioModeChooser = false
-                            val meta = mediaMetadataProvider()
-                            val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
-                            val posterLyrics = if (rawLyrics.isNotBlank()) {
-                                LyricsUtils.parseLyrics(rawLyrics).filter { it.text.isNotBlank() && !it.isInstrumental }.map { it.time to it.text }
-                            } else emptyList()
-                            com.antidop.music.tools.MotionPosterSession.open(
-                                com.antidop.music.tools.MotionPosterSession.EditorRequest(
-                                    title = meta.title,
-                                    artist = meta.artists.joinToString(", ") { it.name },
-                                    thumbnailUrl = meta.thumbnailUrl,
-                                    lyrics = posterLyrics,
-                                    audioUri = null,
-                                    mediaId = meta.id,
-                                    durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
-                                    codeOnly = true,
-                                )
-                            )
-                            onDismiss()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("💻  Code Studio (JS Live Typing)") }
-                }
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { showStudioModeChooser = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
-        )
-    }
     if (showLyricVideoDialog) {
         val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
         val parsedEntries = remember(rawLyrics) {
@@ -625,15 +548,7 @@ fun LyricsMenu(
 
                     add(
                         Material3MenuItemData(
-                            title = { Text(com.antidop.music.utils.AppLocaleManager.localized("Create Lyric Video & Studio", "Buat Video Lirik & Studio")) },
-                            description = {
-                                Text(
-                                    com.antidop.music.utils.AppLocaleManager.localized(
-                                        "Lyric Video, Motion Poster & JS Code Studio in one place",
-                                        "Video Lirik, Poster Bergerak & Code Studio JS jadi satu"
-                                    )
-                                )
-                            },
+                            title = { Text(com.antidop.music.utils.AppLocaleManager.localized("Create Lyric Video", "Buat Video Lirik")) },
                             icon = {
                                 Icon(
                                     painter = painterResource(R.drawable.movie),
@@ -641,7 +556,7 @@ fun LyricsMenu(
                                 )
                             },
                             onClick = {
-                                showStudioModeChooser = true
+                                showLyricVideoDialog = true
                             }
                         )
                     )
@@ -665,6 +580,74 @@ fun LyricsMenu(
                             onClick = {
                                 onDismiss()
                                 onOpenLearnChords()
+                            }
+                        )
+                    )
+
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(com.antidop.music.utils.AppLocaleManager.localized("Create Motion Poster", "Buat Poster Bergerak")) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.movie),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                val meta = mediaMetadataProvider()
+                                val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
+                                val posterLyrics = if (rawLyrics.isNotBlank()) {
+                                    LyricsUtils.parseLyrics(rawLyrics)
+                                        .filter { it.text.isNotBlank() && !it.isInstrumental }
+                                        .map { it.time to it.text }
+                                } else emptyList()
+                                com.antidop.music.tools.MotionPosterSession.open(
+                                    com.antidop.music.tools.MotionPosterSession.EditorRequest(
+                                        title = meta.title,
+                                        artist = meta.artists.joinToString(", ") { it.name },
+                                        thumbnailUrl = meta.thumbnailUrl,
+                                        lyrics = posterLyrics,
+                                        audioUri = null,
+                                        mediaId = meta.id,
+                                        durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
+                                        codeOnly = false,
+                                    )
+                                )
+                                onDismiss()
+                            }
+                        )
+                    )
+
+                    add(
+                        Material3MenuItemData(
+                            title = { Text(com.antidop.music.utils.AppLocaleManager.localized("Create in Code Studio", "Buat di Code Studio")) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.movie),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                val meta = mediaMetadataProvider()
+                                val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
+                                val posterLyrics = if (rawLyrics.isNotBlank()) {
+                                    LyricsUtils.parseLyrics(rawLyrics)
+                                        .filter { it.text.isNotBlank() && !it.isInstrumental }
+                                        .map { it.time to it.text }
+                                } else emptyList()
+                                com.antidop.music.tools.MotionPosterSession.open(
+                                    com.antidop.music.tools.MotionPosterSession.EditorRequest(
+                                        title = meta.title,
+                                        artist = meta.artists.joinToString(", ") { it.name },
+                                        thumbnailUrl = meta.thumbnailUrl,
+                                        lyrics = posterLyrics,
+                                        audioUri = null,
+                                        mediaId = meta.id,
+                                        durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
+                                        codeOnly = true,
+                                    )
+                                )
+                                onDismiss()
                             }
                         )
                     )

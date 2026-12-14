@@ -902,13 +902,4 @@ class AntidopWidgetManager @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
-
-    fun getCurrentStreakFast(context: android.content.Context): Int {
-        return try {
-            com.antidop.music.streak.StreakManager.ensureInitialized(context)
-            com.antidop.music.streak.StreakManager.state.value.currentStreak
-        } catch (_: Throwable) {
-            0
-        }
-    }
 }

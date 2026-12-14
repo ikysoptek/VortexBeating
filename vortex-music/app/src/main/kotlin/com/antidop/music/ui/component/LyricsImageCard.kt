@@ -404,7 +404,7 @@ fun LyricsImageCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.small_icon),
+                            painter = painterResource(id = R.drawable.ic_launcher_antidop_monochrome_white),
                             contentDescription = null,
                             modifier = Modifier
                                 .size(22.dp)

@@ -200,7 +200,7 @@ fun SearchScreen(
                     .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                if (false) Row(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -258,7 +258,7 @@ fun SearchScreen(
                     }
                 }
 
-                // Compact top search bar
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // Floating Liquid Glass Search Bar with Cyan Focus Accent
                 Box(

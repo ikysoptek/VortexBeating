@@ -1289,8 +1289,8 @@ fun ProfileScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = com.antidop.music.utils.AppLocaleManager.localized(
-                                        if (effectiveStreakDays >= 999) "999+ Days" else "$effectiveStreakDays Days",
-                                        if (effectiveStreakDays >= 999) "999+ Hari" else "$effectiveStreakDays Hari"
+                                        "$effectiveStreakDays Days",
+                                        "$effectiveStreakDays Hari"
                                     ),
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,

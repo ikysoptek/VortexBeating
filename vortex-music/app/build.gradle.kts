@@ -1,4 +1,3 @@
-import java.security.KeyStore
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import java.util.Properties
@@ -167,19 +166,34 @@ android {
                 else -> null
             }
             if (chosen != null) {
-                val pass = localProperties.getProperty("release.storePassword", "android")
+                val propStore = localProperties.getProperty("release.storePassword", "")
+                val propKey = localProperties.getProperty("release.keyPassword", "")
                 val wantedAlias = localProperties.getProperty("release.keyAlias", "")
-                // Pilih alias yang benar-benar ada di keystore (fallback ke alias pertama).
-                val resolvedAlias = runCatching {
-                    val ks = KeyStore.getInstance(KeyStore.getDefaultType())
-                    chosen.inputStream().use { ks.load(it, pass.toCharArray()) }
-                    val all = ks.aliases().toList()
-                    if (wantedAlias.isNotEmpty() && all.contains(wantedAlias)) wantedAlias else all.firstOrNull() ?: wantedAlias
-                }.getOrDefault(wantedAlias.ifEmpty { "nanzbeatles" })
+                // Kandidat sandi: dari local.properties/secret, lalu bawaan keystore repositori.
+                val candidates = listOf(propStore, propKey, "android", "antidop123")
+                    .filter { it.isNotEmpty() }.distinct()
+                var okStore: String? = null
+                var okKey: String? = null
+                var okAlias: String? = null
+                for (sp in candidates) {
+                    val ks = runCatching {
+                        KeyStore.getInstance(KeyStore.getDefaultType()).also { k ->
+                            chosen.inputStream().use { k.load(it, sp.toCharArray()) }
+                        }
+                    }.getOrNull() ?: continue
+                    val aliases = ks.aliases().toList()
+                    val ordered = (listOf(wantedAlias) + aliases).filter { it.isNotEmpty() && aliases.contains(it) }.distinct()
+                    for (al in ordered) {
+                        val kp = (listOf(propKey, sp) + candidates).filter { it.isNotEmpty() }.distinct()
+                            .firstOrNull { runCatching { ks.getKey(al, it.toCharArray()) != null }.getOrDefault(false) }
+                        if (kp != null) { okStore = sp; okKey = kp; okAlias = al; break }
+                    }
+                    if (okStore != null) break
+                }
                 storeFile = chosen
-                storePassword = pass
-                keyAlias = resolvedAlias
-                keyPassword = localProperties.getProperty("release.keyPassword", pass)
+                storePassword = okStore ?: "android"
+                keyAlias = okAlias ?: "nanzbeatles"
+                keyPassword = okKey ?: (okStore ?: "android")
             } else {
                 storeFile = signingConfigs.getByName("debug").storeFile
                 storePassword = "antidop123"

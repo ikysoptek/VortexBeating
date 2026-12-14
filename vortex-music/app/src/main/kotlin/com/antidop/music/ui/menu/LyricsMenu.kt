@@ -170,6 +170,61 @@ fun LyricsMenu(
     var showLyricVideoDialog by rememberSaveable {
         mutableStateOf(false)
     }
+    var showStudioChooser by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    fun openMotionStudio(codeOnly: Boolean) {
+        val meta = mediaMetadataProvider()
+        val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
+        val posterLyrics = if (rawLyrics.isNotBlank()) {
+            LyricsUtils.parseLyrics(rawLyrics)
+                .filter { it.text.isNotBlank() && !it.isInstrumental }
+                .map { it.time to it.text }
+        } else emptyList()
+        com.antidop.music.tools.MotionPosterSession.open(
+            com.antidop.music.tools.MotionPosterSession.EditorRequest(
+                title = meta.title,
+                artist = meta.artists.joinToString(", ") { it.name },
+                thumbnailUrl = meta.thumbnailUrl,
+                lyrics = posterLyrics,
+                audioUri = null,
+                mediaId = meta.id,
+                durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
+                codeOnly = codeOnly,
+            )
+        )
+        onDismiss()
+    }
+
+    if (showStudioChooser) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showStudioChooser = false },
+            title = { Text(com.antidop.music.utils.AppLocaleManager.localized("Lyric Visual Studio", "Studio Visual Lirik")) },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.material3.TextButton(
+                        onClick = { showStudioChooser = false; showLyricVideoDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(com.antidop.music.utils.AppLocaleManager.localized("Lyric Video / Canvas Art", "Video Lirik / Canvas Art")) }
+                    androidx.compose.material3.TextButton(
+                        onClick = { showStudioChooser = false; openMotionStudio(codeOnly = false) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(com.antidop.music.utils.AppLocaleManager.localized("Motion Poster", "Poster Bergerak")) }
+                    androidx.compose.material3.TextButton(
+                        onClick = { showStudioChooser = false; openMotionStudio(codeOnly = true) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Code Studio (JS Live Typing)") }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showStudioChooser = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
 
     if (showLyricVideoDialog) {
         val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
@@ -548,20 +603,6 @@ fun LyricsMenu(
 
                     add(
                         Material3MenuItemData(
-                            title = { Text(com.antidop.music.utils.AppLocaleManager.localized("Create Lyric Video", "Buat Video Lirik")) },
-                            icon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.movie),
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                showLyricVideoDialog = true
-                            }
-                        )
-                    )
-                    add(
-                        Material3MenuItemData(
                             title = { Text(com.antidop.music.utils.AppLocaleManager.localized("Learn Chords", "Pelajari Chords")) },
                             description = {
                                 Text(
@@ -586,7 +627,15 @@ fun LyricsMenu(
 
                     add(
                         Material3MenuItemData(
-                            title = { Text(com.antidop.music.utils.AppLocaleManager.localized("Create Motion Poster", "Buat Poster Bergerak")) },
+                            title = { Text(com.antidop.music.utils.AppLocaleManager.localized("Lyric Visual Studio", "Studio Visual Lirik")) },
+                            description = {
+                                Text(
+                                    com.antidop.music.utils.AppLocaleManager.localized(
+                                        "Lyric video, motion poster & Code Studio (JS)",
+                                        "Video lirik, poster bergerak & Code Studio (JS)",
+                                    )
+                                )
+                            },
                             icon = {
                                 Icon(
                                     painter = painterResource(R.drawable.movie),
@@ -594,60 +643,7 @@ fun LyricsMenu(
                                 )
                             },
                             onClick = {
-                                val meta = mediaMetadataProvider()
-                                val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
-                                val posterLyrics = if (rawLyrics.isNotBlank()) {
-                                    LyricsUtils.parseLyrics(rawLyrics)
-                                        .filter { it.text.isNotBlank() && !it.isInstrumental }
-                                        .map { it.time to it.text }
-                                } else emptyList()
-                                com.antidop.music.tools.MotionPosterSession.open(
-                                    com.antidop.music.tools.MotionPosterSession.EditorRequest(
-                                        title = meta.title,
-                                        artist = meta.artists.joinToString(", ") { it.name },
-                                        thumbnailUrl = meta.thumbnailUrl,
-                                        lyrics = posterLyrics,
-                                        audioUri = null,
-                                        mediaId = meta.id,
-                                        durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
-                                        codeOnly = false,
-                                    )
-                                )
-                                onDismiss()
-                            }
-                        )
-                    )
-
-                    add(
-                        Material3MenuItemData(
-                            title = { Text(com.antidop.music.utils.AppLocaleManager.localized("Create in Code Studio", "Buat di Code Studio")) },
-                            icon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.movie),
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                val meta = mediaMetadataProvider()
-                                val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
-                                val posterLyrics = if (rawLyrics.isNotBlank()) {
-                                    LyricsUtils.parseLyrics(rawLyrics)
-                                        .filter { it.text.isNotBlank() && !it.isInstrumental }
-                                        .map { it.time to it.text }
-                                } else emptyList()
-                                com.antidop.music.tools.MotionPosterSession.open(
-                                    com.antidop.music.tools.MotionPosterSession.EditorRequest(
-                                        title = meta.title,
-                                        artist = meta.artists.joinToString(", ") { it.name },
-                                        thumbnailUrl = meta.thumbnailUrl,
-                                        lyrics = posterLyrics,
-                                        audioUri = null,
-                                        mediaId = meta.id,
-                                        durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
-                                        codeOnly = true,
-                                    )
-                                )
-                                onDismiss()
+                                showStudioChooser = true
                             }
                         )
                     )

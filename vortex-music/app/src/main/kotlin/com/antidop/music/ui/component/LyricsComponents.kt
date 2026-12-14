@@ -231,7 +231,9 @@ internal fun LyricsShareDialog(
     arts: String,
     songId: String,
     onDismiss: () -> Unit,
-    onShareAsImage: () -> Unit
+    onShareAsImage: () -> Unit,
+    onMotionPoster: (() -> Unit)? = null,
+    onCodeStudio: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     BasicAlertDialog(onDismissRequest = onDismiss) {
@@ -272,6 +274,27 @@ internal fun LyricsShareDialog(
                     Icon(painterResource(R.drawable.share), null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(12.dp))
                     Text(stringResource(R.string.share_as_image), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                }
+
+                if (onMotionPoster != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { onMotionPoster() }.padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(painterResource(R.drawable.movie), null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Text(com.antidop.music.utils.AppLocaleManager.localized("Motion Poster / Video", "Poster Bergerak / Video Motion"), fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                if (onCodeStudio != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { onCodeStudio() }.padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(painterResource(R.drawable.movie), null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Text("Code Studio (JS)", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                    }
                 }
 
                 Row(

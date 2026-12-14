@@ -648,6 +648,7 @@ fun BottomSheetPlayer(
                 onShare = { showShareSheet = true },
                 onPoster = { state.collapseSoft(); navController.navigate("poster") },
                 onOpenLearnChords = { showLearnChordsDialog = true },
+                onOpenLyricsMenu = if (showInlineLyrics) ({ openLyricsMenu() }) else null,
             )
         } else {
             showTopMoreDropdown = false
@@ -2522,24 +2523,6 @@ fun BottomSheetPlayer(
                                                     }
                                                 }
 
-                                                Spacer(modifier = Modifier.width(6.dp))
-
-                                                // Pinned Right: Lyrics 3-Dot Menu Button (⋮) — ALWAYS visible on screen
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(36.dp)
-                                                        .clip(CircleShape)
-                                                        .background(pillBgColor)
-                                                        .clickable { openLyricsMenu() },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.more_vert),
-                                                        contentDescription = stringResource(R.string.more_options),
-                                                        tint = lyricsFgColor.copy(alpha = 0.92f),
-                                                        modifier = Modifier.size(19.dp)
-                                                    )
-                                                }
                                             }
 
                                             // Spacious Full-Bleed Synced Lyrics Body (no card border, no dividers)

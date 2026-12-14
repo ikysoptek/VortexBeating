@@ -200,66 +200,6 @@ fun SearchScreen(
                     .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = stringResource(R.string.search),
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.45).sp
-                        ),
-                        color = searchTextColor
-                    )
-
-                    // Subtle active mode glass indicator pill
-                    Row(
-                        modifier = Modifier
-                            .then(
-                                if (isSoftSearch) {
-                                    Modifier
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (isDark) Color(0xFF1F3A55) else com.antidop.music.ui.theme.SoftPalette.SkyBlue,
-                                            CircleShape
-                                        )
-                                        .border(1.5.dp, softInk, CircleShape)
-                                } else {
-                                    Modifier.obsidianGlassSurface(
-                                        shape = CircleShape,
-                                        accentCyan = true,
-                                        baseTint = cyanAccent.copy(alpha = if (isDark) 0.12f else 0.10f)
-                                    )
-                                }
-                            )
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(if (isSoftSearch) softInk else cyanAccent)
-                        )
-                        Text(
-                            text = stringResource(
-                                if (searchSource == SearchSource.ONLINE) R.string.search_source_online
-                                else R.string.search_source_library
-                            ),
-                            color = if (isSoftSearch) softInk else if (isDark) AntidopObsidianGlass.CyanNeonBright else AntidopObsidianGlass.CyanNeonDeep,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
                 // Floating Liquid Glass Search Bar with Cyan Focus Accent
                 Box(
                     modifier = Modifier

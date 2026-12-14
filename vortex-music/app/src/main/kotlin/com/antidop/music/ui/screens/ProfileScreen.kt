@@ -554,7 +554,22 @@ fun ProfileScreen(
     var showShareCanvasDialog by rememberSaveable { mutableStateOf(false) }
     var selectedPeriod by rememberSaveable { mutableStateOf(SummaryPeriodFilter.ALL) }
 
-    val effectiveStreakDays = streakState.currentStreak
+    // Akun developer (ikyvortex12@gmail.com): Level 10 – Ikon Musik + statistik 999+
+    val devAccountId by remember {
+        context.dataStore.data.map { it[com.antidop.music.constants.AntidopAccountIdKey] }
+    }.collectAsState(initial = null)
+    val googleAccountEmail by remember {
+        context.dataStore.data.map { it[AccountEmailKey] }
+    }.collectAsState(initial = null)
+    val isDeveloperAccount = com.antidop.music.auth.AntidopAuthManager.isDeveloperEmail(devAccountId) ||
+        com.antidop.music.auth.AntidopAuthManager.isDeveloperEmail(googleAccountEmail)
+    LaunchedEffect(isDeveloperAccount) {
+        if (isDeveloperAccount) {
+            com.antidop.music.auth.AntidopAuthManager.applyDeveloperPerks(context)
+        }
+    }
+
+    val effectiveStreakDays = if (isDeveloperAccount) maxOf(streakState.currentStreak, 999) else streakState.currentStreak
     val levelSpec = journeyState.levelSpec
     val (periodSeconds, periodSongs) = remember(journeyState, selectedPeriod) {
         journeyState.summaryForPeriod(selectedPeriod)
@@ -1288,10 +1303,14 @@ fun ProfileScreen(
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = com.antidop.music.utils.AppLocaleManager.localized(
-                                        "$effectiveStreakDays Days",
-                                        "$effectiveStreakDays Hari"
-                                    ),
+                                    text = if (effectiveStreakDays >= 999) {
+                                        com.antidop.music.utils.AppLocaleManager.localized("999+ Days", "999+ Hari")
+                                    } else {
+                                        com.antidop.music.utils.AppLocaleManager.localized(
+                                            "$effectiveStreakDays Days",
+                                            "$effectiveStreakDays Hari"
+                                        )
+                                    },
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = palette.textPrimary,
@@ -1338,7 +1357,7 @@ fun ProfileScreen(
                             MonochromeClockIcon(modifier = Modifier.size(26.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = journeyState.dailyRecordCompactText,
+                                    text = if (isDeveloperAccount) "999+ Jam" else journeyState.dailyRecordCompactText,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = palette.textPrimary,
@@ -1374,7 +1393,7 @@ fun ProfileScreen(
                             MonochromeCalendarIcon(modifier = Modifier.size(26.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = journeyState.monthlyRecordHoursText,
+                                    text = if (isDeveloperAccount) "999+ Jam" else journeyState.monthlyRecordHoursText,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = palette.textPrimary,
@@ -2028,6 +2047,7 @@ fun ProfileScreen(
     if (showDailyRecordModal) {
         DailyRecordDetailDialog(
             journeyState = journeyState,
+            isDeveloper = isDeveloperAccount,
             onDismiss = { showDailyRecordModal = false }
         )
     }
@@ -2035,6 +2055,7 @@ fun ProfileScreen(
     if (showMonthlyRecordModal) {
         MonthlyRecordDetailDialog(
             journeyState = journeyState,
+            isDeveloper = isDeveloperAccount,
             onDismiss = { showMonthlyRecordModal = false }
         )
     }
@@ -4173,6 +4194,7 @@ private fun ListenerLevelsModalDialog(
 @Composable
 private fun DailyRecordDetailDialog(
     journeyState: MusicJourneyState,
+    isDeveloper: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     val palette = rememberProfilePalette()
@@ -4218,7 +4240,7 @@ private fun DailyRecordDetailDialog(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = journeyState.dailyRecordFullText,
+                            text = if (isDeveloper) "999+ Jam" else journeyState.dailyRecordFullText,
                             fontSize = 26.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = palette.textPrimary
@@ -4307,6 +4329,7 @@ private fun DailyRecordDetailDialog(
 @Composable
 private fun MonthlyRecordDetailDialog(
     journeyState: MusicJourneyState,
+    isDeveloper: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     val palette = rememberProfilePalette()
@@ -4352,7 +4375,7 @@ private fun MonthlyRecordDetailDialog(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = journeyState.monthlyRecordHoursText,
+                            text = if (isDeveloper) "999+ Jam" else journeyState.monthlyRecordHoursText,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = palette.textPrimary

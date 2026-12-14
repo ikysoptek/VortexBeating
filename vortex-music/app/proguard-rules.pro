@@ -155,3 +155,15 @@
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 -keep class com.antidop.music.font.FontDownloadWorker { *; }
+
+# Home-screen widgets (Photo gallery, Auralys Blur, Streak) - keep providers & picker
+-keep class com.antidop.music.widget.PhotoWidget2x2Receiver { *; }
+-keep class com.antidop.music.widget.PhotoWidget2x3Receiver { *; }
+-keep class com.antidop.music.widget.PhotoWidget4x2Receiver { *; }
+-keep class com.antidop.music.widget.PhotoWidget4x4Receiver { *; }
+-keep class com.antidop.music.widget.BasePhotoWidgetReceiver { *; }
+-keep class com.antidop.music.widget.PhotoWidgetPickerActivity { *; }
+-keep class com.antidop.music.widget.AuralysBlurWidgetReceiver { *; }
+-keep class com.antidop.music.widget.AuralysBlurSquareWidgetReceiver { *; }
+-keep class com.antidop.music.widget.StreakWidgetReceiver { *; }
+-keep class * extends android.appwidget.AppWidgetProvider { *; }

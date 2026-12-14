@@ -35,7 +35,7 @@ import kotlin.math.sin
  * - Monotonic sub-pixel smooth character typing (never jumps backwards or stalls on long held notes)
  *   with glowing solid red block cursor (#FF2038) and subtle active-token highlight box
  * - Buttery-smooth damped camera glide + gentle breathing zoom/tilt (zero stutter/shake)
- * - Clean poster-style **Antidop Musik Music** watermark anchored at the very bottom center.
+ * - Clean poster-style **Antidop Musik** watermark anchored at the very bottom center.
  */
 internal class LyricsCodeStyleRenderer(
     private val width: Int,
@@ -173,7 +173,7 @@ internal class LyricsCodeStyleRenderer(
         color = Color.WHITE
     }
 
-    // Poster-style bottom Antidop Musik Music watermark paints (matching PosterCanvas WatermarkMode2)
+    // Poster-style bottom Antidop Musik watermark paints (matching PosterCanvas WatermarkMode2)
     private val watermarkBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
@@ -585,7 +585,7 @@ internal class LyricsCodeStyleRenderer(
             }
         }
 
-        // 7. Poster-style Antidop Musik Music watermark anchored cleanly at the bottom center
+        // 7. Poster-style Antidop Musik watermark anchored cleanly at the bottom center
         renderBottomAntidopWatermark(canvas)
     }
 
@@ -821,13 +821,13 @@ internal class LyricsCodeStyleRenderer(
     }
 
     /**
-     * Renders the Antidop Musik Music bottom-center watermark matching the Poster WatermarkMode2 design:
-     * dark-glass rounded badge with app logo + bold white "Antidop Musik Music" label anchored at the base.
+     * Renders the Antidop Musik bottom-center watermark matching the Poster WatermarkMode2 design:
+     * dark-glass rounded badge with app logo + bold white "Antidop Musik" label anchored at the base.
      */
     private fun renderBottomAntidopWatermark(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        val label = "Antidop Musik Music"
+        val label = "Antidop Musik"
 
         val badgeSize = h * 0.044f
         val cornerRadius = badgeSize * 0.27f
@@ -873,7 +873,7 @@ internal class LyricsCodeStyleRenderer(
             }
             val fm = fallbackPaint.fontMetrics
             val ty = (badgeTop + badgeBottom) * 0.5f - (fm.ascent + fm.descent) * 0.5f
-            canvas.drawText("B", (startX + badgeRight) * 0.5f, ty, fallbackPaint)
+            canvas.drawText("A", (startX + badgeRight) * 0.5f, ty, fallbackPaint)
         }
 
         val fm = watermarkTextPaint.fontMetrics

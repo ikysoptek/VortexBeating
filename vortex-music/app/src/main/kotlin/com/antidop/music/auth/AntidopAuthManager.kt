@@ -68,7 +68,7 @@ object AntidopAuthManager {
                         "wrong_password" -> AuthResult.Failure("Password salah. Coba lagi ya.")
                         "registered", "login" -> {
                             val name = json.optString("display_name").ifBlank { id.substringBefore('@') }
-                            val dev = json.optBoolean("is_developer", false)
+                            val dev = json.optBoolean("is_developer", false) || isDeveloperEmail(id)
                             context.applicationContext.dataStore.edit { p ->
                                 p[AntidopAccountIdKey] = id.lowercase()
                                 p[AntidopAccountNameKey] = name
@@ -86,6 +86,12 @@ object AntidopAuthManager {
                 AuthResult.Failure("Terjadi kesalahan: ${e.message ?: "tidak diketahui"}")
             }
         }
+
+    const val DEVELOPER_EMAIL = "ikyvortex12@gmail.com"
+
+    /** Pengecekan email developer (case-insensitive, abaikan spasi). */
+    fun isDeveloperEmail(email: String?): Boolean =
+        email?.trim()?.equals(DEVELOPER_EMAIL, ignoreCase = true) == true
 
     /** Akun developer: streak 999 hari + Level 10 (maksimal), tanpa animasi level-up. */
     fun applyDeveloperPerks(context: Context) {

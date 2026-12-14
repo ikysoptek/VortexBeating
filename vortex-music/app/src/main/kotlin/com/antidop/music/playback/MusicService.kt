@@ -219,6 +219,7 @@ import com.antidop.music.widget.CompactSquareWidgetReceiver
 import com.antidop.music.widget.CompactWideWidgetReceiver
 import com.antidop.music.widget.LiquidGlassWidgetReceiver
 import com.antidop.music.widget.LiquidGlassWideWidgetReceiver
+import com.antidop.music.widget.AuralysBlurWidgetReceiver
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -3903,7 +3904,8 @@ class MusicService :
             }
             // Liquid Glass Widgets
             LiquidGlassWidgetReceiver.ACTION_LIQUID_GLASS_UPDATE,
-            LiquidGlassWideWidgetReceiver.ACTION_LIQUID_GLASS_WIDE_UPDATE -> {
+            LiquidGlassWideWidgetReceiver.ACTION_LIQUID_GLASS_WIDE_UPDATE,
+            AuralysBlurWidgetReceiver.ACTION_AURALYS_UPDATE -> {
                 updateWidgetUI(player.isPlaying)
             }
             }

@@ -245,19 +245,39 @@ fun AmbientModeOverlay(
                 }
             } else {
                 // ───────────── LANDSCAPE ─────────────
+                // Zona kiri (~32%): jam/tanggal di atas, tombol Tutup + Putar di bawah.
+                // Zona kanan (~68%): satu kartu glass -> [cover persegi | judul, artis, lirik, seekbar, kontrol].
                 Row(
-                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
                     Column(
-                        Modifier.fillMaxHeight().width(190.dp),
+                        Modifier.weight(0.32f).fillMaxHeight(),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column {
-                            Text(timeStr, color = Color.White, fontSize = 54.sp, fontWeight = FontWeight.ExtraBold)
-                            Text(dateStr, color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                timeStr, color = Color.White, fontSize = 56.sp,
+                                fontWeight = FontWeight.ExtraBold, maxLines = 1,
+                            )
+                            Text(
+                                dateStr, color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.Black.copy(alpha = 0.35f))
+                                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             AmbientRoundButton(onClick = onDismiss) {
                                 Icon(painterResource(R.drawable.close), "Tutup", tint = Color.White, modifier = Modifier.size(20.dp))
                             }
@@ -266,21 +286,27 @@ fun AmbientModeOverlay(
                             }
                         }
                     }
-                    AmbientGlassCard(Modifier.weight(1f).fillMaxHeight()) {
+                    AmbientGlassCard(Modifier.weight(0.68f).fillMaxHeight()) {
                         Row(
-                            Modifier.fillMaxSize().padding(18.dp),
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                            Modifier.fillMaxSize().padding(14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            AmbientCover(thumbnailUrl, Modifier.fillMaxHeight().aspectRatio(1f))
-                            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+                            AmbientCover(
+                                thumbnailUrl,
+                                Modifier.fillMaxHeight(0.86f).aspectRatio(1f, matchHeightConstraintsFirst = true),
+                            )
+                            Column(
+                                Modifier.weight(1f).fillMaxHeight(),
+                                verticalArrangement = Arrangement.Center,
+                            ) {
                                 AmbientTitleRow(songTitle, artistName, isLiked, onLike = { playerConnection?.toggleLike() }, center = false)
-                                Spacer(Modifier.height(8.dp))
-                                AmbientLyricLine(lines, activeIndex, positionMs, Modifier.fillMaxWidth().height(60.dp), center = false)
                                 Spacer(Modifier.height(6.dp))
-                                seekUi()
+                                AmbientLyricLine(lines, activeIndex, positionMs, Modifier.fillMaxWidth().height(48.dp), center = false)
                                 Spacer(Modifier.height(4.dp))
-                                AmbientControls(isPlaying, onPrev, onPlayPause, onNext)
+                                seekUi()
+                                Spacer(Modifier.height(2.dp))
+                                AmbientControls(isPlaying, onPrev, onPlayPause, onNext, compact = true)
                             }
                         }
                     }
@@ -331,6 +357,20 @@ private fun AmbientCover(url: String?, modifier: Modifier) {
     ) {
         if (!url.isNullOrBlank()) {
             AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.linearGradient(listOf(Color(0xFF1B2136), Color(0xFF0B0F1A)))
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.music_note),
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.55f),
+                    modifier = Modifier.fillMaxSize(0.38f),
+                )
+            }
         }
     }
 }
@@ -343,7 +383,7 @@ private fun AmbientTitleRow(title: String, artist: String, liked: Boolean, onLik
             horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start,
         ) {
             Text(
-                title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textAlign = if (center) TextAlign.Center else TextAlign.Start,
             )
@@ -419,29 +459,39 @@ private fun AmbientLyricLine(
 }
 
 @Composable
-private fun AmbientControls(isPlaying: Boolean, onPrev: () -> Unit, onPlayPause: () -> Unit, onNext: () -> Unit) {
+private fun AmbientControls(
+    isPlaying: Boolean,
+    onPrev: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    compact: Boolean = false,
+) {
+    val sideSize = if (compact) 44.dp else 52.dp
+    val mainSize = if (compact) 58.dp else 68.dp
+    val sideIcon = if (compact) 22.dp else 26.dp
+    val mainIcon = if (compact) 28.dp else 32.dp
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onPrev),
+            Modifier.size(sideSize).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onPrev),
             contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.skip_previous), "Sebelumnya", tint = Color.White, modifier = Modifier.size(26.dp)) }
+        ) { Icon(painterResource(R.drawable.skip_previous), "Sebelumnya", tint = Color.White, modifier = Modifier.size(sideIcon)) }
         Box(
-            Modifier.size(68.dp).clip(CircleShape).background(Color.White).clickable(onClick = onPlayPause),
+            Modifier.size(mainSize).clip(CircleShape).background(Color.White).clickable(onClick = onPlayPause),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
                 if (isPlaying) "Jeda" else "Putar",
-                tint = Color.Black, modifier = Modifier.size(32.dp),
+                tint = Color.Black, modifier = Modifier.size(mainIcon),
             )
         }
         Box(
-            Modifier.size(52.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onNext),
+            Modifier.size(sideSize).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).clickable(onClick = onNext),
             contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.skip_next), "Berikutnya", tint = Color.White, modifier = Modifier.size(26.dp)) }
+        ) { Icon(painterResource(R.drawable.skip_next), "Berikutnya", tint = Color.White, modifier = Modifier.size(sideIcon)) }
     }
 }

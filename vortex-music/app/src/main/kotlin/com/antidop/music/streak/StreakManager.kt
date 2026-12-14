@@ -320,6 +320,25 @@ object StreakManager {
         }
     }
 
+    /**
+     * Fast, synchronous streak read for home-screen widgets (no DataStore wait).
+     */
+    fun getCurrentStreakFast(context: Context): Int {
+        ensureInitialized(context)
+        val inMemory = _state.value.currentStreak
+        if (inMemory > 0 || (initialized.get() && _state.value.lastListenEpochDay >= 0L)) {
+            return inMemory
+        }
+        return runCatching {
+            val file = File(context.applicationContext.filesDir, STREAK_FILENAME)
+            if (file.exists()) {
+                parseJson(file.readText())?.currentStreak ?: inMemory
+            } else {
+                inMemory
+            }
+        }.getOrDefault(inMemory)
+    }
+
     private fun startMidnightWatcher(appContext: Context) {
         scope.launch {
             while (isActive) {

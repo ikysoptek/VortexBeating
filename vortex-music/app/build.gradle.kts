@@ -156,17 +156,29 @@ android {
         }
         
         create("release") {
-            val storeFilePath = localProperties.getProperty("release.storeFile", "")
-            if (storeFilePath.isNotEmpty() && file(storeFilePath).exists()) {
-                storeFile = file(storeFilePath)
-                storePassword = "antidop123"
-                keyAlias = "antidop"
-                keyPassword = "antidop123"
-            } else if (file("keystore/release.keystore").exists()) {
-                storeFile = file("keystore/release.keystore")
-                storePassword = "antidop123"
-                keyAlias = "antidop"
-                keyPassword = "antidop123"
+            // Keystore permanen di repositori (app/keystore/release.keystore) agar APK baru
+            // selalu bisa menimpa instalasi lama tanpa konflik tanda tangan.
+            val propPath = localProperties.getProperty("release.storeFile", "")
+            val permanent = file("keystore/release.keystore")
+            val chosen = when {
+                propPath.isNotEmpty() && file(propPath).exists() -> file(propPath)
+                permanent.exists() -> permanent
+                else -> null
+            }
+            if (chosen != null) {
+                val pass = localProperties.getProperty("release.storePassword", "android")
+                val wantedAlias = localProperties.getProperty("release.keyAlias", "")
+                // Pilih alias yang benar-benar ada di keystore (fallback ke alias pertama).
+                val resolvedAlias = runCatching {
+                    val ks = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType())
+                    chosen.inputStream().use { ks.load(it, pass.toCharArray()) }
+                    val all = ks.aliases().toList()
+                    if (wantedAlias.isNotEmpty() && all.contains(wantedAlias)) wantedAlias else all.firstOrNull() ?: wantedAlias
+                }.getOrDefault(wantedAlias.ifEmpty { "nanzbeatles" })
+                storeFile = chosen
+                storePassword = pass
+                keyAlias = resolvedAlias
+                keyPassword = localProperties.getProperty("release.keyPassword", pass)
             } else {
                 storeFile = signingConfigs.getByName("debug").storeFile
                 storePassword = "antidop123"
@@ -174,7 +186,7 @@ android {
                 keyPassword = "antidop123"
             }
         }
-        
+
         getByName("debug") {
             val storeFilePath = localProperties.getProperty("debug.storeFile", "")
             if (storeFilePath.isNotEmpty() && file(storeFilePath).exists()) {

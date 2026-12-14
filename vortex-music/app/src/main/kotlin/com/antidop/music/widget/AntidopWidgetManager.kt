@@ -20,6 +20,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.Build
 import android.os.Bundle
 import android.widget.RemoteViews
 import coil3.ImageLoader
@@ -30,6 +31,7 @@ import coil3.toBitmap
 import com.antidop.music.MainActivity
 import com.antidop.music.R
 import com.antidop.music.db.MusicDatabase
+import com.antidop.music.streak.StreakManager
 import com.antidop.music.ui.utils.resolveArtworkUrl
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -55,13 +57,22 @@ class AntidopWidgetManager @Inject constructor(
     private var cachedGlassBackdropWide: Bitmap? = null
     private var cachedGlassBackdropSquare: Bitmap? = null
 
+    // Auralys Blur + Streak cached bitmaps
+    private var cachedAuralysBackdropLandscape: Bitmap? = null
+    private var cachedAuralysBackdropSquare: Bitmap? = null
+    private var cachedAuralysCover: Bitmap? = null
+    private var cachedStreakDays: Int = -1
+    private var cachedMiniFlameBitmap: Bitmap? = null
+
     fun hasActiveWidgets(): Boolean {
         val appWidgetManager = AppWidgetManager.getInstance(context)
         return appWidgetManager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java)).isNotEmpty() ||
             appWidgetManager.getAppWidgetIds(ComponentName(context, CompactSquareWidgetReceiver::class.java)).isNotEmpty() ||
             appWidgetManager.getAppWidgetIds(ComponentName(context, CompactWideWidgetReceiver::class.java)).isNotEmpty() ||
             appWidgetManager.getAppWidgetIds(ComponentName(context, LiquidGlassWidgetReceiver::class.java)).isNotEmpty() ||
-            appWidgetManager.getAppWidgetIds(ComponentName(context, LiquidGlassWideWidgetReceiver::class.java)).isNotEmpty()
+            appWidgetManager.getAppWidgetIds(ComponentName(context, LiquidGlassWideWidgetReceiver::class.java)).isNotEmpty() ||
+            appWidgetManager.getAppWidgetIds(ComponentName(context, AuralysBlurWidgetReceiver::class.java)).isNotEmpty() ||
+            appWidgetManager.getAppWidgetIds(ComponentName(context, AuralysBlurSquareWidgetReceiver::class.java)).isNotEmpty()
     }
 
     suspend fun updateWidgets(
@@ -86,6 +97,9 @@ class AntidopWidgetManager @Inject constructor(
             albumArt = normalizedArtworkUri?.let { loadAlbumArt(it, 300) }
             cachedArtworkUri = normalizedArtworkUri
             cachedAlbumArt = albumArt
+            cachedAuralysBackdropLandscape = null
+            cachedAuralysBackdropSquare = null
+            cachedAuralysCover = null
             cachedGlassBackdropFull = renderLiquidGlassBackdrop(albumArt, width = 600, height = 280, cornerRadius = 64f)
             cachedGlassBackdropWide = renderLiquidGlassBackdrop(albumArt, width = 640, height = 148, cornerRadius = 74f)
             cachedGlassBackdropSquare = renderLiquidGlassBackdrop(albumArt, width = 320, height = 320, cornerRadius = 68f)
@@ -185,7 +199,261 @@ class AntidopWidgetManager @Inject constructor(
                 appWidgetManager.updateAppWidget(widgetId, wideViews)
             }
         }
+
+        // 6. Update Auralys Blur + Streak Flame Widgets (4x2 Landscape & Square)
+        val auralysLandscapeIds = appWidgetManager.getAppWidgetIds(ComponentName(context, AuralysBlurWidgetReceiver::class.java))
+        val auralysSquareIds = appWidgetManager.getAppWidgetIds(ComponentName(context, AuralysBlurSquareWidgetReceiver::class.java))
+        if (auralysLandscapeIds.isNotEmpty() || auralysSquareIds.isNotEmpty()) {
+            val streakDays = StreakManager.getCurrentStreakFast(context)
+            val miniFlame = cachedMiniFlameBitmap?.takeIf { streakDays == cachedStreakDays }
+                ?: FlameBitmapRenderer.render(streakDays, 64).also {
+                    cachedStreakDays = streakDays
+                    cachedMiniFlameBitmap = it
+                }
+
+            val sharpCover = cachedAuralysCover ?: run {
+                val raw = albumArt ?: WidgetBitmapUtils.loadDefaultMusicIconBitmap(context, 200)
+                val rounded = WidgetBitmapUtils.clipRoundedRect(raw, 200, 200, 48f)
+                if (albumArt == null) raw.recycle()
+                cachedAuralysCover = rounded
+                rounded
+            }
+            val cornerPx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 0f else 64f
+
+            if (auralysLandscapeIds.isNotEmpty()) {
+                val blurLandscape = cachedAuralysBackdropLandscape
+                    ?: WidgetBitmapUtils.renderBlurredCoverBackdrop(albumArt, 600, 280, cornerPx).also {
+                        cachedAuralysBackdropLandscape = it
+                    }
+                val landscapeViews = createAuralysLandscapeRemoteViews(
+                    title = title,
+                    artist = artist,
+                    coverBitmap = sharpCover,
+                    backdropBitmap = blurLandscape,
+                    flameBitmap = miniFlame,
+                    streakDays = streakDays,
+                    isPlaying = isPlaying,
+                    isLiked = isLiked,
+                    duration = duration,
+                    currentPosition = currentPosition
+                )
+                auralysLandscapeIds.forEach { widgetId ->
+                    appWidgetManager.updateAppWidget(widgetId, landscapeViews)
+                }
+            }
+
+            if (auralysSquareIds.isNotEmpty()) {
+                val blurSquare = cachedAuralysBackdropSquare
+                    ?: WidgetBitmapUtils.renderBlurredCoverBackdrop(albumArt, 400, 400, cornerPx).also {
+                        cachedAuralysBackdropSquare = it
+                    }
+                val squareViews = createAuralysSquareRemoteViews(
+                    title = title,
+                    artist = artist,
+                    coverBitmap = sharpCover,
+                    backdropBitmap = blurSquare,
+                    flameBitmap = miniFlame,
+                    streakDays = streakDays,
+                    isPlaying = isPlaying,
+                    isLiked = isLiked,
+                    duration = duration,
+                    currentPosition = currentPosition
+                )
+                auralysSquareIds.forEach { widgetId ->
+                    appWidgetManager.updateAppWidget(widgetId, squareViews)
+                }
+            }
+        }
     }
+
+    private fun createAuralysLandscapeRemoteViews(
+        title: String,
+        artist: String,
+        coverBitmap: Bitmap,
+        backdropBitmap: Bitmap,
+        flameBitmap: Bitmap,
+        streakDays: Int,
+        isPlaying: Boolean,
+        isLiked: Boolean,
+        duration: Long,
+        currentPosition: Long
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_auralys_blur_landscape)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setInt(R.id.widget_auralys_root, "setBackgroundResource", R.drawable.bg_widget_auralys_clip)
+            views.setBoolean(R.id.widget_auralys_root, "setClipToOutline", true)
+        } else {
+            views.setInt(R.id.widget_auralys_root, "setBackgroundResource", android.R.color.transparent)
+        }
+
+        views.setImageViewBitmap(R.id.widget_auralys_backdrop, backdropBitmap)
+        views.setImageViewBitmap(R.id.widget_auralys_cover, coverBitmap)
+        views.setTextViewText(R.id.widget_auralys_title, title)
+        views.setTextViewText(R.id.widget_auralys_artist, artist)
+        views.setImageViewBitmap(R.id.widget_auralys_streak_icon, flameBitmap)
+        views.setTextViewText(R.id.widget_auralys_streak_count, streakDays.toString())
+
+        val likeIcon = if (isLiked) {
+            R.drawable.ic_widget_auralys_heart_filled
+        } else {
+            R.drawable.ic_widget_auralys_heart_outline
+        }
+        views.setImageViewResource(R.id.widget_auralys_like, likeIcon)
+
+        val playPauseIcon = if (isPlaying) {
+            R.drawable.ic_widget_pause_black
+        } else {
+            R.drawable.ic_widget_play_black
+        }
+        views.setImageViewResource(R.id.widget_auralys_play_pause, playPauseIcon)
+
+        val safePos = currentPosition.coerceAtLeast(0L)
+        val safeDur = duration.coerceAtLeast(0L)
+        val progress = if (safeDur > 0L) {
+            ((safePos.toDouble() / safeDur.toDouble()) * 10000).toInt().coerceIn(0, 10000)
+        } else 0
+        views.setProgressBar(R.id.widget_auralys_progress, 10000, progress, false)
+        views.setTextViewText(R.id.widget_auralys_pos, WidgetBitmapUtils.formatDurationMs(safePos))
+        views.setTextViewText(R.id.widget_auralys_dur, WidgetBitmapUtils.formatDurationMs(safeDur))
+
+        val openAppIntent = getOpenAppIntent()
+        views.setOnClickPendingIntent(R.id.widget_auralys_cover, openAppIntent)
+        views.setOnClickPendingIntent(R.id.widget_auralys_info_container, openAppIntent)
+        views.setOnClickPendingIntent(
+            R.id.widget_auralys_like,
+            AuralysBlurWidgetReceiver.getActionIntent(
+                context,
+                AuralysBlurWidgetReceiver::class.java,
+                AuralysBlurWidgetReceiver.ACTION_AURALYS_LIKE,
+                400
+            )
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_auralys_prev,
+            AuralysBlurWidgetReceiver.getActionIntent(
+                context,
+                AuralysBlurWidgetReceiver::class.java,
+                AuralysBlurWidgetReceiver.ACTION_AURALYS_PREVIOUS,
+                400
+            )
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_auralys_play_pause,
+            AuralysBlurWidgetReceiver.getActionIntent(
+                context,
+                AuralysBlurWidgetReceiver::class.java,
+                AuralysBlurWidgetReceiver.ACTION_AURALYS_PLAY_PAUSE,
+                400
+            )
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_auralys_next,
+            AuralysBlurWidgetReceiver.getActionIntent(
+                context,
+                AuralysBlurWidgetReceiver::class.java,
+                AuralysBlurWidgetReceiver.ACTION_AURALYS_NEXT,
+                400
+            )
+        )
+
+        return views
+    }
+
+    private fun createAuralysSquareRemoteViews(
+        title: String,
+        artist: String,
+        coverBitmap: Bitmap,
+        backdropBitmap: Bitmap,
+        flameBitmap: Bitmap,
+        streakDays: Int,
+        isPlaying: Boolean,
+        isLiked: Boolean,
+        duration: Long,
+        currentPosition: Long
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_auralys_blur_square)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setInt(R.id.widget_auralys_sq_root, "setBackgroundResource", R.drawable.bg_widget_auralys_clip)
+            views.setBoolean(R.id.widget_auralys_sq_root, "setClipToOutline", true)
+        } else {
+            views.setInt(R.id.widget_auralys_sq_root, "setBackgroundResource", android.R.color.transparent)
+        }
+
+        views.setImageViewBitmap(R.id.widget_auralys_sq_backdrop, backdropBitmap)
+        views.setImageViewBitmap(R.id.widget_auralys_sq_cover, coverBitmap)
+        views.setTextViewText(R.id.widget_auralys_sq_title, title)
+        views.setTextViewText(R.id.widget_auralys_sq_artist, artist)
+        views.setImageViewBitmap(R.id.widget_auralys_sq_streak_icon, flameBitmap)
+        views.setTextViewText(R.id.widget_auralys_sq_streak_count, streakDays.toString())
+
+        val likeIcon = if (isLiked) {
+            R.drawable.ic_widget_auralys_heart_filled
+        } else {
+            R.drawable.ic_widget_auralys_heart_outline
+        }
+        views.setImageViewResource(R.id.widget_auralys_sq_like, likeIcon)
+
+        val playPauseIcon = if (isPlaying) {
+            R.drawable.ic_widget_pause_black
+        } else {
+            R.drawable.ic_widget_play_black
+        }
+        views.setImageViewResource(R.id.widget_auralys_sq_play_pause, playPauseIcon)
+
+        val safePos = currentPosition.coerceAtLeast(0L)
+        val safeDur = duration.coerceAtLeast(0L)
+        val progress = if (safeDur > 0L) {
+            ((safePos.toDouble() / safeDur.toDouble()) * 10000).toInt().coerceIn(0, 10000)
+        } else 0
+        views.setProgressBar(R.id.widget_auralys_sq_progress, 10000, progress, false)
+        views.setTextViewText(R.id.widget_auralys_sq_pos, WidgetBitmapUtils.formatDurationMs(safePos))
+        views.setTextViewText(R.id.widget_auralys_sq_dur, WidgetBitmapUtils.formatDurationMs(safeDur))
+
+        val openAppIntent = getOpenAppIntent()
+        views.setOnClickPendingIntent(R.id.widget_auralys_sq_header, openAppIntent)
+        views.setOnClickPendingIntent(R.id.widget_auralys_sq_cover, openAppIntent)
+        views.setOnClickPendingIntent(
+            R.id.widget_auralys_sq_like,
+            AuralysBlurWidgetReceiver.getActionIntent(
+                context,
+                AuralysBlurSquareWidgetReceiver::class.java,
+                AuralysBlurWidgetReceiver.ACTION_AURALYS_LIKE,
+                500
+            )
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_auralys_sq_prev,
+            AuralysBlurWidgetReceiver.getActionIntent(
+                context,
+                AuralysBlurSquareWidgetReceiver::class.java,
+                AuralysBlurWidgetReceiver.ACTION_AURALYS_PREVIOUS,
+                500
+            )
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_auralys_sq_play_pause,
+            AuralysBlurWidgetReceiver.getActionIntent(
+                context,
+                AuralysBlurSquareWidgetReceiver::class.java,
+                AuralysBlurWidgetReceiver.ACTION_AURALYS_PLAY_PAUSE,
+                500
+            )
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_auralys_sq_next,
+            AuralysBlurWidgetReceiver.getActionIntent(
+                context,
+                AuralysBlurSquareWidgetReceiver::class.java,
+                AuralysBlurWidgetReceiver.ACTION_AURALYS_NEXT,
+                500
+            )
+        )
+
+        return views
+    }
+
 
     private fun createLiquidGlassRemoteViewsForSize(
         options: Bundle,

@@ -372,6 +372,7 @@ fun EnhancedLyricsView(
     var isSelectionModeActive by rememberSaveable { mutableStateOf(false) }
     val selectedIndices = remember { mutableStateListOf<Int>() }
     var showMaxSelectionToast by remember { mutableStateOf(false) }
+    var selectedStudioLyrics by remember { mutableStateOf<List<Pair<Long, String>>>(emptyList()) }
     val isLyricsProviderShown = lyricsEntity != null &&
         lyricsEntity.provider != "Unknown" &&
         lyricsEntity.provider != "Manual" &&
@@ -383,7 +384,7 @@ fun EnhancedLyricsView(
         selectedIndices.clear()
     }
 
-    val maxSelectionLimit = 5
+    val maxSelectionLimit = 999
     LaunchedEffect(showMaxSelectionToast) {
         if (showMaxSelectionToast) {
             Toast.makeText(context, context.getString(R.string.max_selection_limit), Toast.LENGTH_SHORT).show()
@@ -926,6 +927,9 @@ fun EnhancedLyricsView(
             onCancelSelection = { isSelectionModeActive = false; selectedIndices.clear() },
             onShareSelection = {
                 val text = selectedIndices.sorted().mapNotNull { lines.getOrNull(it)?.text }.joinToString("\n")
+                selectedStudioLyrics = selectedIndices.sorted().mapNotNull { idx ->
+                    lines.getOrNull(idx)?.takeIf { it.text.isNotBlank() && !it.isInstrumental }?.let { it.time to it.text }
+                }
                 if (text.isNotBlank()) {
                     shareDialogData = Triple(text, mediaMetadata?.title ?: "", mediaMetadata?.artists?.joinToString { it.name } ?: "")
                     showShareDialog = true
@@ -952,7 +956,17 @@ fun EnhancedLyricsView(
             onShareAsImage = {
                 showShareDialog = false
                 showColorPickerDialog = true
-            }
+            },
+            onMotionPoster = if (selectedStudioLyrics.isNotEmpty()) ({
+                showShareDialog = false
+                openStudioWithSelection(mediaMetadata, selectedStudioLyrics, codeOnly = false)
+                isSelectionModeActive = false; selectedIndices.clear()
+            }) else null,
+            onCodeStudio = if (selectedStudioLyrics.isNotEmpty()) ({
+                showShareDialog = false
+                openStudioWithSelection(mediaMetadata, selectedStudioLyrics, codeOnly = true)
+                isSelectionModeActive = false; selectedIndices.clear()
+            }) else null
         )
     }
 
@@ -999,4 +1013,24 @@ fun EnhancedLyricsView(
             }
         )
     }
+}
+
+private fun openStudioWithSelection(
+    meta: com.antidop.music.models.MediaMetadata?,
+    selected: List<Pair<Long, String>>,
+    codeOnly: Boolean,
+) {
+    if (meta == null || selected.isEmpty()) return
+    com.antidop.music.tools.MotionPosterSession.open(
+        com.antidop.music.tools.MotionPosterSession.EditorRequest(
+            title = meta.title,
+            artist = meta.artists.joinToString(", ") { it.name },
+            thumbnailUrl = meta.thumbnailUrl,
+            lyrics = selected,
+            audioUri = null,
+            mediaId = meta.id,
+            durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
+            codeOnly = codeOnly,
+        )
+    )
 }

@@ -648,6 +648,7 @@ fun PlayerTopMenu(
     onShare: () -> Unit,
     onPoster: () -> Unit,
     onOpenLearnChords: () -> Unit = {},
+    onOpenLyricsMenu: (() -> Unit)? = null,
 ) {
     val pc = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
@@ -757,6 +758,11 @@ fun PlayerTopMenu(
                 }
                 MenuRow("Pelajari Chord", null, R.drawable.music_note) {
                     onDismiss(); onOpenLearnChords()
+                }
+                if (onOpenLyricsMenu != null) {
+                    MenuRow("Menu lirik & studio", "Video lirik, poster, Code Studio", R.drawable.lyrics) {
+                        onDismiss(); onOpenLyricsMenu()
+                    }
                 }
                 MenuDivider()
                 Row(

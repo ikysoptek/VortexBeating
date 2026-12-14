@@ -93,6 +93,7 @@ fun AuthLoginScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     var tab by remember { mutableIntStateOf(0) } // 0 = MASUK, 1 = DAFTAR
     var identifier by remember { mutableStateOf("") }
@@ -130,6 +131,7 @@ fun AuthLoginScreen(
 
     suspend fun failFx(msg: String) {
         AntidopAuthSfx.fail()
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
         message = msg
         messageOk = false
         if (tab == 1) {
@@ -180,8 +182,23 @@ fun AuthLoginScreen(
                         led = OutletLed.OK
                     }
                     AntidopAuthSfx.success()
-                    delay(1300)
-                    onSuccess()
+                    if (tab == 1) {
+                        // DAFTAR: nyalakan tegangan 100% sebentar, lalu pindah ke tab MASUK (tidak langsung ke Beranda)
+                        plugTarget = 66f
+                        delay(1500)
+                        message = "Pendaftaran berhasil! Sekarang masuk dengan menarik tali lampu."
+                        tab = 0
+                        connected = false
+                        led = OutletLed.IDLE
+                        plugTarget = 0f
+                        password = ""
+                        showPassword = false
+                        lampOn = false
+                        messageOk = true
+                    } else {
+                        delay(1300)
+                        onSuccess()
+                    }
                 }
                 is AuthResult.Failure -> failFx(result.message)
             }
@@ -221,8 +238,12 @@ fun AuthLoginScreen(
                     on = lampOn,
                     flicker = flicker.value,
                     onToggle = {
-                        lampOn = !lampOn
                         AntidopAuthSfx.switchClick()
+                        if (lampOn && identifier.isNotBlank() && password.isNotEmpty() && !loading) {
+                            submit() // tarik tali saat form terisi = proses masuk
+                        } else {
+                            lampOn = !lampOn
+                        }
                     },
                 )
                 if (!lampOn) {
@@ -254,7 +275,7 @@ fun AuthLoginScreen(
             ) {
                 GlassCard(Modifier.offset { IntOffset(shake.value.toInt(), 0) }) {
                     Text(
-                        if (tab == 0) "Selamat datang kembali" else "Buat akun baru",
+                        if (tab == 0) "Selamat datang kembali" else "Colok dulu, baru masuk.",
                         color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                     )
                     Text(

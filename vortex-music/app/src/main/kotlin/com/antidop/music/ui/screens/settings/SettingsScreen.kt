@@ -846,32 +846,6 @@ private fun GeneralSettingsContent(
         )
     )
 
-    Spacer(modifier = Modifier.height(16.dp))
-
-    // About Developer quick entry
-    Material3SettingsGroup(
-        title = AppLocaleManager.localized("About", "Tentang"),
-        items = listOf(
-            Material3SettingsItem(
-                icon = painterResource(R.drawable.info),
-                title = {
-                    Text(
-                        text = AppLocaleManager.localized("About Developer", "Tentang Developer"),
-                        modifier = Modifier.testTag("settings_general_about_developer")
-                    )
-                },
-                description = {
-                    Text(
-                        AppLocaleManager.localized(
-                            "Antidop Musik",
-                            "Antidop Musik"
-                        )
-                    )
-                },
-                onClick = { navController.navigate("settings/about") }
-            )
-        )
-    )
 }
 
 @Composable
@@ -1187,8 +1161,8 @@ private fun SystemSettingsContent(
                     description = {
                         Text(
                             AppLocaleManager.localized(
-                                "Antidop Musik • Antidop Musik",
-                                "Antidop Musik • Antidop Musik"
+                                "ɪᴋʏ ᴠᴏʀᴛᴇx | 技術者 | AntiDop Music",
+                                "ɪᴋʏ ᴠᴏʀᴛᴇx | 技術者 | AntiDop Music"
                             )
                         )
                     },

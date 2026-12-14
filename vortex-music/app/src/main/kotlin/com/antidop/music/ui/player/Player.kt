@@ -635,6 +635,7 @@ fun BottomSheetPlayer(
             onDismiss = { showListenTogetherFromOutput = false },
         )
     }
+    var lyricsMenuRequest by remember { mutableStateOf(0) }
     if (showTopMoreDropdown) {
         val menuMeta = mediaMetadata
         if (menuMeta != null) {
@@ -648,7 +649,7 @@ fun BottomSheetPlayer(
                 onShare = { showShareSheet = true },
                 onPoster = { state.collapseSoft(); navController.navigate("poster") },
                 onOpenLearnChords = { showLearnChordsDialog = true },
-                onOpenLyricsMenu = if (showInlineLyrics) ({ openLyricsMenu() }) else null,
+                onOpenLyricsMenu = if (showInlineLyrics) ({ lyricsMenuRequest++ }) else null,
             )
         } else {
             showTopMoreDropdown = false
@@ -747,6 +748,10 @@ fun BottomSheetPlayer(
                 },
             )
         }
+    }
+
+    LaunchedEffect(lyricsMenuRequest) {
+        if (lyricsMenuRequest > 0) openLyricsMenu()
     }
 
     // Position update - only for local playback

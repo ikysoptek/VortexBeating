@@ -2,6 +2,12 @@
  * Antidop Musik Project (C) 2026
  */
 
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+    androidx.media3.common.util.UnstableApi::class,
+)
+
 package com.antidop.music.ui.player
 
 import android.content.ClipData

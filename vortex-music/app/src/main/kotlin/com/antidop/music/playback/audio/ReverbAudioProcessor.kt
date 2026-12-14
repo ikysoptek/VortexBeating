@@ -49,6 +49,10 @@ class ReverbAudioProcessor : AudioProcessor {
     @Volatile
     var styleMode: AudioStyleMode = AudioStyleMode.NORMAL
 
+    /** Jumlah "ruang" (0..1) yang dicampur ke suara bahkan pada mode NORMAL. */
+    @Volatile
+    var roomAmount: Float = 0f
+
     @Volatile
     private var targetSpeed: Float = 1.0f
 
@@ -399,12 +403,14 @@ class ReverbAudioProcessor : AudioProcessor {
 
         val remaining = inputBuffer.remaining()
         val mode = styleMode
-        val targetWet = if (enabled || mode.reverbEnabled) 1.0f else 0.0f
+        val room = roomAmount.coerceIn(0f, 1f)
+        val targetWet = if (enabled || mode.reverbEnabled) 1.0f else room
         val tgtSpeed = targetSpeed
 
         // Pure zero-overhead pass-through when Normal mode is settled
         if (mode == AudioStyleMode.NORMAL &&
             !enabled &&
+            room < 0.001f &&
             wetEnvelope < 0.0002f &&
             abs(tgtSpeed - 1.0f) < 0.0005f &&
             abs(currentSpeed - 1.0f) < 0.0005f

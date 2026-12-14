@@ -496,6 +496,15 @@ class MusicService :
 
     val audioStyleMode = MutableStateFlow(AudioStyleMode.NORMAL)
 
+    /** Jumlah ruang/gema (0..1) untuk pengaturan "Ruang" di Gaya Audio. */
+    val roomAmount = MutableStateFlow(0f)
+
+    fun setRoomAmount(amount: Float) {
+        val clamped = amount.coerceIn(0f, 1f)
+        roomAmount.value = clamped
+        playerReverbProcessors.values.forEach { it.roomAmount = clamped }
+    }
+
     fun setAudioStyleMode(mode: AudioStyleMode) {
         audioStyleMode.value = mode
         playerReverbProcessors.values.forEach {
@@ -1434,6 +1443,7 @@ class MusicService :
 
         playerSilenceProcessors[player] = silenceProcessor
         playerReverbProcessors[player] = reverbProcessor
+        reverbProcessor.roomAmount = roomAmount.value
 
         // Set default track selection to enable subtitles by default like SmartTube
         player.trackSelectionParameters = player.trackSelectionParameters

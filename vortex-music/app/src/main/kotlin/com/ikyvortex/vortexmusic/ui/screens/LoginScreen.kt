@@ -1,15 +1,26 @@
 package com.ikyvortex.vortexmusic.ui.screens
 
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateOffsetAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,13 +42,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,21 +71,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,485 +101,843 @@ import com.ikyvortex.vortexmusic.auth.VortexAuthSfx
 import com.ikyvortex.vortexmusic.ui.component.VortexSplashOverlay
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.random.Random
 
 val VortexLoggedInKey = booleanPreferencesKey("vortexSupabaseLoggedIn")
 
-private enum class MascotMood { IDLE, EMAIL, PASSWORD, PEEK, THINKING, SUCCESS, FAIL }
-
-private data class ConfettiPiece(
+private data class ElectricSpark(
     var x: Float,
     var y: Float,
     var vx: Float,
     var vy: Float,
     val color: Color,
-    val size: Float,
-    var rot: Float,
-    val vRot: Float
+    val radius: Float,
+    var alpha: Float
 )
 
 @Composable
 fun LoginScreen(navController: NavController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val systemDark = isSystemInDarkTheme()
 
+    var isDark by remember { mutableStateOf(true) }
+    var sfxEnabled by remember { mutableStateOf(VortexAuthSfx.enabled) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var mood by remember { mutableStateOf(MascotMood.IDLE) }
+    var rememberMe by remember { mutableStateOf(true) }
+
+    var isPlugging by remember { mutableStateOf(false) }
+    var isConnected by remember { mutableStateOf(false) }
+    var isShortCircuit by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var isLoading by remember { mutableStateOf(false) }
-    var sfxEnabled by remember { mutableStateOf(VortexAuthSfx.enabled) }
-    var showPostLoginSplash by remember { mutableStateOf(false) }
     var pendingProfile by remember { mutableStateOf<GoogleAuthManager.Profile?>(null) }
+    var showPostLoginSplash by remember { mutableStateOf(false) }
 
     val shakeOffset = remember { Animatable(0f) }
+    val sparks = remember { mutableStateListOf<ElectricSpark>() }
 
-    val speechText = when (mood) {
-        MascotMood.IDLE -> "Halo! Yuk masuk~"
-        MascotMood.EMAIL -> "Hmm, aku baca ya..."
-        MascotMood.PASSWORD -> "Aku nggak ngintip kok!"
-        MascotMood.PEEK -> "Eh, ngintip dikit 👀"
-        MascotMood.THINKING -> "Sebentar, aku cek..."
-        MascotMood.SUCCESS -> "Yeay! Selamat datang! 🎉"
-        MascotMood.FAIL -> "Yah, password salah 😢"
+    // Palet warna persis seperti HTML & Video 01 Colokan
+    val bgColor = if (isDark) Color(0xFF111315) else Color(0xFFF5F3FF)
+    val cardColor = if (isDark) Color(0xFF1A1D21) else Color(0xFFFFFFFF)
+    val inputBg = if (isDark) Color(0xFF15181C) else Color(0xFFF8FAFC)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF1E1B4B)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val borderColor = if (isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFE2E8F0)
+    val accentYellow = Color(0xFFFACC15)
+    val accentText = Color(0xFF111315)
+
+    // Hitung persentase tegangan (0% - 100%) berdasarkan panjang Email & Password
+    val voltagePercent = remember(email, password) {
+        var p = 0
+        if (email.trim().isNotEmpty()) p += (email.trim().length * 4).coerceAtMost(45)
+        if (password.isNotEmpty()) p += ((password.length / 10f) * 55f).roundToInt().coerceAtMost(55)
+        p.coerceIn(0, 100)
     }
 
-    val eyeTargetX = when (mood) {
-        MascotMood.EMAIL -> (-5f + (email.length.coerceAtMost(24) / 24f) * 10f)
-        MascotMood.PEEK -> 3f
-        MascotMood.THINKING -> 2f
-        else -> 0f
+    // Target pergeseran steker (0f..1f)
+    val plugProgressTarget = when {
+        isConnected -> 1f
+        isPlugging -> 0.96f
+        isShortCircuit -> -0.14f
+        else -> (voltagePercent / 100f) * 0.68f
     }
-    val eyeTargetY = when (mood) {
-        MascotMood.EMAIL, MascotMood.PEEK -> 4f
-        MascotMood.THINKING -> -4.5f
-        else -> 0f
-    }
-
-    val animEyeX by animateFloatAsState(eyeTargetX, spring(0.7f, 360f), label = "eyeX")
-    val animEyeY by animateFloatAsState(eyeTargetY, spring(0.7f, 360f), label = "eyeY")
-
-    val leftHandTarget = when (mood) {
-        MascotMood.PASSWORD, MascotMood.PEEK -> Offset(34f, -54f)
-        MascotMood.SUCCESS -> Offset(-14f, -46f)
-        MascotMood.FAIL -> Offset(6f, -8f)
-        else -> Offset.Zero
-    }
-    val rightHandTarget = when (mood) {
-        MascotMood.PASSWORD -> Offset(-34f, -54f)
-        MascotMood.PEEK -> Offset(-24f, -22f)
-        MascotMood.SUCCESS -> Offset(14f, -46f)
-        MascotMood.FAIL -> Offset(-6f, -8f)
-        else -> Offset.Zero
-    }
-    val animLeftHand by animateOffsetAsState(leftHandTarget, spring(0.72f, 340f), label = "lHand")
-    val animRightHand by animateOffsetAsState(rightHandTarget, spring(0.72f, 340f), label = "rHand")
-
-    val spotlightAlpha by animateFloatAsState(
-        targetValue = if (passwordVisible) 1f else 0f,
-        animationSpec = tween(260),
-        label = "spotlightAlpha"
+    val animPlugProgress by animateFloatAsState(
+        targetValue = plugProgressTarget,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f),
+        label = "plugProgress"
+    )
+    val animLampGlow by animateFloatAsState(
+        targetValue = if (isConnected) 1f else 0f,
+        animationSpec = tween(350),
+        label = "lampGlow"
     )
 
-    val confettiList = remember { mutableStateListOf<ConfettiPiece>() }
-    LaunchedEffect(mood) {
-        if (mood == MascotMood.SUCCESS) {
-            val palette = listOf(
-                Color(0xFF7C6CF0), Color(0xFFEC4899), Color(0xFFFACC15),
-                Color(0xFF10B981), Color(0xFF38BDF8), Color(0xFFFF5E3A)
-            )
-            confettiList.clear()
-            repeat(55) { i ->
-                confettiList.add(
-                    ConfettiPiece(
-                        x = 0.5f + (Random.nextFloat() - 0.5f) * 0.25f,
-                        y = 0.28f,
-                        vx = (Random.nextFloat() - 0.5f) * 0.025f,
-                        vy = -0.015f - Random.nextFloat() * 0.02f,
-                        color = palette[i % palette.size],
-                        size = 14f + Random.nextFloat() * 10f,
-                        rot = Random.nextFloat() * 360f,
-                        vRot = (Random.nextFloat() - 0.5f) * 14f
-                    )
-                )
-            }
-            while (confettiList.isNotEmpty()) {
-                delay(16L)
-                val iter = confettiList.listIterator()
-                while (iter.hasNext()) {
-                    val p = iter.next()
-                    p.x += p.vx
-                    p.vy += 0.0008f
-                    p.y += p.vy
-                    p.rot += p.vRot
-                    if (p.y > 1.05f) iter.remove()
-                }
+    val infiniteTransition = rememberInfiniteTransition(label = "currentFlow")
+    val currentDashPhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = -44f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(700, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "dashPhase"
+    )
+
+    LaunchedEffect(sparks.size) {
+        while (sparks.isNotEmpty()) {
+            delay(16L)
+            val it = sparks.listIterator()
+            while (it.hasNext()) {
+                val s = it.next()
+                s.x += s.vx
+                s.vy += 0.18f
+                s.y += s.vy
+                s.alpha -= 0.028f
+                if (s.alpha <= 0f) it.remove()
             }
         }
     }
 
-    fun triggerFail(msg: String) {
+    fun triggerShortCircuit(msg: String) {
+        isShortCircuit = true
+        isConnected = false
         errorMessage = msg
-        mood = MascotMood.FAIL
+        password = ""
         VortexAuthSfx.playFail()
+        sparks.clear()
+        repeat(26) {
+            val angle = Random.nextFloat() * 6.283f
+            val speed = 2.5f + Random.nextFloat() * 5.5f
+            sparks.add(
+                ElectricSpark(
+                    x = 0.68f,
+                    y = 0.63f,
+                    vx = cos(angle) * speed,
+                    vy = sin(angle) * speed,
+                    color = if (Random.nextBoolean()) Color(0xFFFACC15) else Color(0xFF38BDF8),
+                    radius = 2.2f + Random.nextFloat() * 2.5f,
+                    alpha = 1f
+                )
+            )
+        }
         scope.launch {
-            for (dx in listOf(-14f, 14f, -10f, 10f, -6f, 6f, 0f)) {
+            for (dx in listOf(-12f, 12f, -8f, 8f, -4f, 4f, 0f)) {
                 shakeOffset.animateTo(dx, tween(45))
             }
         }
     }
 
-    fun submitLogin() {
-        if (isLoading) return
+    fun handlePlugAndLogin() {
+        if (isPlugging || isConnected) return
         errorMessage = null
-        mood = MascotMood.THINKING
-        isLoading = true
+        isShortCircuit = false
+
+        val trimmedEmail = email.trim()
+        val emailRegex = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+        if (trimmedEmail.isEmpty() || !emailRegex.matches(trimmedEmail)) {
+            triggerShortCircuit("Format email belum benar (contoh: demo@vortex.id).")
+            return
+        }
+        if (password.length < 6) {
+            triggerShortCircuit("Password minimal 6 karakter ya.")
+            return
+        }
+
+        isPlugging = true
         VortexAuthSfx.playLoading()
         scope.launch {
-            delay(650L)
-            val result = GoogleAuthManager.validateManualGoogleLogin(email, password)
-            result.onSuccess { profile ->
-                mood = MascotMood.SUCCESS
-                VortexAuthSfx.playSuccess()
-                delay(900L)
+            delay(680L)
+            val res = GoogleAuthManager.validateManualGoogleLogin(trimmedEmail, password)
+            res.onSuccess { profile ->
+                isPlugging = false
+                isConnected = true
                 pendingProfile = profile
-                isLoading = false
-                showPostLoginSplash = true
+                VortexAuthSfx.playSuccess()
             }.onFailure { err ->
-                isLoading = false
-                triggerFail(err.message ?: "Login gagal, periksa kembali data kamu.")
+                isPlugging = false
+                triggerShortCircuit(err.message ?: "Korsleting! Password salah, coba lagi.")
             }
         }
+    }
+
+    val statusRightText = when {
+        isConnected -> "TERHUBUNG"
+        isShortCircuit -> "KORSLETING!"
+        isPlugging -> "MENCOLOK..."
+        else -> "SIAP"
+    }
+    val statusRightColor = when {
+        isConnected -> Color(0xFF10B981)
+        isShortCircuit -> Color(0xFFEF4444)
+        else -> textSecondary
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF131122))
+            .background(bgColor)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 22.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
+            // 1. Top Bar (Lencana Petir Kuning + Vortex Music + SFX + Theme Toggle)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "VORTEX MUSIC",
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 2.sp
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.08f),
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable {
-                            sfxEnabled = !sfxEnabled
-                            VortexAuthSfx.enabled = sfxEnabled
-                            if (sfxEnabled) VortexAuthSfx.playClick()
-                        }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accentYellow),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (sfxEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-                            contentDescription = "SFX",
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = if (sfxEnabled) "SFX" else "MUTE",
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            imageVector = Icons.Rounded.Bolt,
+                            contentDescription = null,
+                            tint = accentText,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(210.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp),
-                    color = Color(0xFF231F3D),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(top = 6.dp)
-                ) {
                     Text(
-                        text = speechText,
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                        text = "Vortex Music",
+                        color = textPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
 
-                Canvas(modifier = Modifier.size(210.dp)) {
-                    val cx = size.width / 2f
-                    val cy = size.height * 0.60f
-                    val purpleMain = Color(0xFF7C6CF0)
-                    val purpleDark = Color(0xFF5B4BC4)
-
-                    drawCircle(purpleDark, radius = 20.dp.toPx(), center = Offset(cx - 52.dp.toPx(), cy - 50.dp.toPx()))
-                    drawCircle(Color(0xFFFBCFE8).copy(alpha = 0.65f), radius = 10.dp.toPx(), center = Offset(cx - 52.dp.toPx(), cy - 50.dp.toPx()))
-                    drawCircle(purpleDark, radius = 20.dp.toPx(), center = Offset(cx + 52.dp.toPx(), cy - 50.dp.toPx()))
-                    drawCircle(Color(0xFFFBCFE8).copy(alpha = 0.65f), radius = 10.dp.toPx(), center = Offset(cx + 52.dp.toPx(), cy - 50.dp.toPx()))
-
-                    drawCircle(
-                        brush = Brush.linearGradient(listOf(Color(0xFFA29BFE), purpleMain)),
-                        radius = 66.dp.toPx(),
-                        center = Offset(cx, cy)
-                    )
-
-                    drawOval(
-                        color = Color(0xFFFB7185).copy(alpha = 0.50f),
-                        topLeft = Offset(cx - 48.dp.toPx(), cy - 4.dp.toPx()),
-                        size = Size(20.dp.toPx(), 12.dp.toPx())
-                    )
-                    drawOval(
-                        color = Color(0xFFFB7185).copy(alpha = 0.50f),
-                        topLeft = Offset(cx + 28.dp.toPx(), cy - 4.dp.toPx()),
-                        size = Size(20.dp.toPx(), 12.dp.toPx())
-                    )
-
-                    drawOval(
-                        color = Color(0xFFEDE9FE),
-                        topLeft = Offset(cx - 18.dp.toPx(), cy - 6.dp.toPx()),
-                        size = Size(36.dp.toPx(), 26.dp.toPx())
-                    )
-                    drawOval(
-                        color = Color(0xFF312E81),
-                        topLeft = Offset(cx - 5.5.dp.toPx(), cy - 2.dp.toPx()),
-                        size = Size(11.dp.toPx(), 7.5.dp.toPx())
-                    )
-
-                    if (mood == MascotMood.SUCCESS) {
-                        val lEye = Path().apply {
-                            moveTo(cx - 34.dp.toPx(), cy - 16.dp.toPx())
-                            quadraticTo(cx - 24.dp.toPx(), cy - 28.dp.toPx(), cx - 14.dp.toPx(), cy - 16.dp.toPx())
-                        }
-                        val rEye = Path().apply {
-                            moveTo(cx + 14.dp.toPx(), cy - 16.dp.toPx())
-                            quadraticTo(cx + 24.dp.toPx(), cy - 28.dp.toPx(), cx + 34.dp.toPx(), cy - 16.dp.toPx())
-                        }
-                        drawPath(lEye, Color(0xFF1E1B4B), style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round))
-                        drawPath(rEye, Color(0xFF1E1B4B), style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round))
-                    } else {
-                        val pxOff = animEyeX.dp.toPx()
-                        val pyOff = animEyeY.dp.toPx()
-                        drawCircle(Color.White, radius = 13.dp.toPx(), center = Offset(cx - 24.dp.toPx(), cy - 18.dp.toPx()))
-                        drawCircle(Color(0xFF1E1B4B), radius = 6.8.dp.toPx(), center = Offset(cx - 24.dp.toPx() + pxOff, cy - 18.dp.toPx() + pyOff))
-                        drawCircle(Color.White, radius = 2.4.dp.toPx(), center = Offset(cx - 26.dp.toPx() + pxOff, cy - 20.dp.toPx() + pyOff))
-
-                        drawCircle(Color.White, radius = 13.dp.toPx(), center = Offset(cx + 24.dp.toPx(), cy - 18.dp.toPx()))
-                        drawCircle(Color(0xFF1E1B4B), radius = 6.8.dp.toPx(), center = Offset(cx + 24.dp.toPx() + pxOff, cy - 18.dp.toPx() + pyOff))
-                        drawCircle(Color.White, radius = 2.4.dp.toPx(), center = Offset(cx + 22.dp.toPx() + pxOff, cy - 20.dp.toPx() + pyOff))
-                    }
-
-                    if (mood == MascotMood.FAIL) {
-                        drawLine(Color(0xFF1E1B4B), Offset(cx - 36.dp.toPx(), cy - 32.dp.toPx()), Offset(cx - 16.dp.toPx(), cy - 38.dp.toPx()), 3.dp.toPx(), StrokeCap.Round)
-                        drawLine(Color(0xFF1E1B4B), Offset(cx + 36.dp.toPx(), cy - 32.dp.toPx()), Offset(cx + 16.dp.toPx(), cy - 38.dp.toPx()), 3.dp.toPx(), StrokeCap.Round)
-                        drawCircle(Color(0xFF38BDF8), radius = 4.dp.toPx(), center = Offset(cx - 28.dp.toPx(), cy - 2.dp.toPx()))
-                        drawCircle(Color(0xFF38BDF8), radius = 4.dp.toPx(), center = Offset(cx + 28.dp.toPx(), cy - 2.dp.toPx()))
-                    }
-
-                    val mouth = Path().apply {
-                        moveTo(cx - 8.dp.toPx(), cy + 9.dp.toPx())
-                        if (mood == MascotMood.FAIL) {
-                            quadraticTo(cx, cy + 3.dp.toPx(), cx + 8.dp.toPx(), cy + 9.dp.toPx())
-                        } else {
-                            quadraticTo(cx, cy + 16.dp.toPx(), cx + 8.dp.toPx(), cy + 9.dp.toPx())
-                        }
-                    }
-                    drawPath(mouth, Color(0xFF1E1B4B), style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
-
-                    drawRoundRect(
-                        color = purpleDark,
-                        topLeft = Offset(cx - 72.dp.toPx() + animLeftHand.x.dp.toPx(), cy + 20.dp.toPx() + animLeftHand.y.dp.toPx()),
-                        size = Size(30.dp.toPx(), 38.dp.toPx()),
-                        cornerRadius = CornerRadius(15.dp.toPx(), 15.dp.toPx())
-                    )
-                    drawRoundRect(
-                        color = purpleDark,
-                        topLeft = Offset(cx + 42.dp.toPx() + animRightHand.x.dp.toPx(), cy + 20.dp.toPx() + animRightHand.y.dp.toPx()),
-                        size = Size(30.dp.toPx(), 38.dp.toPx()),
-                        cornerRadius = CornerRadius(15.dp.toPx(), 15.dp.toPx())
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Color(0xFF1E1B34))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
-                    .padding(20.dp)
-            ) {
-                Text(
-                    text = "Halo! Masuk dulu yuk",
-                    color = Color.White,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    text = "Ketik email Google aktif & password kamu.",
-                    color = Color(0xFF94A3B8),
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 2.dp, bottom = 14.dp)
-                )
-
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = {
-                        email = it
-                        errorMessage = null
-                        mood = MascotMood.EMAIL
-                        VortexAuthSfx.playType()
-                    },
-                    label = { Text("Email Google Aktif") },
-                    placeholder = { Text("nama@gmail.com") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { if (it.isFocused && email.isNotEmpty()) mood = MascotMood.EMAIL }
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    if (spotlightAlpha > 0.01f) {
-                        Canvas(modifier = Modifier.matchParentSize()) {
-                            val eyeCenterX = size.width - 24.dp.toPx()
-                            val eyeCenterY = size.height / 2f + 4.dp.toPx()
-                            val beamPath = Path().apply {
-                                moveTo(eyeCenterX, eyeCenterY)
-                                lineTo(10.dp.toPx(), 8.dp.toPx())
-                                lineTo(10.dp.toPx(), size.height - 4.dp.toPx())
-                                close()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = cardColor,
+                        border = BorderStroke(1.dp, borderColor),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable {
+                                sfxEnabled = !sfxEnabled
+                                VortexAuthSfx.enabled = sfxEnabled
+                                if (sfxEnabled) VortexAuthSfx.playClick()
                             }
-                            drawPath(
-                                path = beamPath,
-                                brush = Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color(0xFFFACC15).copy(alpha = 0.16f * spotlightAlpha),
-                                        Color(0xFFFDE047).copy(alpha = 0.56f * spotlightAlpha)
-                                    ),
-                                    startX = 10.dp.toPx(),
-                                    endX = eyeCenterX
-                                )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (sfxEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                                contentDescription = "SFX",
+                                tint = textPrimary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = if (sfxEnabled) "SFX" else "MUTE",
+                                color = textPrimary,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace
                             )
                         }
                     }
 
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(cardColor)
+                            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+                            .clickable {
+                                isDark = !isDark
+                                VortexAuthSfx.playClick()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                            contentDescription = "Tema",
+                            tint = accentYellow,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+            }
+
+            // 2. Panggung Animasi Colokan Listrik & Stopkontak (persis video)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+
+                    // Lampu Gantung Kiri
+                    val lampX = w * 0.24f
+                    val bulbY = h * 0.24f
+                    if (animLampGlow > 0.01f) {
+                        val conePath = Path().apply {
+                            moveTo(lampX, bulbY + 6.dp.toPx())
+                            lineTo(w * 0.03f, h * 0.94f)
+                            lineTo(w * 0.45f, h * 0.94f)
+                            close()
+                        }
+                        drawPath(
+                            path = conePath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xFFFACC15).copy(alpha = 0.56f * animLampGlow),
+                                    Color(0xFFFACC15).copy(alpha = 0.0f)
+                                ),
+                                startY = bulbY,
+                                endY = h * 0.94f
+                            )
+                        )
+                    }
+                    drawLine(
+                        color = Color(0xFF475569),
+                        start = Offset(lampX, 0f),
+                        end = Offset(lampX, bulbY - 16.dp.toPx()),
+                        strokeWidth = 2.5.dp.toPx()
+                    )
+                    val shadePath = Path().apply {
+                        moveTo(lampX - 20.dp.toPx(), bulbY - 6.dp.toPx())
+                        quadraticTo(lampX, bulbY - 24.dp.toPx(), lampX + 20.dp.toPx(), bulbY - 6.dp.toPx())
+                        close()
+                    }
+                    drawPath(shadePath, Color(0xFF2C323B))
+                    drawCircle(
+                        color = if (isConnected) Color(0xFFFACC15) else Color(0xFF475569),
+                        radius = 9.5.dp.toPx(),
+                        center = Offset(lampX, bulbY)
+                    )
+
+                    // Posisi Stopkontak Kanan & Steker Putih
+                    val socketLeft = w * 0.68f
+                    val socketW = 74.dp.toPx()
+                    val socketH = 104.dp.toPx()
+                    val socketTop = h * 0.36f
+                    val socketCenterY = socketTop + socketH * 0.50f
+
+                    val plugBaseX = w * 0.24f
+                    val plugTravel = (socketLeft - 22.dp.toPx()) - plugBaseX
+                    val plugX = plugBaseX + plugTravel * animPlugProgress
+                    val plugW = 52.dp.toPx()
+                    val plugH = 36.dp.toPx()
+                    val plugTop = socketCenterY - plugH / 2f
+
+                    // Kabel melengkung + aliran listrik kuning
+                    val cablePath = Path().apply {
+                        moveTo(-8.dp.toPx(), socketCenterY + 18.dp.toPx())
+                        quadraticTo(
+                            plugX * 0.52f,
+                            socketCenterY + 18.dp.toPx(),
+                            plugX + 4.dp.toPx(),
+                            socketCenterY
+                        )
+                    }
+                    drawPath(
+                        path = cablePath,
+                        color = Color(0xFF2D333D),
+                        style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    if (isConnected) {
+                        drawPath(
+                            path = cablePath,
+                            color = Color(0xFFFACC15),
+                            style = Stroke(
+                                width = 3.2.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 12f), currentDashPhase)
+                            )
+                        )
+                    }
+
+                    // Pin kuning steker
+                    drawRoundRect(
+                        color = Color(0xFFFACC15),
+                        topLeft = Offset(plugX + plugW - 2.dp.toPx(), socketCenterY - 10.dp.toPx()),
+                        size = Size(22.dp.toPx(), 5.5.dp.toPx()),
+                        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFFACC15),
+                        topLeft = Offset(plugX + plugW - 2.dp.toPx(), socketCenterY + 4.5.dp.toPx()),
+                        size = Size(22.dp.toPx(), 5.5.dp.toPx()),
+                        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                    )
+
+                    // Badan Steker Putih 3D
+                    drawRoundRect(
+                        color = Color(0xFFF8FAFC),
+                        topLeft = Offset(plugX, plugTop),
+                        size = Size(plugW, plugH),
+                        cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFCBD5E1),
+                        topLeft = Offset(plugX, plugTop),
+                        size = Size(plugW, plugH),
+                        cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
+                        style = Stroke(width = 1.8.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFE2E8F0),
+                        topLeft = Offset(plugX + 9.dp.toPx(), plugTop + 7.dp.toPx()),
+                        size = Size(10.dp.toPx(), plugH - 14.dp.toPx()),
+                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                    )
+
+                    // Stopkontak Dinding Putih 3D
+                    drawRoundRect(
+                        color = Color(0xFFF8FAFC),
+                        topLeft = Offset(socketLeft, socketTop),
+                        size = Size(socketW, socketH),
+                        cornerRadius = CornerRadius(15.dp.toPx(), 15.dp.toPx())
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFCBD5E1),
+                        topLeft = Offset(socketLeft, socketTop),
+                        size = Size(socketW, socketH),
+                        cornerRadius = CornerRadius(15.dp.toPx(), 15.dp.toPx()),
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                    val socketCx = socketLeft + socketW / 2f
+                    drawCircle(
+                        color = Color(0xFFE2E8F0),
+                        radius = 23.dp.toPx(),
+                        center = Offset(socketCx, socketCenterY)
+                    )
+                    drawCircle(Color(0xFF1E293B), radius = 4.dp.toPx(), center = Offset(socketCx - 9.dp.toPx(), socketCenterY))
+                    drawCircle(Color(0xFF1E293B), radius = 4.dp.toPx(), center = Offset(socketCx + 9.dp.toPx(), socketCenterY))
+
+                    // LED Indikator Stopkontak
+                    val ledColor = when {
+                        isConnected -> Color(0xFF10B981)
+                        isShortCircuit -> Color(0xFFEF4444)
+                        else -> Color(0xFF64748B)
+                    }
+                    drawCircle(
+                        color = ledColor,
+                        radius = 4.5.dp.toPx(),
+                        center = Offset(socketCx, socketTop + socketH - 14.dp.toPx())
+                    )
+
+                    // Percikan listrik saat korsleting
+                    sparks.forEach { s ->
+                        drawCircle(
+                            color = s.color.copy(alpha = s.alpha.coerceIn(0f, 1f)),
+                            radius = s.radius.dp.toPx(),
+                            center = Offset(s.x * w, s.y * h)
+                        )
+                    }
+                }
+
+                // Label bawah panggung: TEGANGAN 0% | SIAP
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(bottom = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "TEGANGAN $voltagePercent%",
+                        color = textSecondary,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 0.8.sp
+                    )
+                    Text(
+                        text = statusRightText,
+                        color = statusRightColor,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 0.8.sp
+                    )
+                }
+            }
+
+            // 3. Area Form Login / Kartu Sukses
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
+                        .fillMaxWidth()
+                ) {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = textPrimary)) { append("Colok dulu,
+") }
+                            withStyle(SpanStyle(color = accentYellow)) { append("baru masuk.") }
+                        },
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        lineHeight = 29.sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Isi email & password, lalu colokkan stekernya.",
+                        color = textSecondary,
+                        fontSize = 12.5.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Meteran Tegangan 12 Segmen
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "TEGANGAN",
+                            color = textSecondary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        Text(
+                            text = "$voltagePercent%",
+                            color = textSecondary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(5.dp))
+                    val litBars = ((voltagePercent / 100f) * 12f).roundToInt()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        repeat(12) { idx ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(if (idx < litBars) accentYellow else borderColor)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    // Input Email
+                    Text(
+                        text = "Email",
+                        color = textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = {
+                            email = it
+                            errorMessage = null
+                            isShortCircuit = false
+                            VortexAuthSfx.playType()
+                        },
+                        placeholder = { Text("demo@vortex.id", color = textSecondary.copy(alpha = 0.6f)) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Email, contentDescription = null, tint = textSecondary, modifier = Modifier.size(18.dp))
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = inputBg,
+                            unfocusedContainerColor = inputBg,
+                            focusedBorderColor = accentYellow,
+                            unfocusedBorderColor = borderColor,
+                            focusedTextColor = textPrimary,
+                            unfocusedTextColor = textPrimary,
+                            cursorColor = accentYellow
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Input Password
+                    Text(
+                        text = "Password",
+                        color = textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
                     OutlinedTextField(
                         value = password,
                         onValueChange = {
                             password = it
                             errorMessage = null
-                            mood = if (passwordVisible) MascotMood.PEEK else MascotMood.PASSWORD
+                            isShortCircuit = false
                             VortexAuthSfx.playType()
                         },
-                        label = { Text("Password") },
-                        singleLine = true,
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        placeholder = { Text("Minimal 6 karakter", color = textSecondary.copy(alpha = 0.6f)) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Lock, contentDescription = null, tint = textSecondary, modifier = Modifier.size(18.dp))
+                        },
                         trailingIcon = {
                             IconButton(onClick = {
                                 passwordVisible = !passwordVisible
                                 VortexAuthSfx.playClick()
-                                mood = if (passwordVisible) MascotMood.PEEK else MascotMood.PASSWORD
                             }) {
                                 Icon(
                                     imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                    contentDescription = "Intip password",
-                                    tint = if (passwordVisible) Color(0xFFFACC15) else Color(0xFF94A3B8)
+                                    contentDescription = "Lihat password",
+                                    tint = if (passwordVisible) accentYellow else textSecondary
                                 )
                             }
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        singleLine = true,
+                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = inputBg,
+                            unfocusedContainerColor = inputBg,
+                            focusedBorderColor = accentYellow,
+                            unfocusedBorderColor = borderColor,
+                            focusedTextColor = textPrimary,
+                            unfocusedTextColor = textPrimary,
+                            cursorColor = accentYellow
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    errorMessage?.let { msg ->
+                        Text(
+                            text = msg,
+                            color = Color(0xFFF87171),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 5.dp)
+                        )
+                    }
+
+                    // Baris Opsi: Ingat saya & Lupa password?
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .onFocusChanged {
-                                if (it.isFocused) {
-                                    mood = if (passwordVisible) MascotMood.PEEK else MascotMood.PASSWORD
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable { rememberMe = !rememberMe }
+                        ) {
+                            Checkbox(
+                                checked = rememberMe,
+                                onCheckedChange = { rememberMe = it },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = accentYellow,
+                                    checkmarkColor = accentText
+                                )
+                            )
+                            Text("Ingat saya", color = textSecondary, fontSize = 12.sp)
+                        }
+
+                        Text(
+                            text = "Lupa password?",
+                            color = accentYellow,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable {
+                                VortexAuthSfx.playClick()
+                                Toast.makeText(context, "Masukkan email Google aktif & password minimal 6 karakter.", Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                    }
+
+                    // Tombol Utama: Colokkan & Masuk
+                    Button(
+                        onClick = { handlePlugAndLogin() },
+                        enabled = !isPlugging && !isConnected,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accentYellow,
+                            contentColor = accentText,
+                            disabledContainerColor = accentYellow.copy(alpha = 0.85f),
+                            disabledContentColor = accentText
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        Text(
+                            text = when {
+                                isConnected -> "Terhubung ✓"
+                                isPlugging -> "Mencolokkan..."
+                                else -> "Colokkan & Masuk"
+                            },
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+
+                // Kartu Sukses (muncul saat arus terhubung persis di video)
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isConnected,
+                    enter = fadeIn(tween(280)) + slideInVertically { it / 3 } + scaleIn(initialScale = 0.95f),
+                    exit = fadeOut(tween(200)),
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                ) {
+                    val userName = pendingProfile?.name ?: email.substringBefore("@").ifBlank { "User" }
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = cardColor,
+                        border = BorderStroke(1.dp, borderColor),
+                        shadowElevation = 16.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFF10B981).copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = "● TERHUBUNG",
+                                    color = Color(0xFF10B981),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Selamat datang, $userName!",
+                                color = textPrimary,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Arus mengalir lancar. Kamu sudah masuk.",
+                                color = textSecondary,
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            // 3 Kotak Metrik (220V | 2.0s | 100%)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    "220V" to "Tegangan",
+                                    "2.0s" to "Waktu colok",
+                                    "100%" to "Daya"
+                                ).forEach { (valStr, lblStr) ->
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(11.dp))
+                                            .background(inputBg)
+                                            .border(1.dp, borderColor, RoundedCornerShape(11.dp))
+                                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            text = valStr,
+                                            color = accentYellow,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                        Text(
+                                            text = lblStr,
+                                            color = textSecondary,
+                                            fontSize = 10.sp
+                                        )
+                                    }
                                 }
                             }
-                    )
-                }
 
-                errorMessage?.let { msg ->
-                    Text(
-                        text = msg,
-                        color = Color(0xFFF87171),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
+                            Spacer(modifier = Modifier.height(13.dp))
 
-                Spacer(modifier = Modifier.height(16.dp))
+                            Button(
+                                onClick = {
+                                    VortexAuthSfx.playClick()
+                                    showPostLoginSplash = true
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = accentYellow,
+                                    contentColor = accentText
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(45.dp)
+                            ) {
+                                Text(
+                                    text = "Buka Aplikasi →",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
 
-                Button(
-                    onClick = { submitLogin() },
-                    enabled = !isLoading,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C6CF0)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                ) {
-                    Text(
-                        text = if (isLoading) "Dicek Vortex •••" else "Masuk",
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
+                            Spacer(modifier = Modifier.height(7.dp))
 
-        if (confettiList.isNotEmpty()) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                confettiList.forEach { p ->
-                    val px = p.x * size.width
-                    val py = p.y * size.height
-                    rotate(p.rot, pivot = Offset(px, py)) {
-                        drawRect(
-                            color = p.color,
-                            topLeft = Offset(px - p.size / 2f, py - p.size / 4f),
-                            size = Size(p.size, p.size / 2f)
-                        )
+                            OutlinedButton(
+                                onClick = {
+                                    VortexAuthSfx.playClick()
+                                    isConnected = false
+                                    isPlugging = false
+                                    isShortCircuit = false
+                                    pendingProfile = null
+                                },
+                                shape = RoundedCornerShape(11.dp),
+                                border = BorderStroke(1.dp, borderColor),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(40.dp)
+                            ) {
+                                Text(
+                                    text = "Cabut & ulangi",
+                                    color = textSecondary,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
+        // Splash Screen Sonar setelah menekan "Buka Aplikasi →"
         if (showPostLoginSplash) {
             VortexSplashOverlay(
                 onFinished = {
@@ -562,6 +945,7 @@ fun LoginScreen(navController: NavController) {
                     showPostLoginSplash = false
                     if (prof != null) {
                         scope.launch {
+                            GoogleAuthManager.skipNextColdSplash = true
                             GoogleAuthManager.saveSession(context.applicationContext, prof)
                             if (navController.previousBackStackEntry != null) {
                                 navController.navigateUp()

@@ -20,7 +20,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +31,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -122,7 +120,6 @@ private data class ElectricSpark(
 fun LoginScreen(navController: NavController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val systemDark = isSystemInDarkTheme()
 
     var isDark by remember { mutableStateOf(true) }
     var sfxEnabled by remember { mutableStateOf(VortexAuthSfx.enabled) }
@@ -141,7 +138,6 @@ fun LoginScreen(navController: NavController) {
     val shakeOffset = remember { Animatable(0f) }
     val sparks = remember { mutableStateListOf<ElectricSpark>() }
 
-    // Palet warna persis seperti HTML & Video 01 Colokan
     val bgColor = if (isDark) Color(0xFF111315) else Color(0xFFF5F3FF)
     val cardColor = if (isDark) Color(0xFF1A1D21) else Color(0xFFFFFFFF)
     val inputBg = if (isDark) Color(0xFF15181C) else Color(0xFFF8FAFC)
@@ -151,7 +147,6 @@ fun LoginScreen(navController: NavController) {
     val accentYellow = Color(0xFFFACC15)
     val accentText = Color(0xFF111315)
 
-    // Hitung persentase tegangan (0% - 100%) berdasarkan panjang Email & Password
     val voltagePercent = remember(email, password) {
         var p = 0
         if (email.trim().isNotEmpty()) p += (email.trim().length * 4).coerceAtMost(45)
@@ -159,7 +154,6 @@ fun LoginScreen(navController: NavController) {
         p.coerceIn(0, 100)
     }
 
-    // Target pergeseran steker (0f..1f)
     val plugProgressTarget = when {
         isConnected -> 1f
         isPlugging -> 0.96f
@@ -290,7 +284,6 @@ fun LoginScreen(navController: NavController) {
                 .padding(horizontal = 22.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 1. Top Bar (Lencana Petir Kuning + Vortex Music + SFX + Theme Toggle)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -381,7 +374,6 @@ fun LoginScreen(navController: NavController) {
                 }
             }
 
-            // 2. Panggung Animasi Colokan Listrik & Stopkontak (persis video)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -391,7 +383,6 @@ fun LoginScreen(navController: NavController) {
                     val w = size.width
                     val h = size.height
 
-                    // Lampu Gantung Kiri
                     val lampX = w * 0.24f
                     val bulbY = h * 0.24f
                     if (animLampGlow > 0.01f) {
@@ -431,7 +422,6 @@ fun LoginScreen(navController: NavController) {
                         center = Offset(lampX, bulbY)
                     )
 
-                    // Posisi Stopkontak Kanan & Steker Putih
                     val socketLeft = w * 0.68f
                     val socketW = 74.dp.toPx()
                     val socketH = 104.dp.toPx()
@@ -445,7 +435,6 @@ fun LoginScreen(navController: NavController) {
                     val plugH = 36.dp.toPx()
                     val plugTop = socketCenterY - plugH / 2f
 
-                    // Kabel melengkung + aliran listrik kuning
                     val cablePath = Path().apply {
                         moveTo(-8.dp.toPx(), socketCenterY + 18.dp.toPx())
                         quadraticTo(
@@ -472,7 +461,6 @@ fun LoginScreen(navController: NavController) {
                         )
                     }
 
-                    // Pin kuning steker
                     drawRoundRect(
                         color = Color(0xFFFACC15),
                         topLeft = Offset(plugX + plugW - 2.dp.toPx(), socketCenterY - 10.dp.toPx()),
@@ -486,7 +474,6 @@ fun LoginScreen(navController: NavController) {
                         cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
                     )
 
-                    // Badan Steker Putih 3D
                     drawRoundRect(
                         color = Color(0xFFF8FAFC),
                         topLeft = Offset(plugX, plugTop),
@@ -507,7 +494,6 @@ fun LoginScreen(navController: NavController) {
                         cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
                     )
 
-                    // Stopkontak Dinding Putih 3D
                     drawRoundRect(
                         color = Color(0xFFF8FAFC),
                         topLeft = Offset(socketLeft, socketTop),
@@ -530,7 +516,6 @@ fun LoginScreen(navController: NavController) {
                     drawCircle(Color(0xFF1E293B), radius = 4.dp.toPx(), center = Offset(socketCx - 9.dp.toPx(), socketCenterY))
                     drawCircle(Color(0xFF1E293B), radius = 4.dp.toPx(), center = Offset(socketCx + 9.dp.toPx(), socketCenterY))
 
-                    // LED Indikator Stopkontak
                     val ledColor = when {
                         isConnected -> Color(0xFF10B981)
                         isShortCircuit -> Color(0xFFEF4444)
@@ -542,7 +527,6 @@ fun LoginScreen(navController: NavController) {
                         center = Offset(socketCx, socketTop + socketH - 14.dp.toPx())
                     )
 
-                    // Percikan listrik saat korsleting
                     sparks.forEach { s ->
                         drawCircle(
                             color = s.color.copy(alpha = s.alpha.coerceIn(0f, 1f)),
@@ -552,7 +536,6 @@ fun LoginScreen(navController: NavController) {
                     }
                 }
 
-                // Label bawah panggung: TEGANGAN 0% | SIAP
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -579,7 +562,6 @@ fun LoginScreen(navController: NavController) {
                 }
             }
 
-            // 3. Area Form Login / Kartu Sukses
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
@@ -588,8 +570,7 @@ fun LoginScreen(navController: NavController) {
                 ) {
                     Text(
                         text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = textPrimary)) { append("Colok dulu,
-") }
+                            withStyle(SpanStyle(color = textPrimary)) { append("Colok dulu,\n") }
                             withStyle(SpanStyle(color = accentYellow)) { append("baru masuk.") }
                         },
                         fontSize = 25.sp,
@@ -605,7 +586,6 @@ fun LoginScreen(navController: NavController) {
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Meteran Tegangan 12 Segmen
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -644,7 +624,6 @@ fun LoginScreen(navController: NavController) {
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Input Email
                     Text(
                         text = "Email",
                         color = textSecondary,
@@ -681,7 +660,6 @@ fun LoginScreen(navController: NavController) {
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Input Password
                     Text(
                         text = "Password",
                         color = textSecondary,
@@ -739,7 +717,6 @@ fun LoginScreen(navController: NavController) {
                         )
                     }
 
-                    // Baris Opsi: Ingat saya & Lupa password?
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -774,7 +751,6 @@ fun LoginScreen(navController: NavController) {
                         )
                     }
 
-                    // Tombol Utama: Colokkan & Masuk
                     Button(
                         onClick = { handlePlugAndLogin() },
                         enabled = !isPlugging && !isConnected,
@@ -801,8 +777,7 @@ fun LoginScreen(navController: NavController) {
                     }
                 }
 
-                // Kartu Sukses (muncul saat arus terhubung persis di video)
-                androidx.compose.animation.AnimatedVisibility(
+                AnimatedVisibility(
                     visible = isConnected,
                     enter = fadeIn(tween(280)) + slideInVertically { it / 3 } + scaleIn(initialScale = 0.95f),
                     exit = fadeOut(tween(200)),
@@ -850,7 +825,6 @@ fun LoginScreen(navController: NavController) {
                             )
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            // 3 Kotak Metrik (220V | 2.0s | 100%)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -937,7 +911,6 @@ fun LoginScreen(navController: NavController) {
             }
         }
 
-        // Splash Screen Sonar setelah menekan "Buka Aplikasi →"
         if (showPostLoginSplash) {
             VortexSplashOverlay(
                 onFinished = {
@@ -947,9 +920,6 @@ fun LoginScreen(navController: NavController) {
                         scope.launch {
                             GoogleAuthManager.skipNextColdSplash = true
                             GoogleAuthManager.saveSession(context.applicationContext, prof)
-                            if (navController.previousBackStackEntry != null) {
-                                navController.navigateUp()
-                            }
                         }
                     }
                 }

@@ -118,6 +118,7 @@ object VortexAuthSfx {
 }
 
 object GoogleAuthManager {
+    @Volatile var skipNextColdSplash: Boolean = false
     data class Profile(val name: String, val email: String, val avatarUrl: String)
 
     fun validateManualGoogleLogin(emailInput: String, passwordInput: String): Result<Profile> {

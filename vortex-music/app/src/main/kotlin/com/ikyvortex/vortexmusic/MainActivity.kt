@@ -1074,7 +1074,7 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(Unit) {
                     if (pendingIntent != null) {
-                        handleDeepLinkIntent(pendingIntent!!, navController)
+                        pendingIntent?.let { handleDeepLinkIntent(it, navController) }
                         pendingIntent = null
                     } else {
                         handleDeepLinkIntent(intent, navController)
@@ -1103,7 +1103,7 @@ class MainActivity : ComponentActivity() {
 
                 var showAccountDialog by remember { mutableStateOf(false) }
                 var showProfilePopover by remember { mutableStateOf(false) }
-                var showSplashOverlay by rememberSaveable { mutableStateOf(true) }
+                var showSplashOverlay by rememberSaveable { mutableStateOf(!com.ikyvortex.vortexmusic.auth.GoogleAuthManager.skipNextColdSplash) }
                 var isBottomChromeCollapsed by remember { mutableStateOf(false) }
 
                 LaunchedEffect(currentRoute, playerBottomSheetState.isExpanded) {

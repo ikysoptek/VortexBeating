@@ -428,7 +428,7 @@ fun LockScreenPlayerContent(
             )
 
             Text(
-                text = "Antidop Musik",
+                text = "Vortex Music",
                 modifier = Modifier.padding(top = 4.dp).testTag("lockscreen_watermark"),
                 style = TextStyle(
                     fontSize = 22.sp,
@@ -507,10 +507,9 @@ fun LockScreenPlayerContent(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    com.ikyvortex.vortexmusic.ui.component.AntidopLogoBadge(
-                                        size = 64.dp,
-                                        containerColor = Color(0xFF12151C),
-                                        logoTint = com.ikyvortex.vortexmusic.ui.theme.LocalExtendedThemeColors.current.logoColor,
+                                    com.ikyvortex.vortexmusic.ui.component.VortexGlassLogoBadge(
+                                        badgeSize = 64.dp,
+                                        cornerRadius = 20.dp,
                                     )
                                     Text(
                                         text = "Putar lagu untuk melihat lirik di layar kunci",
@@ -531,7 +530,7 @@ fun LockScreenPlayerContent(
             LockScreenGlassPlayerCard(
                 title = mediaMetadata?.title ?: "Tidak Ada Lagu Diputar",
                 artist = mediaMetadata?.artists?.joinToString(", ") { it.name }
-                    ?.ifBlank { "Antidop" } ?: "Antidop",
+                    ?.ifBlank { "Vortex" } ?: "Vortex",
                 thumbnailUrl = mediaMetadata?.thumbnailUrl,
                 isPlaying = isPlaying,
                 positionMs = if (isScrubbing && durationMs > 0L) (scrubFraction * durationMs).toLong() else positionMs,
@@ -707,7 +706,7 @@ private fun KaraokeActiveLineText(
     fontFamily: FontFamily = FontFamily.Default,
     modifier: Modifier = Modifier,
 ) {
-    val activeBright = com.ikyvortex.vortexmusic.ui.theme.LocalExtendedThemeColors.current.lyricsActiveHighlight
+    val activeBright = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val activeMuted = Color.White.copy(alpha = 0.40f)
     val words = entry.words
 
@@ -835,9 +834,7 @@ private fun LockScreenGlassPlayerCard(
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    com.ikyvortex.vortexmusic.ui.component.AntidopLogo(
-                        tint = com.ikyvortex.vortexmusic.ui.theme.LocalExtendedThemeColors.current.logoColor,
-                        backgroundForContrast = Color(0xFF141820),
+                    com.ikyvortex.vortexmusic.ui.component.VortexLogoMark(
                         modifier = Modifier.size(28.dp)
                     )
                 }

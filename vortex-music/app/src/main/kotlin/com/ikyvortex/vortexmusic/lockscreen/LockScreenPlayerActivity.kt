@@ -166,15 +166,14 @@ class LockScreenPlayerActivity : ComponentActivity() {
             )
             val activeIconAlias = com.ikyvortex.vortexmusic.utils.LauncherIconAlias.fromPrefValue(activeIconPref)
 
+            com.ikyvortex.vortexmusic.ui.theme.VortexThemeRuntimeState.logoColorMode = logoColorMode
+            com.ikyvortex.vortexmusic.ui.theme.VortexThemeRuntimeState.customLogoColor = androidx.compose.ui.graphics.Color(customLogoColorInt)
+            com.ikyvortex.vortexmusic.ui.theme.VortexThemeRuntimeState.activeIconDrawableRes = activeIconAlias.inAppDrawableRes
+
             AuraMusicTheme(
                 darkTheme = true,
                 pureBlack = false,
                 themeColor = androidx.compose.ui.graphics.Color(selectedThemeColorInt),
-                useDynamicColor = useMaterialYou,
-                paletteStyle = paletteStyle,
-                logoColorMode = logoColorMode,
-                customLogoColor = androidx.compose.ui.graphics.Color(customLogoColorInt),
-                iconStyleDrawableRes = activeIconAlias.inAppDrawableRes,
                 styledThemeId = styledThemeId,
                 styledThemeEffectEnabled = false,
                 visualStyle = visualStyle.name,

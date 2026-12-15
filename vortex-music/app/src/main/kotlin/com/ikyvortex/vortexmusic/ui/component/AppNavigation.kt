@@ -1013,9 +1013,14 @@ fun AppNavigationBar(
                         0f
                     }
 
+                    val tabWeight by animateFloatAsState(
+                        targetValue = if (!isSoftNav && !isEditorial && isHoveredOrSelected) 2.15f else 1f,
+                        animationSpec = spring(dampingRatio = 0.74f, stiffness = 360f),
+                        label = "navTabV7Weight_$index"
+                    )
                     Box(
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(tabWeight)
                             .fillMaxHeight()
                             .graphicsLayer {
                                 val dist = distanceFromBubble.coerceIn(0f, 1f)
@@ -1073,10 +1078,10 @@ fun AppNavigationBar(
                             }
                         }
 
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(bottom = if (isSoftNav || isEditorial) 0.dp else 2.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = if (isHoveredOrSelected) 8.dp else 2.dp)
                         ) {
                             val tabVec = if (isHoveredOrSelected) screen.vectorActive else screen.vectorInactive
                             if (screen == Screens.Library) {
@@ -1101,11 +1106,11 @@ fun AppNavigationBar(
                             }
 
                             if (!slimNav && isHoveredOrSelected) {
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = stringResource(screen.titleId),
                                     color = labelColor,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = (-0.1).sp,
                                     maxLines = 1,

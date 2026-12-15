@@ -1814,10 +1814,7 @@ class MainActivity : ComponentActivity() {
                     )
 
                     // Chat AI VMC di sisi kanan tanpa membungkus layar penuh
-                    com.ikyvortex.vortexmusic.tools.VmcAiFloating(
-                        visible = !playerBottomSheetState.isExpanded && currentRoute != "vmc_ai" && currentRoute != "wrapped" && !isStoryViewerRoute,
-                        onOpen = { navController.navigate("vmc_ai") }
-                    )
+                    // VmcAiFloating dinonaktifkan agar tidak memasang BoxWithConstraints(fillMaxSize) pemblokir scroll
 
                     com.ikyvortex.vortexmusic.ui.component.DynamicIslandOverlay(
                         isPlayerExpanded = playerBottomSheetState.isExpanded,

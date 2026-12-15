@@ -972,6 +972,7 @@ fun BottomSheetPlayer(
                     else -> Unit
                 }
                 val activeCanvasArt = if (canvasArtEnabled && !videoModeEnabled) canvasArtResult else null
+    val isCanvasActive = activeCanvasArt != null
     val isCanvasArtActive = activeCanvasArt != null
                 if (activeCanvasArt != null) {
                     com.ikyvortex.vortexmusic.canvas.CanvasArtBackdrop(
@@ -1836,6 +1837,7 @@ fun BottomSheetPlayer(
                                             isPlayerExpanded = isExpandedProvider,
                                             isLandscape = true,
                                             isListenTogetherGuest = isListenTogetherGuest,
+                        isCanvasActive = isCanvasActive,
                                             showHeader = false,
                                         )
                                     }
@@ -2409,5 +2411,6 @@ private fun AnimatedGradientBackground(
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.22f))
         )
+    }
     }
 }

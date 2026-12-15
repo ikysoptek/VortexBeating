@@ -22,3 +22,17 @@ object VortexThemeRuntimeState {
     @Volatile var customLogoColor: Color = Color(0xFF38BDF8)
     @Volatile var customIconUri: String = ""
 }
+
+enum class ThemePaletteStyle(val titleEn: String, val titleId: String) {
+    VIBRANT("Vibrant", "Vibrant"),
+    TONAL("Tonal", "Tonal"),
+    MONOCHROME("Monochrome", "Monokrom"),
+}
+
+enum class LogoColorMode(val titleEn: String, val titleId: String) {
+    FOLLOW_THEME("Follow Theme", "Ikuti Tema"),
+    CUSTOM("Custom Color", "Warna Kustom"),
+    CUSTOM_IMAGE("Custom Image", "Gambar Kustom"),
+}
+
+typealias LauncherIconAlias = com.ikyvortex.vortexmusic.utils.LauncherIconStyle

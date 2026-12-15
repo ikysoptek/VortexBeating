@@ -1,5 +1,5 @@
 /**
- * NanzBeatles Project (C) 2026
+ * Vortex Music Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.ui.screens.settings
@@ -80,7 +80,7 @@ fun AiSettings(
     var openRouterApiKey by rememberPreference(OpenRouterApiKey, "")
     var openRouterBaseUrl by rememberPreference(OpenRouterBaseUrlKey, "https://openrouter.ai/api/v1/chat/completions")
     var openRouterModel by rememberPreference(OpenRouterModelKey, "mistralai/mistral-small-3.1-24b-instruct:free")
-    var autoTranslateLyrics by rememberPreference(AutoTranslateLyricsKey, false)
+    var autoTranslateLyrics by rememberPreference(AutoTranslateLyricsKey, true)
     var autoTranslateLyricsMismatch by rememberPreference(AutoTranslateLyricsMismatchKey, false)
     var translateLanguage by rememberPreference(TranslateLanguageKey, "id")
     var translateMode by rememberPreference(TranslateModeKey, "Literal")
@@ -167,16 +167,22 @@ fun AiSettings(
                 lyricsTranslationProvider = it
                 showTranslationProviderDialog = false
             },
-            title = "Penyedia Terjemahan Lirik",
+            title = com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Lyrics Translation Provider", "Penyedia Terjemahan Lirik"),
             current = lyricsTranslationProvider,
             values = translationProviders,
             valueText = { provider ->
                 when (provider) {
-                    "Auto" -> "Otomatis (Multi-Provider Fallback - Rekomendasi)"
+                    "Auto" -> com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                        "Automatic (Multi-Provider Fallback - Recommended)",
+                        "Otomatis (Multi-Provider Fallback - Rekomendasi)"
+                    )
                     "Google" -> "Google Translate (translate.googleapis.com)"
                     "Google (Clients5)" -> "Google Translate (Mirror clients5)"
                     "MyMemory" -> "MyMemory Translate API"
-                    "AI Kustom" -> "Model AI Kustom (OpenRouter / LLM)"
+                    "AI Kustom" -> com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                        "Custom AI Model (OpenRouter / LLM)",
+                        "Model AI Kustom (OpenRouter / LLM)"
+                    )
                     else -> provider
                 }
             }
@@ -205,7 +211,7 @@ fun AiSettings(
             title = stringResource(R.string.ai_provider),
             current = aiProvider,
             values = aiProviders.keys.toList(),
-            valueText = { if (it == "Custom") "Kustom" else it }
+            valueText = { if (it == "Custom") com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Custom", "Kustom") else it }
         )
     }
 
@@ -286,7 +292,7 @@ fun AiSettings(
             current = if (openRouterModel in commonModels) openRouterModel else "custom_input",
             values = commonModels + "custom_input",
             valueText = { 
-                if (it == "custom_input") "Kustom" else it
+                if (it == "custom_input") com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Custom", "Kustom") else it
             }
         )
     }
@@ -322,19 +328,25 @@ fun AiSettings(
             )
         )
             Material3SettingsGroup(
-                title = "Penyedia Terjemahan Lirik",
+                title = com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Lyrics Translation Provider", "Penyedia Terjemahan Lirik"),
                 items = listOf(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.language),
-                        title = { Text("Penyedia Terjemahan Lirik") },
+                        title = { Text(com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Lyrics Translation Provider", "Penyedia Terjemahan Lirik")) },
                         description = {
                             Text(
                                 when (lyricsTranslationProvider) {
-                                    "Auto" -> "Otomatis (Multi-Provider Fallback - Rekomendasi)"
+                                    "Auto" -> com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                        "Automatic (Multi-Provider Fallback - Recommended)",
+                                        "Otomatis (Multi-Provider Fallback - Rekomendasi)"
+                                    )
                                     "Google" -> "Google Translate (translate.googleapis.com)"
                                     "Google (Clients5)" -> "Google Translate (Mirror clients5)"
                                     "MyMemory" -> "MyMemory Translate API"
-                                    "AI Kustom" -> "Model AI Kustom (OpenRouter / LLM)"
+                                    "AI Kustom" -> com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                        "Custom AI Model (OpenRouter / LLM)",
+                                        "Model AI Kustom (OpenRouter / LLM)"
+                                    )
                                     else -> lyricsTranslationProvider
                                 }
                             )
@@ -352,7 +364,12 @@ fun AiSettings(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.explore_outlined),
                         title = { Text(stringResource(R.string.ai_provider)) },
-                        description = { Text(if (aiProvider == "Custom") "Kustom" else aiProvider) },
+                        description = {
+                            Text(
+                                if (aiProvider == "Custom") com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Custom", "Kustom")
+                                else aiProvider
+                            )
+                        },
                         onClick = { showProviderDialog = true }
                     ),
                     if (aiProvider == "Custom") {
@@ -375,13 +392,26 @@ fun AiSettings(
                 items = listOfNotNull(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.key),
-                        title = { Text("Mode API & API Key AI (Opsional)") },
+                        title = {
+                            Text(
+                                com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                    "API Mode & AI API Key (Optional)",
+                                    "Mode API & API Key AI (Opsional)"
+                                )
+                            )
+                        },
                         description = { 
                             Text(
                                 if (openRouterApiKey.isNotEmpty()) 
-                                    "API Key AI Kustom Aktif (${"•".repeat(minOf(openRouterApiKey.length, 8))})"
+                                    com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                        "Custom AI API Key Active (${"•".repeat(minOf(openRouterApiKey.length, 8))})",
+                                        "API Key AI Kustom Aktif (${"•".repeat(minOf(openRouterApiKey.length, 8))})"
+                                    )
                                 else 
-                                    "Default: Menggunakan API Terjemahan Bawaan (Gratis tanpa API Key). Ketuk jika ingin memakai API Key AI sendiri."
+                                    com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                        "Default: Uses built-in translation API (Free, no API key required). Tap to use your own AI API key.",
+                                        "Default: Menggunakan API Terjemahan Bawaan (Gratis tanpa API Key). Ketuk jika ingin memakai API Key AI sendiri."
+                                    )
                             )
                         },
                         onClick = { showApiKeyDialog = true }
@@ -389,8 +419,22 @@ fun AiSettings(
                     if (openRouterApiKey.isNotEmpty()) {
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.cached),
-                            title = { Text("Kembalikan ke API Terjemahan Default") },
-                            description = { Text("Hapus API Key kustom dan gunakan API terjemahan bawaan otomatis") },
+                            title = {
+                                Text(
+                                    com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                        "Reset to Default Translation API",
+                                        "Kembalikan ke API Terjemahan Default"
+                                    )
+                                )
+                            },
+                            description = {
+                                Text(
+                                    com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                        "Remove custom API key and use the built-in automatic translation API",
+                                        "Hapus API Key kustom dan gunakan API terjemahan bawaan otomatis"
+                                    )
+                                )
+                            },
                             onClick = { openRouterApiKey = "" }
                         )
                     } else null,

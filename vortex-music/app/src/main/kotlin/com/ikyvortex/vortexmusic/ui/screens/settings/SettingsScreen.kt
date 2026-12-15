@@ -1,9 +1,11 @@
 /**
- * Vortex Music Corporation (VMC) Project (C) 2026
+ * Vortex Music Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.ui.screens.settings
 
+import kotlinx.coroutines.launch
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -11,7 +13,6 @@ import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -58,7 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -66,41 +66,42 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
-import com.ikyvortex.innertube.YouTube
-import com.ikyvortex.innertube.utils.parseCookieString
+import com.ikyvortex.vortexmusic.BuildConfig
 import com.ikyvortex.vortexmusic.LocalPlayerAwareWindowInsets
 import com.ikyvortex.vortexmusic.R
 import com.ikyvortex.vortexmusic.constants.AccountChannelHandleKey
 import com.ikyvortex.vortexmusic.constants.AccountEmailKey
 import com.ikyvortex.vortexmusic.constants.AccountNameKey
-import com.ikyvortex.vortexmusic.constants.AppLanguageKey
 import com.ikyvortex.vortexmusic.constants.DataSyncIdKey
 import com.ikyvortex.vortexmusic.constants.InnerTubeCookieKey
-import com.ikyvortex.vortexmusic.constants.LockscreenLyricsEnabledKey
 import com.ikyvortex.vortexmusic.constants.NewReleaseNotificationsEnabledKey
 import com.ikyvortex.vortexmusic.constants.UseLoginForBrowse
 import com.ikyvortex.vortexmusic.constants.VisitorDataKey
 import com.ikyvortex.vortexmusic.constants.YtmSyncKey
 import com.ikyvortex.vortexmusic.notifications.NewReleaseNotificationScheduler
-import com.ikyvortex.vortexmusic.service.LockscreenLyricsBridge
-import com.ikyvortex.vortexmusic.ui.component.AppLanguageDialog
 import com.ikyvortex.vortexmusic.ui.component.IconButton
 import com.ikyvortex.vortexmusic.ui.component.InfoLabel
 import com.ikyvortex.vortexmusic.ui.component.Material3SettingsGroup
 import com.ikyvortex.vortexmusic.ui.component.Material3SettingsItem
 import com.ikyvortex.vortexmusic.ui.component.TextFieldDialog
 import com.ikyvortex.vortexmusic.ui.utils.backToMain
-import com.ikyvortex.vortexmusic.utils.AppLanguage
-import com.ikyvortex.vortexmusic.utils.AppLanguageManager
+import com.ikyvortex.vortexmusic.utils.Updater
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import com.ikyvortex.vortexmusic.viewmodels.AccountSettingsViewModel
 import com.ikyvortex.vortexmusic.viewmodels.HomeViewModel
+import androidx.compose.ui.platform.testTag
+import com.ikyvortex.vortexmusic.constants.AppLanguageKey
+import com.ikyvortex.vortexmusic.constants.SYSTEM_DEFAULT
+import com.ikyvortex.vortexmusic.ui.component.AppLanguageDialog
+import com.ikyvortex.vortexmusic.ui.component.appLanguageDisplayName
+import com.ikyvortex.vortexmusic.utils.AppLocaleManager
+import com.ikyvortex.innertube.YouTube
+import com.ikyvortex.innertube.utils.parseCookieString
 
 enum class SettingsTab(
     @StringRes val titleRes: Int,
@@ -132,8 +133,8 @@ fun SettingsScreen(
     val (visitorData, onVisitorDataChange) = rememberPreference(VisitorDataKey, "")
     val (dataSyncId, onDataSyncIdChange) = rememberPreference(DataSyncIdKey, "")
 
-    val isLoggedIn = remember(innerTubeCookie, accountEmail) {
-        accountEmail.isNotBlank() || "SAPISID" in parseCookieString(innerTubeCookie)
+    val isLoggedIn = remember(innerTubeCookie) {
+        "SAPISID" in parseCookieString(innerTubeCookie)
     }
     val (useLoginForBrowse, onUseLoginForBrowseChange) = rememberPreference(UseLoginForBrowse, true)
     val (ytmSync, onYtmSyncChange) = rememberPreference(YtmSyncKey, true)
@@ -149,22 +150,39 @@ fun SettingsScreen(
     var selectedTab by rememberSaveable { mutableStateOf(SettingsTab.ALL) }
     val contentScrollState = rememberScrollState()
 
+    val (appLanguage, onAppLanguageChange) = rememberPreference(AppLanguageKey, SYSTEM_DEFAULT)
+    var showAppLanguageDialog by rememberSaveable { mutableStateOf(false) }
+
     LaunchedEffect(selectedTab) {
         contentScrollState.scrollTo(0)
+    }
+
+    if (showAppLanguageDialog) {
+        AppLanguageDialog(
+            currentLanguage = com.ikyvortex.vortexmusic.utils.AppLanguage.fromCode(
+                AppLocaleManager.resolveEffectiveLanguageCode(appLanguage)
+            ),
+            onDismiss = { showAppLanguageDialog = false },
+            onSelect = { selected ->
+                showAppLanguageDialog = false
+                com.ikyvortex.vortexmusic.utils.AppLanguageManager.changeLanguage(
+                    context = context,
+                    language = selected,
+                    onPersistDataStore = onAppLanguageChange,
+                )
+            }
+        )
     }
 
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
             title = { Text(stringResource(R.string.action_logout)) },
-            text = { Text(stringResource(R.string.logout_confirm_message)) },
+            text = { Text(stringResource(R.string.settings_ytm_logout_msg)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showLogoutDialog = false
-                        onAccountEmailChange("")
-                        onAccountNameChange("")
-                        onAccountChannelHandleChange("")
                         accountSettingsViewModel.logoutAndClearSyncedContent(context, onInnerTubeCookieChange)
                     }
                 ) {
@@ -173,7 +191,7 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showLogoutDialog = false }) {
-                    Text(stringResource(R.string.cancel))
+                    Text(stringResource(android.R.string.cancel))
                 }
             }
         )
@@ -246,6 +264,7 @@ fun SettingsScreen(
             }
         )
 
+        // Horizontal navigation tabs
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -284,6 +303,7 @@ fun SettingsScreen(
             }
         }
 
+        // Scrollable settings items
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -298,8 +318,10 @@ fun SettingsScreen(
                     GeneralSettingsContent(
                         navController = navController,
                         context = context,
+                        appLanguage = appLanguage,
+                        onShowAppLanguageDialog = { showAppLanguageDialog = true },
                         isLoggedIn = isLoggedIn,
-                        accountName = accountName.ifEmpty { accountNamePref },
+                        accountName = accountName,
                         accountImageUrl = accountImageUrl,
                         accountEmail = accountEmail,
                         accountChannelHandle = accountChannelHandle,
@@ -310,7 +332,7 @@ fun SettingsScreen(
                         newReleaseNotifications = newReleaseNotifications,
                         onNewReleaseNotificationsChange = onNewReleaseNotificationsChange,
                         onShowTokenEditor = { showTokenEditor = true },
-                        onShowLogoutDialog = { showLogoutDialog = true }
+                        onShowLogoutDialog = { showLogoutDialog = true },
                     )
                 }
 
@@ -331,7 +353,8 @@ fun SettingsScreen(
                         navController = navController,
                         context = context,
                         uriHandler = uriHandler,
-                        isAndroid12OrLater = isAndroid12OrLater
+                        isAndroid12OrLater = isAndroid12OrLater,
+                        latestVersionName = latestVersionName
                     )
                 }
 
@@ -339,8 +362,10 @@ fun SettingsScreen(
                     GeneralSettingsContent(
                         navController = navController,
                         context = context,
+                        appLanguage = appLanguage,
+                        onShowAppLanguageDialog = { showAppLanguageDialog = true },
                         isLoggedIn = isLoggedIn,
-                        accountName = accountName.ifEmpty { accountNamePref },
+                        accountName = accountName,
                         accountImageUrl = accountImageUrl,
                         accountEmail = accountEmail,
                         accountChannelHandle = accountChannelHandle,
@@ -351,7 +376,7 @@ fun SettingsScreen(
                         newReleaseNotifications = newReleaseNotifications,
                         onNewReleaseNotificationsChange = onNewReleaseNotificationsChange,
                         onShowTokenEditor = { showTokenEditor = true },
-                        onShowLogoutDialog = { showLogoutDialog = true }
+                        onShowLogoutDialog = { showLogoutDialog = true },
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -372,7 +397,8 @@ fun SettingsScreen(
                         navController = navController,
                         context = context,
                         uriHandler = uriHandler,
-                        isAndroid12OrLater = isAndroid12OrLater
+                        isAndroid12OrLater = isAndroid12OrLater,
+                        latestVersionName = latestVersionName
                     )
                 }
             }
@@ -382,31 +408,12 @@ fun SettingsScreen(
     }
 }
 
-private fun toggleLockscreenLyricsWithPermissionCheck(
-    context: android.content.Context,
-    enable: Boolean,
-    onLockscreenLyricsChange: (Boolean) -> Unit,
-) {
-    onLockscreenLyricsChange(enable)
-    if (enable && !LockscreenLyricsBridge.isAccessibilityServiceEnabled(context)) {
-        Toast.makeText(
-            context,
-            context.getString(R.string.lockscreen_lyrics_enable_accessibility_toast),
-            Toast.LENGTH_LONG
-        ).show()
-        runCatching {
-            val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        }
-    }
-}
-
 @Composable
 private fun GeneralSettingsContent(
     navController: NavController,
     context: android.content.Context,
+    appLanguage: String,
+    onShowAppLanguageDialog: () -> Unit,
     isLoggedIn: Boolean,
     accountName: String,
     accountImageUrl: String?,
@@ -421,153 +428,214 @@ private fun GeneralSettingsContent(
     onShowTokenEditor: () -> Unit,
     onShowLogoutDialog: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    // 0A. Theme & Logo Color Customization Quick Card (Visible immediately on Settings opening)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .testTag("theme_and_logo_quick_setting")
+            .clickable { navController.navigate("settings/appearance/theme") },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f)
+        )
     ) {
-        Card(
-            modifier = Modifier
-                .weight(1.35f)
-                .clip(RoundedCornerShape(20.dp))
-                .clickable {
-                    if (isLoggedIn) navController.navigate("account")
-                    else navController.navigate("login")
-                },
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-            )
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
+            com.ikyvortex.vortexmusic.ui.component.VortexGlassLogoBadge(badgeSize = 44.dp, cornerRadius = 14.dp)
+
+            Spacer(Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = AppLocaleManager.localized(
+                        "Theme & Logo Color Customization",
+                        "Kostumisasi Warna Tema & Logo"
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = AppLocaleManager.localized(
+                        "Pick theme seed color, custom Antidop logo color, HSV/Hex & auto WCAG contrast",
+                        "Pilih warna dasar tema, warna logo Antidop terpisah, HSV/Hex & kontras teks otomatis"
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            Button(
+                onClick = { navController.navigate("settings/appearance/theme") },
+                shape = RoundedCornerShape(12.dp)
             ) {
-                if (isLoggedIn && accountImageUrl != null) {
-                    AsyncImage(
-                        model = accountImageUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(if (isLoggedIn) R.drawable.account else R.drawable.login),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-
-                Spacer(Modifier.width(10.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isLoggedIn) accountName.ifEmpty { stringResource(R.string.account) } else stringResource(R.string.login),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val subtitle = when {
-                        isLoggedIn && accountEmail.isNotEmpty() -> accountEmail
-                        isLoggedIn && accountChannelHandle.isNotEmpty() -> accountChannelHandle
-                        isLoggedIn -> stringResource(R.string.account_active)
-                        else -> stringResource(R.string.sign_in_account)
-                    }
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = AppLocaleManager.localized("Customize", "Atur Warna"),
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
+    }
 
-        Card(
-            modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(20.dp))
-                .clickable { navController.navigate("settings/about") },
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-            )
+    Spacer(modifier = Modifier.height(12.dp))
+
+    // 0B. App Language Quick Card
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .testTag("app_language_setting")
+            .clickable { onShowAppLanguageDialog() },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
             ) {
+                Icon(
+                    painter = painterResource(R.drawable.language),
+                    contentDescription = stringResource(R.string.app_language),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.app_language),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = appLanguageDisplayName(appLanguage),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            OutlinedButton(
+                onClick = onShowAppLanguageDialog,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.select),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    // 1. YouTube Music Account Card
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable {
+                if (isLoggedIn) navController.navigate("account")
+                else navController.navigate("login")
+            },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isLoggedIn && accountImageUrl != null) {
                 AsyncImage(
-                    model = "https://files.catbox.moe/21bgwe.jpg",
-                    contentDescription = "Developer",
+                    model = accountImageUrl,
+                    contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    placeholder = painterResource(R.drawable.account),
-                    error = painterResource(R.drawable.account),
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .border(1.5.dp, Color.White.copy(alpha = 0.6f), CircleShape)
                 )
-
-                Spacer(Modifier.width(10.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.developer),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(com.ikyvortex.vortexmusic.ui.component.YtMusicBrandRed.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(if (isLoggedIn) R.drawable.account else R.drawable.login),
+                        contentDescription = null,
+                        tint = com.ikyvortex.vortexmusic.ui.component.YtMusicBrandRed,
+                        modifier = Modifier.size(22.dp)
                     )
-                    Text(
-                        text = "ɪᴋʏ ᴠᴏʀᴛᴇx",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                }
+            }
+
+            Spacer(Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isLoggedIn) accountName.ifEmpty { "YouTube Music" } else stringResource(R.string.settings_login_ytm),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                val subtitle = when {
+                    isLoggedIn && accountEmail.isNotEmpty() -> "YouTube Music • $accountEmail"
+                    isLoggedIn && accountChannelHandle.isNotEmpty() -> "YouTube Music • $accountChannelHandle"
+                    isLoggedIn -> stringResource(R.string.settings_connected_ytm)
+                    else -> stringResource(R.string.settings_login_ytm_desc)
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (isLoggedIn) {
+                OutlinedButton(
+                    onClick = onShowLogoutDialog,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(stringResource(R.string.action_logout))
+                }
+            } else {
+                Button(
+                    onClick = { navController.navigate("login") },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(stringResource(R.string.login))
                 }
             }
         }
     }
 
-    if (isLoggedIn) {
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = onShowLogoutDialog,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Text(stringResource(R.string.action_logout))
-        }
-    }
-
-    Spacer(modifier = Modifier.height(10.dp))
+    Spacer(modifier = Modifier.height(12.dp))
 
     var showDynamicIslandDialog by rememberSaveable { mutableStateOf(false) }
-    var showAppLanguageDialog by rememberSaveable { mutableStateOf(false) }
-    val (appLanguageCode, onAppLanguageCodeChange) = rememberPreference(
-        key = AppLanguageKey,
-        defaultValue = AppLanguage.DEFAULT.code,
-    )
-    val currentAppLanguage = remember(appLanguageCode) {
-        AppLanguage.fromCode(appLanguageCode)
-    }
     val (dynamicIslandEnabled, _) = rememberPreference(
         com.ikyvortex.vortexmusic.constants.DynamicIslandEnabledKey,
         defaultValue = false
@@ -576,10 +644,6 @@ private fun GeneralSettingsContent(
         com.ikyvortex.vortexmusic.constants.DynamicIslandModeKey,
         defaultValue = com.ikyvortex.vortexmusic.constants.DynamicIslandMode.KECIL
     )
-    val (lockscreenLyricsEnabled, onLockscreenLyricsChange) = rememberPreference(
-        LockscreenLyricsEnabledKey,
-        defaultValue = false
-    )
 
     if (showDynamicIslandDialog) {
         com.ikyvortex.vortexmusic.ui.component.DynamicIslandSettingsDialog(
@@ -587,48 +651,16 @@ private fun GeneralSettingsContent(
         )
     }
 
-    if (showAppLanguageDialog) {
-        AppLanguageDialog(
-            currentLanguage = currentAppLanguage,
-            onSelect = { selectedLanguage ->
-                showAppLanguageDialog = false
-                if (selectedLanguage != currentAppLanguage) {
-                    AppLanguageManager.changeLanguage(
-                        context = context,
-                        language = selectedLanguage,
-                        onPersistDataStore = onAppLanguageCodeChange,
-                    )
-                }
-            },
-            onDismiss = { showAppLanguageDialog = false },
-        )
-    }
-
-    Material3SettingsGroup(
-        title = stringResource(R.string.app_language),
-        items = listOf(
-            Material3SettingsItem(
-                icon = painterResource(R.drawable.language),
-                title = { Text(stringResource(R.string.app_language)) },
-                description = {
-                    Text("${currentAppLanguage.nativeName} • ${stringResource(R.string.app_language_desc)}")
-                },
-                onClick = { showAppLanguageDialog = true }
-            )
-        )
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
-
+    // Dynamic Island Quick Feature Card (Visible immediately on Settings opening)
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable { showDynamicIslandDialog = true },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (dynamicIslandEnabled) {
-                Color(0xFF1DB954).copy(alpha = 0.16f)
+                androidx.compose.ui.graphics.Color(0xFF1DB954).copy(alpha = 0.16f)
             } else {
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
             }
@@ -642,36 +674,36 @@ private fun GeneralSettingsContent(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF1DB954).copy(alpha = 0.2f)),
+                    .background(androidx.compose.ui.graphics.Color(0xFF1DB954).copy(alpha = 0.2f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(R.drawable.equalizer),
                     contentDescription = null,
-                    tint = Color(0xFF1DB954),
+                    tint = androidx.compose.ui.graphics.Color(0xFF1DB954),
                     modifier = Modifier.size(22.dp)
                 )
             }
 
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Dynamic Island",
+                    text = "Spotify Dynamic Island",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 val modeName = when (dynamicIslandMode) {
-                    com.ikyvortex.vortexmusic.constants.DynamicIslandMode.BOLA -> stringResource(R.string.dynamic_island_mode_ball)
-                    com.ikyvortex.vortexmusic.constants.DynamicIslandMode.KECIL -> stringResource(R.string.dynamic_island_mode_small)
-                    com.ikyvortex.vortexmusic.constants.DynamicIslandMode.SEDANG -> stringResource(R.string.dynamic_island_mode_medium)
+                    com.ikyvortex.vortexmusic.constants.DynamicIslandMode.BOLA -> stringResource(R.string.settings_dynamic_island_mode_ball)
+                    com.ikyvortex.vortexmusic.constants.DynamicIslandMode.KECIL -> stringResource(R.string.settings_dynamic_island_mode_small)
+                    com.ikyvortex.vortexmusic.constants.DynamicIslandMode.SEDANG -> stringResource(R.string.settings_dynamic_island_mode_medium)
                 }
                 Text(
                     text = if (dynamicIslandEnabled) {
-                        stringResource(R.string.dynamic_island_active_desc, modeName)
+                        stringResource(R.string.settings_dynamic_island_active_desc, modeName)
                     } else {
-                        stringResource(R.string.dynamic_island_inactive_desc)
+                        stringResource(R.string.settings_dynamic_island_inactive_desc)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -685,7 +717,7 @@ private fun GeneralSettingsContent(
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text(
-                    text = if (dynamicIslandEnabled) stringResource(R.string.action_configure) else stringResource(R.string.enable),
+                    text = if (dynamicIslandEnabled) stringResource(R.string.settings_action_configure) else stringResource(R.string.enable),
                     maxLines = 1,
                     softWrap = false
                 )
@@ -693,58 +725,9 @@ private fun GeneralSettingsContent(
         }
     }
 
-    Spacer(modifier = Modifier.height(10.dp))
+    Spacer(modifier = Modifier.height(16.dp))
 
-    val isServiceActive = LockscreenLyricsBridge.isAccessibilityServiceEnabled(context)
-
-    Material3SettingsGroup(
-        title = stringResource(R.string.lockscreen_section_title),
-        items = listOf(
-            Material3SettingsItem(
-                icon = painterResource(R.drawable.lyrics),
-                title = { Text(stringResource(R.string.lockscreen_lyrics_title)) },
-                description = {
-                    Text(
-                        when {
-                            lockscreenLyricsEnabled && isServiceActive -> stringResource(R.string.lockscreen_lyrics_active_desc)
-                            lockscreenLyricsEnabled && !isServiceActive -> stringResource(R.string.lockscreen_lyrics_permission_desc)
-                            else -> stringResource(R.string.lockscreen_lyrics_inactive_desc)
-                        }
-                    )
-                },
-                trailingContent = {
-                    Switch(
-                        checked = lockscreenLyricsEnabled,
-                        onCheckedChange = { enabled ->
-                            toggleLockscreenLyricsWithPermissionCheck(
-                                context = context,
-                                enable = enabled,
-                                onLockscreenLyricsChange = onLockscreenLyricsChange
-                            )
-                        }
-                    )
-                },
-                onClick = {
-                    if (lockscreenLyricsEnabled && !isServiceActive) {
-                        toggleLockscreenLyricsWithPermissionCheck(
-                            context = context,
-                            enable = true,
-                            onLockscreenLyricsChange = onLockscreenLyricsChange
-                        )
-                    } else {
-                        toggleLockscreenLyricsWithPermissionCheck(
-                            context = context,
-                            enable = !lockscreenLyricsEnabled,
-                            onLockscreenLyricsChange = onLockscreenLyricsChange
-                        )
-                    }
-                }
-            )
-        )
-    )
-
-    Spacer(modifier = Modifier.height(12.dp))
-
+    // Account Options
     Material3SettingsGroup(
         title = stringResource(R.string.account),
         items = buildList {
@@ -829,19 +812,20 @@ private fun GeneralSettingsContent(
 
     Spacer(modifier = Modifier.height(16.dp))
 
+    // Integrations
     Material3SettingsGroup(
         title = stringResource(R.string.integrations),
         items = listOf(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.discord),
                 title = { Text(stringResource(R.string.discord_integration)) },
-                description = { Text(stringResource(R.string.discord_integration_desc)) },
+                description = { Text(stringResource(R.string.settings_discord_desc)) },
                 onClick = { navController.navigate("settings/integrations/discord") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.music_note),
                 title = { Text(stringResource(R.string.lastfm_integration)) },
-                description = { Text(stringResource(R.string.lastfm_integration_desc)) },
+                description = { Text(stringResource(R.string.settings_lastfm_desc)) },
                 onClick = { navController.navigate("settings/integrations/lastfm") }
             ),
             Material3SettingsItem(
@@ -853,27 +837,19 @@ private fun GeneralSettingsContent(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.integration),
                 title = { Text(stringResource(R.string.integrations)) },
-                description = { Text(stringResource(R.string.integrations_manage_desc)) },
+                description = { Text(stringResource(R.string.settings_integrations_manage_desc)) },
                 onClick = { navController.navigate("settings/integrations") }
             )
         )
     )
+
 }
 
 @Composable
 private fun AppearanceSettingsContent(
     navController: NavController
 ) {
-    val context = LocalContext.current
     var showDynamicIslandDialog by rememberSaveable { mutableStateOf(false) }
-    var showAppLanguageDialog by rememberSaveable { mutableStateOf(false) }
-    val (appLanguageCode, onAppLanguageCodeChange) = rememberPreference(
-        key = AppLanguageKey,
-        defaultValue = AppLanguage.DEFAULT.code,
-    )
-    val currentAppLanguage = remember(appLanguageCode) {
-        AppLanguage.fromCode(appLanguageCode)
-    }
     val (dynamicIslandEnabled, _) = rememberPreference(
         com.ikyvortex.vortexmusic.constants.DynamicIslandEnabledKey,
         defaultValue = false
@@ -882,9 +858,15 @@ private fun AppearanceSettingsContent(
         com.ikyvortex.vortexmusic.constants.DynamicIslandModeKey,
         defaultValue = com.ikyvortex.vortexmusic.constants.DynamicIslandMode.KECIL
     )
-    val (lockscreenLyricsEnabled, onLockscreenLyricsChange) = rememberPreference(
-        LockscreenLyricsEnabledKey,
+
+    var showLockScreenDialog by rememberSaveable { mutableStateOf(false) }
+    val (lockScreenEnabled, _) = rememberPreference(
+        com.ikyvortex.vortexmusic.constants.LockScreenPlayerEnabledKey,
         defaultValue = false
+    )
+    val (canvasArtEnabled, onCanvasArtEnabledChange) = rememberPreference(
+        com.ikyvortex.vortexmusic.constants.CanvasArtEnabledKey,
+        defaultValue = true
     )
 
     if (showDynamicIslandDialog) {
@@ -893,120 +875,116 @@ private fun AppearanceSettingsContent(
         )
     }
 
-    if (showAppLanguageDialog) {
-        AppLanguageDialog(
-            currentLanguage = currentAppLanguage,
-            onSelect = { selectedLanguage ->
-                showAppLanguageDialog = false
-                if (selectedLanguage != currentAppLanguage) {
-                    AppLanguageManager.changeLanguage(
-                        context = context,
-                        language = selectedLanguage,
-                        onPersistDataStore = onAppLanguageCodeChange,
-                    )
-                }
-            },
-            onDismiss = { showAppLanguageDialog = false },
+    if (showLockScreenDialog) {
+        com.ikyvortex.vortexmusic.ui.component.LockScreenSettingsDialog(
+            onDismiss = { showLockScreenDialog = false }
         )
     }
-
-    Material3SettingsGroup(
-        title = stringResource(R.string.app_language),
-        items = listOf(
-            Material3SettingsItem(
-                icon = painterResource(R.drawable.language),
-                title = { Text(stringResource(R.string.app_language)) },
-                description = {
-                    Text("${currentAppLanguage.nativeName} • ${stringResource(R.string.app_language_desc)}")
-                },
-                onClick = { showAppLanguageDialog = true }
-            )
-        )
-    )
-
-    Spacer(modifier = Modifier.height(10.dp))
 
     Material3SettingsGroup(
         title = stringResource(R.string.settings_section_ui),
         items = listOf(
             Material3SettingsItem(
+                icon = painterResource(R.drawable.palette),
+                title = {
+                    Text(
+                        AppLocaleManager.localized(
+                            "Appearance & Colors (Theme & Logo)",
+                            "Tampilan & Warna (Tema & Logo)"
+                        ),
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                description = {
+                    Text(
+                        AppLocaleManager.localized(
+                            "Customize theme seed color, custom Antidop logo color, HSV/Hex & auto WCAG contrast",
+                            "Atur warna dasar tema, warna logo Antidop terpisah, HSV/Hex & kontras teks otomatis"
+                        )
+                    )
+                },
+                trailingContent = {
+                    com.ikyvortex.vortexmusic.ui.component.VortexGlassLogoBadge(badgeSize = 32.dp, cornerRadius = 10.dp)
+                },
+                onClick = { navController.navigate("settings/appearance/theme") }
+            ),
+            Material3SettingsItem(
+                icon = painterResource(R.drawable.slow_motion_video),
+                title = { Text("CanvasArt") },
+                description = {
+                    Text(
+                        if (canvasArtEnabled) {
+                            stringResource(R.string.settings_canvas_art_active_desc)
+                        } else {
+                            stringResource(R.string.settings_canvas_art_inactive_desc)
+                        }
+                    )
+                },
+                trailingContent = {
+                    Switch(
+                        checked = canvasArtEnabled,
+                        onCheckedChange = onCanvasArtEnabledChange
+                    )
+                },
+                onClick = { onCanvasArtEnabledChange(!canvasArtEnabled) }
+            ),
+            Material3SettingsItem(
                 icon = painterResource(R.drawable.equalizer),
                 title = { Text("Dynamic Island") },
                 description = {
                     val modeLabel = when (dynamicIslandMode) {
-                        com.ikyvortex.vortexmusic.constants.DynamicIslandMode.BOLA -> stringResource(R.string.dynamic_island_mode_ball)
-                        com.ikyvortex.vortexmusic.constants.DynamicIslandMode.KECIL -> stringResource(R.string.dynamic_island_mode_small)
-                        com.ikyvortex.vortexmusic.constants.DynamicIslandMode.SEDANG -> stringResource(R.string.dynamic_island_mode_medium)
+                        com.ikyvortex.vortexmusic.constants.DynamicIslandMode.BOLA -> stringResource(R.string.settings_dynamic_island_mode_ball)
+                        com.ikyvortex.vortexmusic.constants.DynamicIslandMode.KECIL -> stringResource(R.string.settings_dynamic_island_mode_small)
+                        com.ikyvortex.vortexmusic.constants.DynamicIslandMode.SEDANG -> stringResource(R.string.settings_dynamic_island_mode_medium)
                     }
                     Text(
                         if (dynamicIslandEnabled) {
-                            stringResource(R.string.dynamic_island_active_desc, modeLabel)
+                            stringResource(R.string.settings_dynamic_island_active_desc, modeLabel)
                         } else {
-                            stringResource(R.string.dynamic_island_inactive_detail_desc)
+                            stringResource(R.string.settings_dynamic_island_inactive_full_desc)
                         }
                     )
                 },
                 onClick = { showDynamicIslandDialog = true }
             ),
             Material3SettingsItem(
-                icon = painterResource(R.drawable.equalizer),
-                title = { Text("Atur Letak, Ukuran & Widget Island") },
-                description = { Text("Geser posisi kapsul, pratinjau live, dan tambah widget layar utama") },
-                onClick = { navController.navigate("settings/island") }
-            ),
-            Material3SettingsItem(
-                icon = painterResource(R.drawable.lyrics),
-                title = { Text(stringResource(R.string.lockscreen_lyrics_title)) },
+                icon = painterResource(R.drawable.lock),
+                title = { Text(stringResource(R.string.settings_lockscreen_player)) },
                 description = {
                     Text(
-                        if (lockscreenLyricsEnabled) stringResource(R.string.lockscreen_lyrics_active_short)
-                        else stringResource(R.string.lockscreen_lyrics_inactive_short)
-                    )
-                },
-                trailingContent = {
-                    Switch(
-                        checked = lockscreenLyricsEnabled,
-                        onCheckedChange = { enabled ->
-                            toggleLockscreenLyricsWithPermissionCheck(
-                                context = context,
-                                enable = enabled,
-                                onLockscreenLyricsChange = onLockscreenLyricsChange
-                            )
+                        if (lockScreenEnabled) {
+                            stringResource(R.string.settings_lockscreen_active_desc)
+                        } else {
+                            stringResource(R.string.settings_lockscreen_inactive_desc)
                         }
                     )
                 },
-                onClick = {
-                    toggleLockscreenLyricsWithPermissionCheck(
-                        context = context,
-                        enable = !lockscreenLyricsEnabled,
-                        onLockscreenLyricsChange = onLockscreenLyricsChange
-                    )
-                }
+                onClick = { showLockScreenDialog = true }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.palette),
                 title = { Text(stringResource(R.string.appearance)) },
-                description = { Text(stringResource(R.string.appearance_settings_desc)) },
+                description = { Text(stringResource(R.string.settings_appearance_desc)) },
                 onClick = { navController.navigate("settings/appearance") }
             ),
             Material3SettingsItem(
-                icon = painterResource(R.drawable.palette),
-                title = { Text(stringResource(R.string.theme)) },
-                description = { Text(stringResource(R.string.theme_desc)) },
-                onClick = { navController.navigate("settings/appearance/theme") }
+                icon = painterResource(R.drawable.speed),
+                title = { Text("Performa & Efek Visual") },
+                description = { Text("Mode performa, grafik 9 efek pegas, dan tes ponsel 3 detik") },
+                onClick = { navController.navigate("settings/performance") }
             ),
             Material3SettingsItem(
-                icon = painterResource(R.drawable.palette),
-                title = { Text("Theme Logo") },
-                description = { Text("Ubah gaya ikon aplikasi Vortex Music di beranda HP") },
-                onClick = { navController.navigate("settings/logo_theme") }
+                icon = painterResource(R.drawable.lyrics),
+                title = { Text("Gaya Lirik") },
+                description = { Text("Pratinjau live, susunan, ukuran huruf, dan perilaku lirik") },
+                onClick = { navController.navigate("settings/lyrics_style") }
             ),
-                        Material3SettingsItem(
-                            icon = painterResource(R.drawable.speed),
-                            title = { Text("Performa & Efek Visual") },
-                            description = { Text("Mode performa, grafik 9 efek, dan tes ponsel") },
-                            onClick = { navController.navigate("settings/performance") }
-                        ),
+            Material3SettingsItem(
+                icon = painterResource(R.drawable.equalizer),
+                title = { Text("Atur Letak, Ukuran & Widget Island") },
+                description = { Text("Geser posisi kapsul Dynamic Island & tambah widget layar utama") },
+                onClick = { navController.navigate("settings/island") }
+            ),
         )
     )
 }
@@ -1037,15 +1015,9 @@ private fun PlayerContentSettingsContent(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.play),
                 title = { Text(stringResource(R.string.player_and_audio)) },
-                description = { Text(stringResource(R.string.player_audio_settings_desc)) },
+                description = { Text(stringResource(R.string.settings_player_desc)) },
                 onClick = { navController.navigate("settings/player") }
             ),
-                        Material3SettingsItem(
-                            icon = painterResource(R.drawable.lyrics),
-                            title = { Text("Gaya Lirik") },
-                            description = { Text("Pratinjau live, susunan, ukuran, dan perilaku lirik") },
-                            onClick = { navController.navigate("settings/lyrics_style") }
-                        ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.linear_scale),
                 title = { Text(stringResource(R.string.crossfade)) },
@@ -1053,7 +1025,7 @@ private fun PlayerContentSettingsContent(
                     Text(
                         if (crossfadeEnabled) {
                             stringResource(
-                                R.string.crossfade_active_desc,
+                                R.string.settings_crossfade_active_prefix,
                                 crossfadeDuration.toInt(),
                                 stringResource(R.string.crossfade_desc)
                             )
@@ -1067,13 +1039,13 @@ private fun PlayerContentSettingsContent(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.language),
                 title = { Text(stringResource(R.string.content)) },
-                description = { Text(stringResource(R.string.content_settings_desc)) },
+                description = { Text(stringResource(R.string.settings_content_desc)) },
                 onClick = { navController.navigate("settings/content") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.translate),
                 title = { Text(stringResource(R.string.ai_lyrics_translation)) },
-                description = { Text(stringResource(R.string.ai_lyrics_settings_desc)) },
+                description = { Text(stringResource(R.string.settings_ai_lyrics_desc)) },
                 onClick = { navController.navigate("settings/ai") }
             )
         )
@@ -1090,19 +1062,19 @@ private fun PrivacyStorageSettingsContent(
             Material3SettingsItem(
                 icon = painterResource(R.drawable.security),
                 title = { Text(stringResource(R.string.privacy)) },
-                description = { Text(stringResource(R.string.privacy_settings_desc)) },
+                description = { Text(stringResource(R.string.settings_privacy_desc)) },
                 onClick = { navController.navigate("settings/privacy") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.storage),
                 title = { Text(stringResource(R.string.storage)) },
-                description = { Text(stringResource(R.string.storage_settings_desc)) },
+                description = { Text(stringResource(R.string.settings_storage_desc)) },
                 onClick = { navController.navigate("settings/storage") }
             ),
             Material3SettingsItem(
                 icon = painterResource(R.drawable.restore),
                 title = { Text(stringResource(R.string.backup_restore)) },
-                description = { Text(stringResource(R.string.backup_restore_settings_desc)) },
+                description = { Text(stringResource(R.string.settings_backup_restore_desc)) },
                 onClick = { navController.navigate("settings/backup_restore") }
             )
         )
@@ -1115,7 +1087,9 @@ private fun SystemSettingsContent(
     context: android.content.Context,
     uriHandler: androidx.compose.ui.platform.UriHandler,
     isAndroid12OrLater: Boolean,
+    latestVersionName: String
 ) {
+    val cachedUpdate = remember(latestVersionName) { Updater.getCachedUpdateInfo() }
     Material3SettingsGroup(
         title = stringResource(R.string.settings_section_system),
         items = buildList {
@@ -1124,7 +1098,7 @@ private fun SystemSettingsContent(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.link),
                         title = { Text(stringResource(R.string.default_links)) },
-                        description = { Text(stringResource(R.string.default_links_desc)) },
+                        description = { Text(stringResource(R.string.settings_default_links_desc)) },
                         onClick = {
                             try {
                                 val intent = Intent(
@@ -1148,15 +1122,62 @@ private fun SystemSettingsContent(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.update),
                     title = { Text(stringResource(R.string.updater)) },
-                    description = { Text(stringResource(R.string.updater_settings_desc)) },
+                    description = { Text(stringResource(R.string.settings_updater_desc)) },
                     onClick = { navController.navigate("settings/updater") }
+                )
+            )
+            if (cachedUpdate != null && Updater.isUpdateAvailable(cachedUpdate, Updater.getInstalledVersionCode(context))) {
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.update),
+                        title = {
+                            Text(
+                                text = stringResource(R.string.new_version_available),
+                            )
+                        },
+                        description = {
+                            Text(
+                                text = cachedUpdate.versionName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        showBadge = true,
+                        onClick = {
+                            if (cachedUpdate.hasValidDownloadUrl) {
+                                Updater.openUpdateUrl(context, cachedUpdate.url)
+                            } else {
+                                navController.navigate("settings/updater")
+                            }
+                        }
+                    )
+                )
+            }
+            add(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.whatsapp),
+                    title = { Text(stringResource(R.string.settings_whatsapp_channel_title)) },
+                    description = { Text(stringResource(R.string.settings_whatsapp_channel_desc)) },
+                    onClick = { uriHandler.openUri("https://chat.whatsapp.com/Bcw1p69U9MU1IHofPbQhRm?s=cl&p=a&iam=2") }
                 )
             )
             add(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.info),
-                    title = { Text(stringResource(R.string.developer_and_about)) },
-                    description = { Text(stringResource(R.string.developer_and_about_desc)) },
+                    title = {
+                        Text(
+                            text = AppLocaleManager.localized("About Developer", "Tentang Developer"),
+                            modifier = Modifier.testTag("settings_system_about_developer")
+                        )
+                    },
+                    description = {
+                        Text(
+                            AppLocaleManager.localized(
+                                "ɪᴋʏ ᴠᴏʀᴛᴇx | 技術者 | Vortex Music",
+                                "ɪᴋʏ ᴠᴏʀᴛᴇx | 技術者 | Vortex Music"
+                            )
+                        )
+                    },
                     onClick = { navController.navigate("settings/about") }
                 )
             )

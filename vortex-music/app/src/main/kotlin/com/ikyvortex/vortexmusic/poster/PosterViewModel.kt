@@ -1,5 +1,5 @@
 /**
- * Vortex Music Corporation (VMC) Project (C) 2026
+ * NanzAntidop Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.poster
@@ -8,6 +8,16 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.media.MediaMetadataRetriever
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.segmentation.Segmentation
+import com.google.mlkit.vision.segmentation.SegmentationMask
+import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
+import java.nio.ByteOrder
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.math.min
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -24,41 +34,13 @@ import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
-import androidx.datastore.preferences.core.edit
-import androidx.media3.datasource.cache.SimpleCache
 import com.ikyvortex.innertube.YouTube
-import com.ikyvortex.innertube.models.WatchEndpoint
 import com.ikyvortex.innertube.utils.completed
-import com.ikyvortex.vortexmusic.BuildConfig
-import com.ikyvortex.vortexmusic.constants.RemoveBgApiKey
 import com.ikyvortex.vortexmusic.db.MusicDatabase
-import com.ikyvortex.vortexmusic.db.entities.LyricsEntity
-import com.ikyvortex.vortexmusic.di.DownloadCache
-import com.ikyvortex.vortexmusic.di.PlayerCache
-import com.ikyvortex.vortexmusic.lyrics.BetterLyricsProvider
-import com.ikyvortex.vortexmusic.lyrics.KuGouLyricsProvider
-import com.ikyvortex.vortexmusic.lyrics.LrcLibLyricsProvider
-import com.ikyvortex.vortexmusic.lyrics.LyricsEntry
-import com.ikyvortex.vortexmusic.lyrics.LyricsHelper
-import com.ikyvortex.vortexmusic.lyrics.LyricsProvider
-import com.ikyvortex.vortexmusic.lyrics.LyricsUtils
-import com.ikyvortex.vortexmusic.lyrics.LyricsWithProvider
-import com.ikyvortex.vortexmusic.lyrics.MusixmatchLyricsProvider
-import com.ikyvortex.vortexmusic.lyrics.PaxsenixLyricsProvider
-import com.ikyvortex.vortexmusic.lyrics.RushLyricsProvider
-import com.ikyvortex.vortexmusic.lyrics.SimpMusicLyricsProvider
-import com.ikyvortex.vortexmusic.lyricvideo.LyricVideoShareUtils
-import com.ikyvortex.vortexmusic.models.MediaMetadata
-import com.ikyvortex.vortexmusic.utils.dataStore
-import com.ikyvortex.vortexmusic.utils.get
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,15 +49,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 sealed interface PosterSaveResult {
@@ -88,15 +67,10 @@ sealed interface PosterSaveResult {
 class PosterViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: MusicDatabase,
-    private val lyricsHelper: LyricsHelper,
-    @DownloadCache private val downloadCache: SimpleCache,
-    @PlayerCache private val playerCache: SimpleCache,
 ) : ViewModel() {
 
     // ------------------------------------------------------------------ navigasi wizard
     var step by mutableStateOf(PosterStep.MODE)
-        private set
-    var returnToEditorFromCutout by mutableStateOf(false)
         private set
 
     fun goTo(target: PosterStep) {
@@ -109,20 +83,10 @@ class PosterViewModel @Inject constructor(
             PosterStep.MODE -> return false
             PosterStep.SONGS -> PosterStep.MODE
             PosterStep.PHOTOS -> PosterStep.SONGS
-            PosterStep.CUTOUT -> if (returnToEditorFromCutout) {
-                returnToEditorFromCutout = false
-                PosterStep.EDITOR
-            } else {
-                PosterStep.PHOTOS
-            }
-            PosterStep.BACKGROUND -> {
-                if (readyPhotos.isNotEmpty() || photos.any { it.original != null }) {
-                    PosterStep.CUTOUT
-                } else {
-                    PosterStep.PHOTOS
-                }
-            }
-            PosterStep.EDITOR -> if (mode == PosterMode.PHOTO3D) PosterStep.SONGS else PosterStep.BACKGROUND
+            PosterStep.CUTOUT -> PosterStep.PHOTOS
+            PosterStep.BACKGROUND -> PosterStep.CUTOUT
+            PosterStep.EDITOR ->
+                if (mode == PosterMode.PHOTO3D) PosterStep.CUTOUT else PosterStep.BACKGROUND
         }
         step = prev
         return true
@@ -131,99 +95,22 @@ class PosterViewModel @Inject constructor(
     // ------------------------------------------------------------------ mode
     var mode by mutableStateOf(PosterMode.COLLAGE)
         private set
-    var outputFormat by mutableStateOf(PosterOutputFormat.PHOTO)
-        private set
-    val isFotoLiveMode: Boolean
-        get() = mode == PosterMode.PHOTO3D && outputFormat == PosterOutputFormat.FOTO_LIVE
-    val isVideoMode: Boolean
-        get() = mode == PosterMode.PHOTO3D && outputFormat == PosterOutputFormat.VIDEO
-
-    var mode2CardTheme by mutableStateOf(Mode2CardTheme.GLASSMORPHISM)
-    var fotoLiveAnimMode by mutableStateOf(FotoLiveAnimMode.WAVE)
-    /** Pengali kecepatan animasi Wave (0.3x – 2.5x, default 1.0x). */
-    var waveSpeed by mutableFloatStateOf(1.0f)
-    /** Pengali kecepatan animasi Flip 3D (0.4x – 2.5x, default 1.0x). */
-    var flipSpeed by mutableFloatStateOf(1.0f)
     var sparkle by mutableStateOf(true)
-    /** Efek pancaran cahaya (shine) khusus di kartu kaca (tidak menutupi gambar asli). */
-    var posterShine by mutableStateOf(true)
-    /** Animasi zoom-in & zoom-out sangat pelan pada background foto + karakter (aktif di Foto Live & Video). */
-    var bgBreathZoom by mutableStateOf(true)
-
-    // Pengaturan Video Poster (.MP4) — bebas rentang awal..akhir + pratinjau lirik sinkron + kualitas HD/FHD
-    var videoAudioSource by mutableStateOf(VideoAudioSource.SONG)
-    var videoAudioSong by mutableStateOf<PosterSong?>(null)
-    var videoAudioStartSec by mutableFloatStateOf(0f)
-    var videoAudioEndSec by mutableFloatStateOf(15f)
-    var manualVideoDurationSec by mutableIntStateOf(15)
-    val videoDurationSec: Int
-        get() = if (videoAudioSource == VideoAudioSource.SONG) {
-            (videoAudioEndSec - videoAudioStartSec).roundToInt().coerceIn(3, 300)
-        } else {
-            manualVideoDurationSec.coerceIn(3, 300)
-        }
-    var videoQuality by mutableStateOf(PosterVideoQuality.FHD_1080)
-
-    // Lirik sinkron / teks untuk pratinjau rentang klip lagu (mirip Video Lyrics)
-    var videoSongLyrics by mutableStateOf<List<LyricsEntry>>(emptyList())
-        private set
-    var videoSongLyricsSynced by mutableStateOf(false)
-        private set
-    var videoSongLyricsProvider by mutableStateOf<String?>(null)
-        private set
-    var videoSongLyricsLoading by mutableStateOf(false)
-        private set
-    private var loadedVideoLyricsSongId: String? = null
-    private var videoLyricsJob: Job? = null
 
     val minSongs: Int get() = if (mode == PosterMode.PHOTO3D) 1 else PosterMetrics.SONG_COUNT
     val hasMaxSongs: Boolean get() = mode != PosterMode.PHOTO3D
     val maxSongs: Int get() = if (mode == PosterMode.PHOTO3D) Int.MAX_VALUE else PosterMetrics.SONG_COUNT
     val maxPhotos: Int get() = if (mode == PosterMode.PHOTO3D) 1 else PosterMetrics.MAX_PHOTOS
 
-    /** Pilih mode & format output (Foto / Foto Live / Video). */
-    fun selectMode(
-        value: PosterMode,
-        output: PosterOutputFormat = PosterOutputFormat.PHOTO,
-        cardTheme: Mode2CardTheme = mode2CardTheme,
-        animMode: FotoLiveAnimMode = fotoLiveAnimMode,
-    ) {
-        val effectiveOutput = if (value == PosterMode.PHOTO3D) output else PosterOutputFormat.PHOTO
-        if (value == PosterMode.PHOTO3D) {
-            mode2CardTheme = cardTheme
-            if (effectiveOutput != PosterOutputFormat.PHOTO) {
-                fotoLiveAnimMode = animMode
-            }
-        }
-        val modeChanged = value != mode
-        mode = value
-        outputFormat = effectiveOutput
-        if (modeChanged) {
+    /** Pilih mode. Ganti mode = mulai dari awal supaya data dua mode tidak bercampur. */
+    fun selectMode(value: PosterMode) {
+        if (value != mode) {
+            mode = value
             selectedSongs.clear()
             cards = emptyList()
             photos.clear()
             currentPhoto = 0
             customMode2Bg = null
-            mode2BgChoice = Mode2BackgroundChoice.ORIGINAL_PHOTO
-            bgMode = BackgroundMode.SOLID
-            solidColor = SOLID_BG_PRESETS[0]
-            bgRaw.clear()
-            bgBlurred = emptyList()
-            bgCount = 0
-            videoAudioSong = null
-            videoAudioStartSec = 0f
-            videoAudioEndSec = 15f
-            manualVideoDurationSec = 15
-            videoAudioSource = VideoAudioSource.SONG
-            videoSongLyrics = emptyList()
-            videoSongLyricsSynced = false
-            videoSongLyricsProvider = null
-            videoSongLyricsLoading = false
-            loadedVideoLyricsSongId = null
-            videoLyricsJob?.cancel()
-            waveSpeed = 1.0f
-            flipSpeed = 1.0f
-            returnToEditorFromCutout = false
             elements = emptyList()
             selectedId = null
             undoStack.clear()
@@ -231,317 +118,32 @@ class PosterViewModel @Inject constructor(
             layoutSignature = ""
             historyVersion++
         }
-        // Mode 2 default menggunakan rasio & resolusi Asli Foto; Mode 1 default Poster
+        // Mode 2 default mengikuti rasio asli foto (dan bebas diganti ke resolusi/rasio apa pun); Mode 1 default ke Poster
         aspect = if (value == PosterMode.PHOTO3D) PosterAspect.ORIGINAL else PosterAspect.COLLAGE
         loadPlaylistSongsIfNeeded()
         step = PosterStep.SONGS
     }
 
-    /** Ubah format output Mode 2 langsung di dalam Editor (Foto / Foto Live / Video). */
-    fun changeOutputFormat(target: PosterOutputFormat) {
-        if (mode != PosterMode.PHOTO3D) return
-        outputFormat = target
-        if (target == PosterOutputFormat.VIDEO) {
-            if (videoAudioSong == null) {
-                val song = cards.firstOrNull()?.song ?: selectedSongs.firstOrNull()
-                if (song != null) selectVideoAudioSong(song)
-            } else {
-                loadLyricsForVideoSong(videoAudioSong)
-            }
-        }
-    }
-
-    fun selectVideoAudioSong(song: PosterSong) {
-        val changed = videoAudioSong?.id != song.id
-        videoAudioSong = song
-        videoAudioSource = VideoAudioSource.SONG
-        val songDur = song.durationSec.coerceAtLeast(3).toFloat()
-        if (changed) {
-            val prevDur = (videoAudioEndSec - videoAudioStartSec).coerceIn(3f, songDur.coerceAtMost(300f))
-            val targetDur = if (prevDur < 3f) minOf(15f, songDur) else prevDur
-            videoAudioStartSec = 0f
-            videoAudioEndSec = targetDur.coerceAtMost(songDur)
-        } else {
-            val s = videoAudioStartSec.coerceIn(0f, (songDur - 3f).coerceAtLeast(0f))
-            val e = videoAudioEndSec.coerceIn(s + 3f, songDur).coerceAtMost(s + 300f)
-            videoAudioStartSec = s
-            videoAudioEndSec = e
-        }
-        loadLyricsForVideoSong(song)
-    }
-
-    fun updateVideoClipRange(startSec: Float, endSec: Float) {
-        val songDur = (videoAudioSong?.durationSec ?: 180).coerceAtLeast(3).toFloat()
-        val s = startSec.coerceIn(0f, (songDur - 3f).coerceAtLeast(0f))
-        val e = endSec.coerceIn((s + 3f).coerceAtMost(songDur), minOf(songDur, s + 300f))
-        videoAudioStartSec = s
-        videoAudioEndSec = e
-    }
-
-    fun applyVideoDurationPreset(seconds: Int) {
-        if (videoAudioSource == VideoAudioSource.SONG) {
-            val songDur = (videoAudioSong?.durationSec ?: 180).coerceAtLeast(3).toFloat()
-            if (seconds <= 0) {
-                videoAudioStartSec = 0f
-                videoAudioEndSec = songDur.coerceAtMost(300f)
-            } else {
-                val dur = seconds.toFloat().coerceIn(3f, minOf(songDur, 300f))
-                val targetEnd = videoAudioStartSec + dur
-                if (targetEnd <= songDur) {
-                    videoAudioEndSec = targetEnd
-                } else {
-                    videoAudioStartSec = (songDur - dur).coerceAtLeast(0f)
-                    videoAudioEndSec = songDur
-                }
-            }
-        } else {
-            manualVideoDurationSec = if (seconds <= 0) 15 else seconds.coerceIn(3, 300)
-        }
-    }
-
-    fun updateVideoDurationSec(sec: Int) {
-        if (videoAudioSource == VideoAudioSource.SONG) {
-            applyVideoDurationPreset(sec)
-        } else {
-            manualVideoDurationSec = sec.coerceIn(3, 300)
-        }
-    }
-
-    fun loadLyricsForVideoSong(song: PosterSong?, force: Boolean = false) {
-        if (song == null) {
-            videoLyricsJob?.cancel()
-            videoSongLyrics = emptyList()
-            videoSongLyricsSynced = false
-            videoSongLyricsProvider = null
-            videoSongLyricsLoading = false
-            loadedVideoLyricsSongId = null
-            return
-        }
-        if (!force && song.id == loadedVideoLyricsSongId && (videoSongLyrics.isNotEmpty() || videoSongLyricsLoading)) {
-            return
-        }
-        videoLyricsJob?.cancel()
-        loadedVideoLyricsSongId = song.id
-        videoSongLyricsLoading = true
-        if (force || videoSongLyrics.isEmpty()) {
-            videoSongLyrics = emptyList()
-            videoSongLyricsSynced = false
-            videoSongLyricsProvider = null
-        }
-        videoLyricsJob = viewModelScope.launch {
-            val fetched = withContext(Dispatchers.IO) {
-                fetchBestLyricsForPosterSong(song, skipCache = force)
-            }
-            if (loadedVideoLyricsSongId == song.id) {
-                videoSongLyrics = fetched.entries
-                videoSongLyricsSynced = fetched.synced
-                videoSongLyricsProvider = fetched.provider
-                videoSongLyricsLoading = false
-            }
-        }
-    }
-
-    private data class PosterLyricsFetchResult(
-        val entries: List<LyricsEntry>,
-        val synced: Boolean,
-        val provider: String?,
-    )
-
-    private suspend fun fetchBestLyricsForPosterSong(
-        song: PosterSong,
-        skipCache: Boolean = false,
-    ): PosterLyricsFetchResult {
-        try {
-            val dbSong = runCatching { database.song(song.id).firstOrNull() }.getOrNull()
-            val actualDurSec = dbSong?.song?.duration?.takeIf { it > 0 } ?: song.durationSec.takeIf { it > 0 } ?: 200
-            val albumTitle = dbSong?.album?.title ?: dbSong?.song?.albumName
-
-            // 1. Cek cache DB terlebih dulu (lewati saat pengguna ketuk Muat Ulang)
-            if (!skipCache) {
-                val dbEntity = runCatching { database.lyrics(song.id).firstOrNull() }.getOrNull()
-                val dbRaw = dbEntity?.lyrics
-                if (LyricsHelper.isValidLyricsContent(dbRaw) && dbRaw != null) {
-                    val (parsed, synced) = parsePosterLyricsFlexible(dbRaw, actualDurSec)
-                    if (parsed.isNotEmpty()) {
-                        return PosterLyricsFetchResult(parsed, synced, dbEntity.provider)
-                    }
-                }
-            }
-
-            val cleanedTitle = LyricsUtils.cleanTitleForSearch(song.title).ifBlank { song.title }
-            val providers: List<LyricsProvider> = listOf(
-                SimpMusicLyricsProvider,
-                BetterLyricsProvider,
-                LrcLibLyricsProvider,
-                RushLyricsProvider,
-                PaxsenixLyricsProvider,
-                KuGouLyricsProvider,
-                MusixmatchLyricsProvider,
-            ).filter { it.isEnabled(context) }
-
-            suspend fun queryAllParallel(durParam: Int): LyricsWithProvider? = coroutineScope {
-                val deferreds = providers.map { provider ->
-                    async {
-                        try {
-                            val res = withTimeoutOrNull(7_500L) {
-                                provider.getLyrics(song.id, cleanedTitle, song.artist, durParam, albumTitle)
-                            }
-                            val text = res?.getOrNull()
-                            if (LyricsHelper.isValidLyricsContent(text) && text != null) {
-                                LyricsWithProvider(text, provider.name)
-                            } else null
-                        } catch (ce: CancellationException) {
-                            throw ce
-                        } catch (_: Throwable) {
-                            null
-                        }
-                    }
-                }
-                val candidates = deferreds.awaitAll().filterNotNull()
-                if (candidates.isEmpty()) return@coroutineScope null
-                val lrcDetect = Regex("""\[\s*\d{1,3}:\d{2}""")
-                // Prioritaskan hasil yang punya timestamp sinkron daripada lirik polos
-                candidates.firstOrNull { lrcDetect.containsMatchIn(it.lyrics) } ?: candidates.first()
-            }
-
-            // 2. Cari paralel ke semua provider aktif dengan durasi asli (hanya ~1-4 detik, tanpa menunggu 30 detik berurutan)
-            var found = queryAllParallel(actualDurSec)
-
-            // 3. Fallback tanpa filter durasi ketat (duration = -1) jika versi MV berbeda durasi dari versi studio
-            if (found == null) {
-                found = queryAllParallel(-1)
-            }
-
-            // 4. Fallback terakhir lewat endpoint resmi YouTube Music (`YouTube.next` -> `YouTube.lyrics`)
-            if (found == null) {
-                val ytLyrics = withTimeoutOrNull(6_000L) {
-                    runCatching {
-                        val endpoint = YouTube.next(WatchEndpoint(videoId = song.id)).getOrNull()?.lyricsEndpoint
-                        if (endpoint != null) YouTube.lyrics(endpoint).getOrNull() else null
-                    }.getOrNull()
-                }
-                if (LyricsHelper.isValidLyricsContent(ytLyrics) && ytLyrics != null) {
-                    found = LyricsWithProvider(ytLyrics, "YouTube Music")
-                }
-            }
-
-            if (found != null) {
-                // Simpan ke Room DB agar pemanggilan berikutnya instan
-                runCatching {
-                    database.query {
-                        upsert(LyricsEntity(song.id, found.lyrics, found.provider))
-                    }
-                }
-                val (parsed, synced) = parsePosterLyricsFlexible(found.lyrics, actualDurSec)
-                return PosterLyricsFetchResult(parsed, synced, found.provider)
-            }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (_: Throwable) {
-        }
-        return PosterLyricsFetchResult(emptyList(), synced = false, provider = null)
-    }
-
-    private fun parsePosterLyricsFlexible(rawLyrics: String, durationSec: Int): Pair<List<LyricsEntry>, Boolean> {
-        val strict = LyricsUtils.parseLyrics(rawLyrics)
-            .mapNotNull { entry ->
-                val primaryLine = entry.text.substringBefore("\n").trim()
-                if (primaryLine.isBlank()) null else entry.copy(text = primaryLine)
-            }
-            .sortedBy { it.time }
-        if (strict.isNotEmpty()) {
-            return strict to true
-        }
-
-        val unescaped = rawLyrics
-            .trim()
-            .removePrefix("\"")
-            .removeSuffix("\"")
-            .replace("\\\\", "\\")
-            .replace("\\n", "\n")
-            .replace("\\r", "\r")
-
-        // Fallback LRC longgar: mendukung [0:12.34], [00:12], atau multi-timestamp [00:12][01:02] teks
-        val relaxedTimeRegex = Regex("""\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?]""")
-        val relaxedEntries = ArrayList<LyricsEntry>()
-        for (rawLine in unescaped.lines()) {
-            val trimmed = rawLine.trim()
-            if (trimmed.isBlank()) continue
-            val times = relaxedTimeRegex.findAll(trimmed).toList()
-            if (times.isNotEmpty()) {
-                val textPart = trimmed.replace(relaxedTimeRegex, "").replace(Regex("""<\d{1,2}:\d{2}\.\d{2,3}>"""), "").trim()
-                val cleaned = LyricsUtils.extractVocalistAndCleanText(textPart).first.trim()
-                if (cleaned.isNotBlank()) {
-                    for (m in times) {
-                        val min = m.groupValues[1].toLongOrNull() ?: 0L
-                        val sec = m.groupValues[2].toLongOrNull() ?: 0L
-                        val fracStr = m.groupValues[3]
-                        val ms = when (fracStr.length) {
-                            1 -> (fracStr.toLongOrNull() ?: 0L) * 100L
-                            2 -> (fracStr.toLongOrNull() ?: 0L) * 10L
-                            3 -> fracStr.toLongOrNull() ?: 0L
-                            else -> 0L
-                        }
-                        relaxedEntries.add(LyricsEntry(time = min * 60_000L + sec * 1000L + ms, text = cleaned))
-                    }
-                }
-            }
-        }
-        if (relaxedEntries.isNotEmpty()) {
-            return relaxedEntries.sortedBy { it.time } to true
-        }
-
-        // Fallback lirik polos (tanpa timestamp): tetap tampilkan baris lirik tersebar rapi di sepanjang durasi lagu
-        val metaPrefixRegex = Regex("""^\[(ti|ar|al|by|offset|re|ve|length|kana|id|au):.*]$""", RegexOption.IGNORE_CASE)
-        val plainLines = unescaped.lines()
-            .map { it.trim() }
-            .filter { it.isNotBlank() && !metaPrefixRegex.matches(it) }
-            .mapNotNull { line ->
-                val cleaned = LyricsUtils.extractVocalistAndCleanText(line).first.trim()
-                cleaned.takeIf { it.isNotBlank() }
-            }
-        if (plainLines.isEmpty()) return emptyList<LyricsEntry>() to false
-
-        val totalMs = (durationSec.coerceIn(30, 600) * 1000L).coerceAtLeast(plainLines.size * 1500L)
-        val spanMs = (totalMs - 2000L).coerceAtLeast(plainLines.size * 1000L)
-        val mapped = plainLines.mapIndexed { idx, line ->
-            val tMs = 1000L + (spanMs * idx) / plainLines.size.coerceAtLeast(1)
-            LyricsEntry(time = tMs, text = line)
-        }
-        return mapped to false
-    }
-
-    /** Pilihan background Mode 2 (default Latar Foto Asli bila ada foto; fallback hitam #000000 saat belum ada foto). */
-    var mode2BgChoice by mutableStateOf(Mode2BackgroundChoice.ORIGINAL_PHOTO)
-        private set
-
-    /** Background kustom foto opsional untuk Mode 2 jika user ingin mengganti background dengan foto lain. */
+    /** Background kustom opsional untuk Mode 2 jika user ingin mengganti background dengan foto lain. */
     var customMode2Bg by mutableStateOf<Bitmap?>(null)
         private set
-
-    fun selectMode2BackgroundChoice(choice: Mode2BackgroundChoice) {
-        mode2BgChoice = choice
-        if (choice == Mode2BackgroundChoice.BLACK_DEFAULT) {
-            solidColor = SOLID_BG_PRESETS[0]
-        }
-        syncMode2BackgroundLayer()
-    }
 
     fun setCustomMode2Background(uri: Uri) {
         viewModelScope.launch {
             try {
-                val bmp = PosterImageLoader.decode(context, uri, 1920)
+                val bmp = PosterImageLoader.decode(context, uri, 1280)
                 customMode2Bg = bmp
-                if (mode == PosterMode.PHOTO3D) {
-                    mode2BgChoice = Mode2BackgroundChoice.CUSTOM_PHOTO
-                    syncMode2BackgroundLayer()
-                } else {
-                    bgRaw.clear()
-                    bgRaw.add(bmp)
-                    bgCount = bgRaw.size
-                    bgMode = BackgroundMode.PHOTO
-                    rebuildBlur()
-                    syncMode1BackgroundLayers()
+                if (elements.none { it.kind == ElementKind.BACKGROUND }) {
+                    val bgEl = PosterElement(
+                        id = UUID.randomUUID().toString(),
+                        kind = ElementKind.BACKGROUND,
+                        refIndex = 0,
+                        cx = 0.5f,
+                        cy = 0.5f,
+                        group = null,
+                        fill = true,
+                    )
+                    elements = listOf(bgEl) + elements
                 }
             } catch (_: Exception) {
             }
@@ -550,108 +152,26 @@ class PosterViewModel @Inject constructor(
 
     fun clearCustomMode2Background() {
         customMode2Bg = null
-        if (mode2BgChoice == Mode2BackgroundChoice.CUSTOM_PHOTO) {
-            mode2BgChoice = Mode2BackgroundChoice.ORIGINAL_PHOTO
-        }
-        syncMode2BackgroundLayer()
     }
 
-    private fun syncMode2BackgroundLayer() {
-        if (mode != PosterMode.PHOTO3D || elements.isEmpty()) return
-        val wantsPhotoBg = (mode2BgChoice == Mode2BackgroundChoice.CUSTOM_PHOTO && customMode2Bg != null) ||
-            (mode2BgChoice == Mode2BackgroundChoice.ORIGINAL_PHOTO &&
-                (readyPhotos.firstOrNull()?.cleanBackground ?: readyPhotos.firstOrNull()?.original) != null)
-        if (wantsPhotoBg) {
-            ensureBackgroundElementPresent()
-        } else {
-            elements = elements.filterNot { it.kind == ElementKind.BACKGROUND }
-        }
-        layoutSignature = computeLayoutSignature()
-    }
-
-    fun syncMode1BackgroundLayers() {
-        if (mode != PosterMode.COLLAGE || elements.isEmpty()) return
-        val withoutBg = elements.filterNot { it.kind == ElementKind.BACKGROUND }
-        elements = if (bgMode == BackgroundMode.PHOTO && bgBlurred.isNotEmpty()) {
-            val n = bgBlurred.size
-            val bgEls = (0 until n).map { i ->
-                PosterElement(
-                    id = UUID.randomUUID().toString(),
-                    kind = ElementKind.BACKGROUND,
-                    refIndex = i,
-                    cx = 0.5f,
-                    cy = (i + 0.5f) / n,
-                    bgCount = n,
-                )
-            }
-            bgEls + withoutBg
-        } else {
-            withoutBg
-        }
-        layoutSignature = computeLayoutSignature()
-    }
-
-    private fun ensureBackgroundElementPresent() {
-        if (elements.none { it.kind == ElementKind.BACKGROUND }) {
-            val bgEl = PosterElement(
-                id = UUID.randomUUID().toString(),
-                kind = ElementKind.BACKGROUND,
-                refIndex = 0,
-                cx = 0.5f,
-                cy = 0.5f,
-                group = null,
-                fill = true,
-            )
-            elements = listOf(bgEl) + elements
-        }
-    }
-
-    /** Background yang dikirim ke kanvas: background opsional (foto asli / kustom di Mode 2, atau kolase blur di Mode 1). */
+    /** Background yang dikirim ke kanvas: background bersih tanpa karakter (Mode 2) atau kolase blur (Mode 1). */
     val canvasBackgrounds: List<Bitmap>
         get() = if (mode == PosterMode.PHOTO3D) {
-            when (mode2BgChoice) {
-                Mode2BackgroundChoice.CUSTOM_PHOTO -> listOfNotNull(customMode2Bg)
-                Mode2BackgroundChoice.ORIGINAL_PHOTO -> {
-                    val slot = readyPhotos.firstOrNull()
-                    listOfNotNull(slot?.cleanBackground ?: slot?.original)
-                }
-                else -> emptyList()
-            }
+            val slot = readyPhotos.firstOrNull()
+            listOfNotNull(customMode2Bg ?: slot?.cleanBackground ?: slot?.original)
         } else {
             bgBlurred
         }
 
     val effectiveBgMode: BackgroundMode
-        get() = if (mode == PosterMode.PHOTO3D) {
-            when (mode2BgChoice) {
-                Mode2BackgroundChoice.BLACK_DEFAULT,
-                Mode2BackgroundChoice.SOLID_COLOR -> BackgroundMode.SOLID
-                Mode2BackgroundChoice.GRADIENT -> BackgroundMode.GRADIENT
-                Mode2BackgroundChoice.ORIGINAL_PHOTO,
-                Mode2BackgroundChoice.CUSTOM_PHOTO -> {
-                    if (canvasBackgrounds.isNotEmpty()) BackgroundMode.PHOTO else BackgroundMode.SOLID
-                }
-            }
-        } else {
-            if (bgMode == BackgroundMode.PHOTO && bgBlurred.isEmpty()) BackgroundMode.SOLID else bgMode
-        }
-
-    val effectiveSolidColor: Int
-        get() = if (mode == PosterMode.PHOTO3D &&
-            (mode2BgChoice == Mode2BackgroundChoice.BLACK_DEFAULT ||
-                (mode2BgChoice == Mode2BackgroundChoice.ORIGINAL_PHOTO && canvasBackgrounds.isEmpty()))
-        ) {
-            SOLID_BG_PRESETS[0]
-        } else {
-            solidColor
-        }
+        get() = if (mode == PosterMode.PHOTO3D) BackgroundMode.PHOTO else bgMode
 
     /** Rasio kanvas efektif (lebar / tinggi). Jika ORIGINAL, mengikuti rasio foto yang dipilih. */
     val effectiveAspectRatio: Float
         get() {
             if (aspect == PosterAspect.ORIGINAL) {
                 val refBmp = if (mode == PosterMode.PHOTO3D) {
-                    canvasBackgrounds.firstOrNull() ?: readyPhotos.firstOrNull()?.original
+                    customMode2Bg ?: readyPhotos.firstOrNull()?.original
                 } else {
                     bgBlurred.firstOrNull() ?: readyPhotos.firstOrNull()?.original
                 }
@@ -742,47 +262,17 @@ class PosterViewModel @Inject constructor(
             val built = withContext(Dispatchers.IO) {
                 songs.mapIndexed { i, s ->
                     val cover = loadCover(s.thumbnailUrl)
-                    val frosted = if (cover != null) {
-                        try {
-                            PosterBlur.blur(cover, 0.62f)
-                        } catch (_: Exception) {
-                            null
-                        }
-                    } else null
-                    val autoCol = if (mode == PosterMode.PHOTO3D) {
-                        PosterColors.autoCardColor(cover)
-                    } else {
-                        0xFF141519.toInt()
-                    }
                     PosterCardData(
                         song = s,
                         cover = cover,
-                        autoColor = autoCol,
+                        autoColor = 0xFF141519.toInt(),
                         progress = defaults[i % defaults.size],
-                        blurredCover = frosted,
                     )
                 }
             }
             cards = built
-            if (videoAudioSong == null || songs.none { it.id == videoAudioSong?.id }) {
-                val firstSong = songs.firstOrNull()
-                if (firstSong != null) {
-                    selectVideoAudioSong(firstSong)
-                } else {
-                    videoAudioSong = null
-                    videoAudioStartSec = 0f
-                    videoAudioEndSec = 15f
-                }
-            } else {
-                loadLyricsForVideoSong(videoAudioSong)
-            }
             cardsLoading = false
-            if (mode == PosterMode.PHOTO3D) {
-                // Mode 2 langsung masuk ke Editor tanpa foto (hitam default + kartu); foto opsional ditambah dari Editor.
-                enterEditor()
-            } else {
-                step = PosterStep.PHOTOS
-            }
+            step = PosterStep.PHOTOS
         }
     }
 
@@ -815,26 +305,7 @@ class PosterViewModel @Inject constructor(
     var photoValidationMessage by mutableStateOf<String?>(null)
         private set
 
-    var removeBgApiKey by mutableStateOf(
-        context.dataStore.get(RemoveBgApiKey, "").ifBlank { BuildConfig.REMOVE_BG_API_KEY }
-    )
-        private set
-
-    fun updateRemoveBgApiKey(newKey: String) {
-        val cleaned = newKey.trim()
-        removeBgApiKey = cleaned
-        viewModelScope.launch {
-            context.dataStore.edit { prefs ->
-                if (cleaned.isEmpty()) prefs.remove(RemoveBgApiKey)
-                else prefs[RemoveBgApiKey] = cleaned
-            }
-        }
-    }
-
-    private fun effectiveRemoveBgApiKey(): String =
-        removeBgApiKey.ifBlank { BuildConfig.REMOVE_BG_API_KEY }.trim()
-
-    private val remover: BackgroundRemover = HybridBackgroundRemover { effectiveRemoveBgApiKey() }
+    private val remover: BackgroundRemover = HybridBackgroundRemover()
     private val processMutex = Mutex()
 
     fun addPhotos(uris: List<Uri>) {
@@ -852,163 +323,75 @@ class PosterViewModel @Inject constructor(
         if (currentPhoto >= photos.size) currentPhoto = (photos.size - 1).coerceAtLeast(0)
     }
 
-    fun retry(slot: PhotoSlot) = process(slot, autoAttachToEditor = step == PosterStep.EDITOR)
+    fun retry(slot: PhotoSlot) = if (slot.isVideo) processVideo(slot) else process(slot)
 
-    fun setAndAttachPhotoInEditor(uri: Uri, useOriginalAsBg: Boolean = false) {
-        photoValidationMessage = null
-        photos.clear()
-        currentPhoto = 0
-        if (useOriginalAsBg && mode == PosterMode.PHOTO3D) {
-            mode2BgChoice = Mode2BackgroundChoice.ORIGINAL_PHOTO
-        }
-        val slot = PhotoSlot(UUID.randomUUID().toString(), uri)
-        photos.add(slot)
-        process(slot, autoAttachToEditor = true)
-    }
-
-    fun addPhotosFromEditor(uris: List<Uri>) {
-        if (uris.isEmpty()) return
+    fun addVideoCharacter(uri: Uri) {
         photoValidationMessage = null
         if (mode == PosterMode.PHOTO3D) {
-            setAndAttachPhotoInEditor(uris.first())
-            return
+            photos.clear()
         }
         val room = maxPhotos - photos.size
         if (room <= 0) return
-        uris.take(room).forEach { uri ->
-            val slot = PhotoSlot(UUID.randomUUID().toString(), uri)
-            photos.add(slot)
-            process(slot, autoAttachToEditor = true)
-        }
+        val slot = PhotoSlot(UUID.randomUUID().toString(), uri, isVideo = true)
+        photos.add(slot)
+        processVideo(slot)
     }
 
-    fun openCutoutEditorFromEditor(photoIndex: Int = 0) {
-        val readyCount = photos.count { it.original != null }
-        if (readyCount == 0) return
-        currentPhoto = photoIndex.coerceIn(0, readyCount - 1)
-        returnToEditorFromCutout = true
-        step = PosterStep.CUTOUT
-    }
-
-    fun removePhotoFromEditor(photoIndex: Int = 0) {
-        if (photos.isEmpty() && elements.none { it.kind == ElementKind.CUTOUT }) return
-        pushHistory()
-        if (mode == PosterMode.PHOTO3D) {
-            photos.clear()
-            currentPhoto = 0
-            elements = elements.filterNot { it.kind == ElementKind.CUTOUT }
-            syncMode2BackgroundLayer()
-        } else {
-            if (photoIndex in photos.indices) {
-                photos.removeAt(photoIndex)
-            }
-            if (currentPhoto >= photos.size) currentPhoto = (photos.size - 1).coerceAtLeast(0)
-            elements = elements.mapNotNull { el ->
-                if (el.kind != ElementKind.CUTOUT) el
-                else when {
-                    el.refIndex == photoIndex -> null
-                    el.refIndex > photoIndex -> el.copy(refIndex = el.refIndex - 1)
-                    else -> el
-                }
-            }
-        }
-        if (selected == null) selectedId = null
-        layoutSignature = computeLayoutSignature()
-    }
-
-    private fun process(slot: PhotoSlot, autoAttachToEditor: Boolean = false) {
+    private fun processVideo(slot: PhotoSlot) {
         slot.status = SlotStatus.LOADING
         slot.error = null
-        slot.notice = null
-        slot.statusMessage = "Menyiapkan foto..."
         viewModelScope.launch {
             processMutex.withLock {
                 try {
-                    val decodeMax = if (mode == PosterMode.PHOTO3D) 1920 else 1440
-                    val hdMax = if (mode == PosterMode.PHOTO3D) 2160 else 1920
-                    if (!slot.hdEnhanced || slot.original == null) {
-                        val decoded = PosterImageLoader.decode(context, slot.uri, decodeMax)
-                        val hdResult = PosterHdUpscaler.upscaleBeforeCutout(
-                            source = decoded,
-                            targetMaxSide = hdMax,
-                            onProgress = { msg -> slot.statusMessage = msg },
-                        )
-                        if (hdResult.bitmap !== decoded) decoded.recycle()
-                        slot.original = hdResult.bitmap
-                        slot.hdEngineLabel = hdResult.engineLabel
-                        slot.hdEnhanced = true
-                    }
-                    val original = slot.original!!
+                    val extracted = VideoCharacterExtractor.extract(context, slot.uri, remover)
+                    slot.original = extracted.firstFrame
+                    slot.videoFrames = extracted.frames
+                    slot.videoRawFrames = extracted.rawFrames
+                    slot.videoFps = extracted.fps
+                    slot.finalBitmap = extracted.frames.firstOrNull()
+                    slot.cutoutBoundsInOriginal = extracted.bounds
                     try {
-                        val outcome = CutoutEditor.create(
-                            original = original,
-                            remover = remover,
-                            onProgress = { msg -> slot.statusMessage = msg },
-                        )
-                        slot.editor = outcome.editor
-                        slot.engineLabel = outcome.engineLabel
-                        slot.isCloudCutout = outcome.isCloud
-                        slot.notice = outcome.notice
+                        slot.editor = CutoutEditor.create(extracted.firstFrame, remover)
                         slot.keepOriginal = false
-                    } catch (ce: kotlinx.coroutines.CancellationException) {
-                        throw ce
-                    } catch (e: Throwable) {
+                    } catch (_: Throwable) {
                         slot.editor = null
-                        slot.engineLabel = null
-                        slot.isCloudCutout = false
                         slot.keepOriginal = false
-                        slot.error = "Gagal memproses otomatis: ${e.message ?: "Error"}"
                     }
-                    slot.statusMessage = null
                     slot.status = SlotStatus.DONE
-                    if (autoAttachToEditor || step == PosterStep.EDITOR) {
-                        slot.statusMessage = "Menyiapkan karakter ke editor..."
-                        withContext(Dispatchers.Default) {
-                            finalizeSlot(slot, isMode2 = mode == PosterMode.PHOTO3D)
-                        }
-                        slot.statusMessage = null
-                        if (elements.isNotEmpty()) {
-                            syncCutoutsIntoEditor(preserveCutoutTransform = false)
-                        } else if (step == PosterStep.EDITOR) {
-                            enterEditor()
-                        }
-                    }
-                } catch (ce: kotlinx.coroutines.CancellationException) {
-                    throw ce
                 } catch (e: OutOfMemoryError) {
-                    slot.statusMessage = null
                     slot.status = SlotStatus.ERROR
-                    slot.error = "Memori tidak cukup untuk foto ini. Coba foto yang lebih kecil."
+                    slot.error = "Memori penuh saat memproses video. Coba video yang lebih pendek."
                 } catch (e: Exception) {
-                    slot.statusMessage = null
                     slot.status = SlotStatus.ERROR
-                    slot.error = e.message ?: "Foto gagal diproses"
+                    slot.error = e.message ?: "Video gagal diproses"
                 }
             }
         }
     }
 
-    private fun finalizeSlot(slot: PhotoSlot, isMode2: Boolean) {
-        val editor = slot.editor
-        when {
-            slot.status != SlotStatus.DONE -> {
-                slot.finalBitmap = null
-                slot.cleanBackground = null
-                slot.cutoutBoundsInOriginal = null
-            }
-            slot.keepOriginal || editor == null -> {
-                slot.finalBitmap = if (isMode2 && mode2BgChoice == Mode2BackgroundChoice.ORIGINAL_PHOTO) null else slot.original
-                slot.cleanBackground = slot.original
-                slot.cutoutBoundsInOriginal = null
-            }
-            else -> {
-                val (cropped, bounds) = editor.finalCroppedWithBounds()
-                slot.finalBitmap = cropped
-                slot.cutoutBoundsInOriginal = bounds
-                slot.cleanBackground = if (isMode2) {
-                    editor.buildCleanBackground()
-                } else {
-                    slot.original
+    private fun process(slot: PhotoSlot) {
+        slot.status = SlotStatus.LOADING
+        slot.error = null
+        viewModelScope.launch {
+            processMutex.withLock {
+                try {
+                    val original = PosterImageLoader.decode(context, slot.uri, 1280)
+                    slot.original = original
+                    try {
+                        slot.editor = CutoutEditor.create(original, remover)
+                        slot.keepOriginal = false
+                    } catch (e: Throwable) {
+                        slot.editor = null
+                        slot.keepOriginal = false
+                        slot.error = "Gagal memproses otomatis: ${e.message ?: "Error"}"
+                    }
+                    slot.status = SlotStatus.DONE
+                } catch (e: OutOfMemoryError) {
+                    slot.status = SlotStatus.ERROR
+                    slot.error = "Memori tidak cukup untuk foto ini. Coba foto yang lebih kecil."
+                } catch (e: Exception) {
+                    slot.status = SlotStatus.ERROR
+                    slot.error = e.message ?: "Foto gagal diproses"
                 }
             }
         }
@@ -1022,26 +405,74 @@ class PosterViewModel @Inject constructor(
         viewModelScope.launch {
             val isMode2 = mode == PosterMode.PHOTO3D
             withContext(Dispatchers.Default) {
-                photos.forEach { slot -> finalizeSlot(slot, isMode2 = isMode2) }
-            }
-            if (isMode2 || returnToEditorFromCutout) {
-                returnToEditorFromCutout = false
-                if (elements.isNotEmpty()) {
-                    syncCutoutsIntoEditor(preserveCutoutTransform = true)
-                    step = PosterStep.EDITOR
-                } else {
-                    enterEditor()
+                photos.forEach { slot ->
+                    val editor = slot.editor
+                    when {
+                        slot.status != SlotStatus.DONE -> {
+                            slot.finalBitmap = null
+                            slot.cleanBackground = null
+                            slot.cutoutBoundsInOriginal = null
+                        }
+                        slot.keepOriginal || editor == null -> {
+                            slot.finalBitmap = slot.original
+                            slot.cleanBackground = slot.original
+                            slot.cutoutBoundsInOriginal = floatArrayOf(0.5f, 0.5f, 1f, 1f)
+                        }
+                        slot.isVideo && slot.videoRawFrames.isNotEmpty() -> {
+                            val (croppedFirst, bounds) = editor.finalCroppedWithBounds()
+                            val refMaskBmp = editor.bitmap
+                            val mw = refMaskBmp.width
+                            val mh = refMaskBmp.height
+                            val refAlpha = IntArray(mw * mh)
+                            refMaskBmp.getPixels(refAlpha, 0, mw, 0, 0, mw, mh)
+                            for (k in refAlpha.indices) refAlpha[k] = (refAlpha[k] ushr 24) and 255
+
+                            val ux0 = ((bounds[0] - bounds[2] / 2f) * mw).toInt().coerceIn(0, mw - 1)
+                            val uy0 = ((bounds[1] - bounds[3] / 2f) * mh).toInt().coerceIn(0, mh - 1)
+                            val cw = (bounds[2] * mw).toInt().coerceIn(1, mw - ux0)
+                            val ch = (bounds[3] * mh).toInt().coerceIn(1, mh - uy0)
+
+                            val cleanFrames = slot.videoRawFrames.map { rawFrame ->
+                                val scaled = if (rawFrame.width == mw && rawFrame.height == mh) rawFrame
+                                    else Bitmap.createScaledBitmap(rawFrame, mw, mh, true)
+                                val fpx = IntArray(mw * mh)
+                                scaled.getPixels(fpx, 0, mw, 0, 0, mw, mh)
+                                for (k in fpx.indices) {
+                                    fpx[k] = (refAlpha[k] shl 24) or (fpx[k] and 0x00FFFFFF)
+                                }
+                                val fullCut = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888)
+                                fullCut.setPixels(fpx, 0, mw, 0, 0, mw, mh)
+                                val sub = Bitmap.createBitmap(fullCut, ux0, uy0, cw, ch)
+                                if (sub !== fullCut) fullCut.recycle()
+                                if (scaled !== rawFrame) scaled.recycle()
+                                sub
+                            }
+                            slot.videoFrames = cleanFrames
+                            slot.finalBitmap = cleanFrames.firstOrNull() ?: croppedFirst
+                            slot.cutoutBoundsInOriginal = bounds
+                            slot.cleanBackground = if (isMode2) editor.buildCleanBackground() else slot.original
+                        }
+                        else -> {
+                            val (cropped, bounds) = editor.finalCroppedWithBounds()
+                            slot.finalBitmap = cropped
+                            slot.cutoutBoundsInOriginal = bounds
+                            slot.cleanBackground = if (isMode2) {
+                                editor.buildCleanBackground()
+                            } else {
+                                slot.original
+                            }
+                        }
+                    }
                 }
-            } else {
-                step = PosterStep.BACKGROUND
             }
+            if (isMode2) enterEditor() else step = PosterStep.BACKGROUND
         }
     }
 
     val readyPhotos: List<PhotoSlot> get() = photos.filter { it.status == SlotStatus.DONE }
 
     // ------------------------------------------------------------------ background
-    var bgMode by mutableStateOf(BackgroundMode.SOLID)
+    var bgMode by mutableStateOf(BackgroundMode.PHOTO)
     var bgBlur by mutableFloatStateOf(0.72f)
     var solidColor by mutableIntStateOf(SOLID_BG_PRESETS[0])
     var gradientIndex by mutableIntStateOf(0)
@@ -1058,7 +489,6 @@ class PosterViewModel @Inject constructor(
     fun addBackgrounds(uris: List<Uri>) {
         val room = PosterMetrics.MAX_BACKGROUNDS - bgRaw.size
         if (room <= 0 || uris.isEmpty()) return
-        bgMode = BackgroundMode.PHOTO
         bgLoading = true
         viewModelScope.launch {
             uris.take(room).forEach { uri ->
@@ -1070,7 +500,6 @@ class PosterViewModel @Inject constructor(
             }
             bgCount = bgRaw.size
             rebuildBlur()
-            syncMode1BackgroundLayers()
         }
     }
 
@@ -1078,24 +507,8 @@ class PosterViewModel @Inject constructor(
         if (index !in bgRaw.indices) return
         bgRaw.removeAt(index)
         bgCount = bgRaw.size
-        if (bgRaw.isEmpty() && bgMode == BackgroundMode.PHOTO) {
-            bgMode = BackgroundMode.SOLID
-        }
         bgLoading = true
-        viewModelScope.launch {
-            rebuildBlur()
-            syncMode1BackgroundLayers()
-        }
-    }
-
-    fun useDefaultBlackBackground() {
-        solidColor = SOLID_BG_PRESETS[0]
-        if (mode == PosterMode.PHOTO3D) {
-            selectMode2BackgroundChoice(Mode2BackgroundChoice.BLACK_DEFAULT)
-        } else {
-            bgMode = BackgroundMode.SOLID
-            syncMode1BackgroundLayers()
-        }
+        viewModelScope.launch { rebuildBlur() }
     }
 
     fun applyBlur(level: Float) {
@@ -1116,95 +529,41 @@ class PosterViewModel @Inject constructor(
         job.join()
     }
 
-    fun canContinueFromBackground(): Boolean = true
-
-    private fun computeLayoutSignature(): String {
-        val hasCutout = readyPhotos.firstOrNull()?.finalBitmap != null
-        return "$mode|$effectiveBgMode|$mode2BgChoice|${canvasBackgrounds.size}|${readyPhotos.size}|$hasCutout|${cards.joinToString(",") { it.song.id }}"
-    }
-
-    private fun syncCutoutsIntoEditor(preserveCutoutTransform: Boolean) {
-        pushHistory()
-        val ready = readyPhotos
-        val oldCutouts = elements.filter { it.kind == ElementKind.CUTOUT }.associateBy { it.refIndex }
-        val withoutCutouts = elements.filterNot { it.kind == ElementKind.CUTOUT }
-        val stickers = withoutCutouts.filter { it.kind == ElementKind.STICKER }
-        val baseLayers = withoutCutouts.filterNot { it.kind == ElementKind.STICKER }
-        val newCutouts = ArrayList<PosterElement>()
-
-        if (mode == PosterMode.PHOTO3D) {
-            val hasCutout = ready.firstOrNull()?.finalBitmap != null
-            if (hasCutout) {
-                val prev = oldCutouts[0]
-                val cutoutEl = if (preserveCutoutTransform && prev != null) {
-                    prev.copy()
-                } else {
-                    val (initCx, initCy) = characterInitialCenterMode2(0)
-                    PosterElement(
-                        id = prev?.id ?: UUID.randomUUID().toString(),
-                        kind = ElementKind.CUTOUT,
-                        refIndex = 0,
-                        cx = initCx,
-                        cy = initCy,
-                        group = null,
-                        fill = false,
-                    )
-                }
-                newCutouts.add(cutoutEl)
-            }
-            elements = baseLayers + newCutouts + stickers
-            syncMode2BackgroundLayer()
-        } else {
-            val ratio = effectiveAspectRatio
-            val canvasH = 1f / ratio
-            val cardH = PosterMetrics.CARD_W * PosterMetrics.CARD_ASPECT
-            val cardSlots = listOf(0.54f to 0.217f, 0.35f to 0.515f, 0.54f to 0.815f)
-            ready.forEachIndexed { idx, slot ->
-                if (slot.finalBitmap != null) {
-                    val prev = oldCutouts[idx]
-                    if (preserveCutoutTransform && prev != null) {
-                        newCutouts.add(prev.copy())
-                    } else {
-                        val probe = PosterElement(
-                            id = "probe",
-                            kind = ElementKind.CUTOUT,
-                            refIndex = idx,
-                            cx = 0f,
-                            cy = 0f,
-                        )
-                        val (cutW, cutH) = baseSize(probe, 1f, canvasH)
-                        val (cardCx, cardCy) = cardSlots[idx % cardSlots.size]
-                        val cardBottom = cardCy * canvasH + cardH / 2f
-                        val cutCenterY = ((cardBottom - cutH / 2f) / canvasH).coerceIn(0.15f, 0.88f)
-                        val lo = cutW / 2f
-                        val hi = 1f - cutW / 2f
-                        val rawX = cardCx + 0.118f
-                        val cutCenterX = if (lo <= hi) rawX.coerceIn(lo, hi) else 0.5f
-                        newCutouts.add(
-                            PosterElement(
-                                id = prev?.id ?: UUID.randomUUID().toString(),
-                                kind = ElementKind.CUTOUT,
-                                refIndex = idx,
-                                cx = cutCenterX,
-                                cy = cutCenterY,
-                            )
-                        )
-                    }
-                }
-            }
-            elements = baseLayers + newCutouts + stickers
-        }
-        newCutouts.lastOrNull()?.let { selectedId = it.id }
-        layoutSignature = computeLayoutSignature()
-    }
+    fun canContinueFromBackground(): Boolean =
+        bgMode != BackgroundMode.PHOTO || bgRaw.isNotEmpty()
 
     fun enterEditor() {
-        val sig = computeLayoutSignature()
-        if (elements.isEmpty() || sig != layoutSignature) {
+        val hasCutout = readyPhotos.firstOrNull()?.finalBitmap != null
+        val sig = "$mode|$bgMode|${bgBlurred.size}|${readyPhotos.size}|$hasCutout|${readyPhotos.joinToString(",") { it.keepOriginal.toString() }}|${cards.joinToString(",") { it.song.id }}"
+        val missingCutout = mode == PosterMode.PHOTO3D && hasCutout && elements.none { it.kind == ElementKind.CUTOUT }
+        if (elements.isEmpty() || sig != layoutSignature || missingCutout) {
             buildDefaultLayout()
             layoutSignature = sig
         }
         step = PosterStep.EDITOR
+    }
+
+    val cardsBehindCharacter: Boolean
+        get() {
+            val lastCard = elements.indexOfLast { it.kind == ElementKind.CARD }
+            val firstCutout = elements.indexOfFirst { it.kind == ElementKind.CUTOUT }
+            return firstCutout >= 0 && lastCard < firstCutout
+        }
+
+    fun setCardsBehindCharacter(behind: Boolean) {
+        if (elements.isEmpty()) return
+        pushHistory()
+        val bgs = elements.filter { it.kind == ElementKind.BACKGROUND }
+        val cardsList = elements.filter { it.kind == ElementKind.CARD }
+        val cutouts = elements.filter { it.kind == ElementKind.CUTOUT }
+        val others = elements.filter {
+            it.kind != ElementKind.BACKGROUND && it.kind != ElementKind.CARD && it.kind != ElementKind.CUTOUT
+        }
+        elements = if (behind) {
+            bgs + cardsList + cutouts + others
+        } else {
+            bgs + cutouts + cardsList + others
+        }
     }
 
     // ------------------------------------------------------------------ editor: elemen & layer
@@ -1253,16 +612,33 @@ class PosterViewModel @Inject constructor(
         selectedId = id
     }
 
-    /** Aspek (tinggi/lebar) bitmap cutout untuk foto ke-[index]; 1.5 jika tidak ada. */
+    var videoPreviewSec by mutableFloatStateOf(0f)
+    val hasVideoCharacter: Boolean
+        get() = readyPhotos.any { it.isVideo && it.videoFrames.isNotEmpty() && !it.keepOriginal }
+
+    /** Aspek (tinggi/lebar) bitmap cutout untuk foto/video ke-[index]; 1.5 jika tidak ada. */
     fun cutoutAspect(index: Int): Float {
-        val b = readyPhotos.getOrNull(index)?.finalBitmap ?: return 1.5f
+        val b = cutoutBitmap(index) ?: return 1.5f
         return b.height.toFloat() / b.width.toFloat()
     }
 
-    fun cutoutBitmap(index: Int): Bitmap? = readyPhotos.getOrNull(index)?.finalBitmap
+    fun cutoutBitmap(index: Int): Bitmap? {
+        val slot = readyPhotos.getOrNull(index) ?: return null
+        val t = PosterVideoState.timeSec ?: videoPreviewSec
+        if (slot.isVideo && slot.keepOriginal && slot.videoRawFrames.isNotEmpty()) {
+            val idx = ((t * slot.videoFps).toInt()) % slot.videoRawFrames.size
+            return slot.videoRawFrames[idx.coerceIn(0, slot.videoRawFrames.lastIndex)]
+        }
+        if (slot.videoFrames.isNotEmpty() && !slot.keepOriginal) {
+            val idx = ((t * slot.videoFps).toInt()) % slot.videoFrames.size
+            return slot.videoFrames[idx.coerceIn(0, slot.videoFrames.lastIndex)]
+        }
+        return slot.finalBitmap ?: slot.original
+    }
 
-    /** Daftar bitmap cutout per indeks foto. */
-    val cutoutBitmaps: List<Bitmap?> get() = readyPhotos.map { it.finalBitmap }
+    /** Daftar bitmap cutout per indeks foto/video. */
+    val cutoutBitmaps: List<Bitmap?>
+        get() = readyPhotos.indices.map { cutoutBitmap(it) }
 
     /**
      * Hitung posisi tengah default karakter (cx, cy) di kanvas Mode 2 agar pada awal dibuka
@@ -1361,9 +737,8 @@ class PosterViewModel @Inject constructor(
      */
     private fun buildPhoto3dLayout() {
         val list = ArrayList<PosterElement>()
-        val hasBg = effectiveBgMode == BackgroundMode.PHOTO && canvasBackgrounds.isNotEmpty()
-        val hasCutout = readyPhotos.firstOrNull()?.finalBitmap != null
-        if (hasBg) {
+        val hasPhoto = readyPhotos.firstOrNull()?.original != null || customMode2Bg != null
+        if (hasPhoto) {
             list.add(
                 PosterElement(
                     id = UUID.randomUUID().toString(),
@@ -1378,42 +753,30 @@ class PosterViewModel @Inject constructor(
         }
         // [cx, cy, rotationZ, rotY (perspektif kiri/kanan menghadap tengah), rotX, sparkleStyle]
         val baseSlots = listOf(
-            floatArrayOf(0.21f, 0.24f, -5f, 14f, -2.5f, 0f),   // Kiri-atas
-            floatArrayOf(0.79f, 0.23f, 5f, -14f, -2.5f, 2f),   // Kanan-atas
-            floatArrayOf(0.21f, 0.71f, 4f, 15f, 3f, 3f),       // Kiri-bawah
-            floatArrayOf(0.80f, 0.68f, -4f, -15f, 3f, 0f),     // Kanan-bawah
-        )
-        // Layout 5 kartu bergaya referensi TikTok (TL, TR, Center Hero, BL, BR) saat tidak ada cutout di tengah
-        val fiveCardHeroSlots = listOf(
-            floatArrayOf(0.20f, 0.25f, -5.5f, 11f, -2f, 0f),   // Kiri-atas
-            floatArrayOf(0.80f, 0.20f, 5.5f, -11f, -2f, 2f),   // Kanan-atas
-            floatArrayOf(0.50f, 0.42f, 0f, 0f, 0f, 1f),        // Tengah (Hero)
-            floatArrayOf(0.20f, 0.72f, 3.5f, 11f, 2.5f, 3f),   // Kiri-bawah
-            floatArrayOf(0.80f, 0.69f, -4.5f, -11f, 2.5f, 0f), // Kanan-bawah
+            floatArrayOf(0.21f, 0.24f, -5f, 16f, -3f, 0f),   // Kiri-atas (Night Changes)
+            floatArrayOf(0.77f, 0.25f, 5f, -16f, -3f, 2f),   // Kanan-atas (Rewrite The Stars)
+            floatArrayOf(0.205f, 0.70f, 4f, 18f, 4f, 1f),    // Kiri-bawah (Rude)
+            floatArrayOf(0.82f, 0.66f, -4f, -18f, 4f, 0f),   // Kanan-bawah (Mr. Loverman)
         )
         val totalCards = cards.size
-        val useFiveCardHero = (!hasCutout && totalCards == 5)
         val autoScale = when {
-            useFiveCardHero -> 0.88f
             totalCards <= 4 -> 1f
             totalCards <= 6 -> 0.88f
             else -> (0.82f - (totalCards - 6) * 0.03f).coerceAtLeast(0.58f)
         }
         cards.forEachIndexed { i, _ ->
-            val s = when {
-                useFiveCardHero -> fiveCardHeroSlots[i]
-                totalCards <= 4 -> baseSlots[i % baseSlots.size]
-                else -> {
-                    val isLeft = (i % 2 == 0)
-                    val sideIndex = i / 2
-                    val sideCount = ((totalCards + if (isLeft) 1 else 0) / 2).coerceAtLeast(1)
-                    val yFrac = if (sideCount == 1) 0.45f else 0.18f + (0.64f * sideIndex / (sideCount - 1).toFloat())
-                    val xFrac = if (isLeft) 0.21f + (sideIndex % 2) * 0.03f else 0.79f - (sideIndex % 2) * 0.03f
-                    val rotZ = if (isLeft) (if (sideIndex % 2 == 0) -5f else 4f) else (if (sideIndex % 2 == 0) 5f else -4f)
-                    val rotYVal = if (isLeft) 14f else -14f
-                    val rotXVal = if (yFrac < 0.5f) -2.5f else 3f
-                    floatArrayOf(xFrac, yFrac, rotZ, rotYVal, rotXVal, (i % 4).toFloat())
-                }
+            val s = if (totalCards <= 4) {
+                baseSlots[i % baseSlots.size]
+            } else {
+                val isLeft = (i % 2 == 0)
+                val sideIndex = i / 2
+                val sideCount = ((totalCards + if (isLeft) 1 else 0) / 2).coerceAtLeast(1)
+                val yFrac = if (sideCount == 1) 0.45f else 0.18f + (0.64f * sideIndex / (sideCount - 1).toFloat())
+                val xFrac = if (isLeft) 0.21f + (sideIndex % 2) * 0.03f else 0.79f - (sideIndex % 2) * 0.03f
+                val rotZ = if (isLeft) (if (sideIndex % 2 == 0) -5f else 4f) else (if (sideIndex % 2 == 0) 5f else -4f)
+                val rotYVal = if (isLeft) 16f else -16f
+                val rotXVal = if (yFrac < 0.5f) -3f else 4f
+                floatArrayOf(xFrac, yFrac, rotZ, rotYVal, rotXVal, (i % 3).toFloat())
             }
             list.add(
                 PosterElement(
@@ -1430,19 +793,18 @@ class PosterViewModel @Inject constructor(
                 )
             )
         }
-        if (hasCutout) {
+        if (readyPhotos.firstOrNull()?.finalBitmap != null) {
             val (initCx, initCy) = characterInitialCenterMode2(0)
-            list.add(
-                PosterElement(
-                    id = UUID.randomUUID().toString(),
-                    kind = ElementKind.CUTOUT,
-                    refIndex = 0,
-                    cx = initCx,
-                    cy = initCy,
-                    group = null,
-                    fill = false,
-                )
+            val cutEl = PosterElement(
+                id = UUID.randomUUID().toString(),
+                kind = ElementKind.CUTOUT,
+                refIndex = 0,
+                cx = initCx,
+                cy = initCy,
+                group = null,
+                fill = false,
             )
+            list.add(if (hasPhoto) 1 else 0, cutEl)
         }
         elements = list
         selectedId = null
@@ -1726,7 +1088,7 @@ class PosterViewModel @Inject constructor(
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.png")
                     put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Vortex Music")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Antidop")
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
                 val resolver = context.contentResolver
@@ -1741,7 +1103,7 @@ class PosterViewModel @Inject constructor(
                 values.clear()
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 resolver.update(uri, values, null, null)
-                PosterSaveResult.Success("Pictures/Vortex Music")
+                PosterSaveResult.Success("Pictures/Antidop")
             } else {
                 val granted = androidx.core.content.ContextCompat.checkSelfPermission(
                     context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
@@ -1749,14 +1111,14 @@ class PosterViewModel @Inject constructor(
                 if (!granted) return PosterSaveResult.NeedsPermission
                 val dir = File(
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-                    "Vortex Music"
+                    "Antidop"
                 ).apply { mkdirs() }
                 val file = File(dir, "$name.png")
                 FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 android.media.MediaScannerConnection.scanFile(
                     context, arrayOf(file.absolutePath), arrayOf("image/png"), null
                 )
-                PosterSaveResult.Success("Pictures/Vortex Music")
+                PosterSaveResult.Success("Pictures/Antidop")
             }
         } catch (e: Exception) {
             val msg = e.message.orEmpty()
@@ -1768,351 +1130,61 @@ class PosterViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Siapkan kanvas Mode 2 untuk fitur Foto Live (3,2 detik • 30fps • resolusi gambar asli):
-     * - Mempertahankan rasio & resolusi foto asli (PosterAspect.ORIGINAL) atau rasio pilihan user
-     * - Memastikan urutan layer: Latar Belakang (paling belakang) -> Kartu Musik (tengah) -> Karakter/Pria (paling depan)
-     *   agar kartu melintas di belakang karakter dan frame terakhir tetap 100% identik dengan poster.
-     */
-    fun prepareLivePhotoMode2() {
-        if (mode != PosterMode.PHOTO3D) return
-        val bgs = elements.filter { it.kind == ElementKind.BACKGROUND }
-        val cardsList = elements.filter { it.kind == ElementKind.CARD }
-        val cutoutsList = elements.filter { it.kind == ElementKind.CUTOUT }
-        val stickersList = elements.filter { it.kind == ElementKind.STICKER }
-        val ordered = bgs + cardsList + cutoutsList + stickersList
-        if (ordered.map { it.id } != elements.map { it.id }) {
-            elements = ordered
-        }
-    }
-
-    /**
-     * Mengembalikan resolusi piksel tajam `(width, height)` untuk ekspor Foto `.PNG` & Foto Live `.JPG`.
-     * Di Mode 2, sisi pendek dipastikan minimal `1080px` (maks sisi panjang `2160px`) agar kartu kaca,
-     * teks, cover album, dan kilau bintang selalu tajam tanpa blur.
-     */
-    fun targetExportResolution(): Pair<Int, Int> {
-        val rawPair = run {
-            val refBmp = if (mode == PosterMode.PHOTO3D) {
-                canvasBackgrounds.firstOrNull() ?: readyPhotos.firstOrNull()?.original
-            } else {
-                bgBlurred.firstOrNull() ?: readyPhotos.firstOrNull()?.original
-            }
-            val defaultH = (1080f / PosterAspect.ORIGINAL.ratio).roundToInt()
-            val origW = refBmp?.width?.takeIf { it > 0 } ?: 1080
-            val origH = refBmp?.height?.takeIf { it > 0 } ?: defaultH
-            if (aspect == PosterAspect.ORIGINAL) {
-                origW.coerceAtLeast(320) to origH.coerceAtLeast(320)
-            } else {
-                val r = effectiveAspectRatio.coerceIn(0.35f, 2.4f)
-                val maxSide = max(origW, origH).coerceAtLeast(1080)
-                if (r <= 1f) {
-                    val h = maxSide
-                    val w = (h * r).roundToInt().coerceAtLeast(320)
-                    w to h
-                } else {
-                    val w = maxSide
-                    val h = (w / r).roundToInt().coerceAtLeast(320)
-                    w to h
-                }
-            }
-        }
-        if (mode != PosterMode.PHOTO3D) return rawPair
-        var w = rawPair.first.toFloat()
-        var h = rawPair.second.toFloat()
-        val shortSide = min(w, h)
-        if (shortSide < 1080f) {
-            val up = 1080f / shortSide
-            w *= up
-            h *= up
-        }
-        val longSide = max(w, h)
-        if (longSide > 2160f) {
-            val down = 2160f / longSide
-            w *= down
-            h *= down
-        }
-        return w.roundToInt().coerceAtLeast(320) to h.roundToInt().coerceAtLeast(320)
-    }
-
-    /**
-     * Membuat instance [PosterNativeRenderer] yang 100% thread-safe (mengambil snapshot seluruh state Compose
-     * saat dipanggil) untuk merender Foto `.PNG`, Foto Live `.JPG`, dan Video `.MP4` pada resolusi penuh tajam.
-     */
-    fun createNativeRenderer(
-        width: Int,
-        height: Int,
-        loopContinuous: Boolean,
-        animDurationSec: Float,
-    ): PosterNativeRenderer {
-        val currentMode = mode
-        val elementsSnapshot = elements.toList()
-        val cardsSnapshot = cards.toList()
-        val readySnapshot = readyPhotos.toList()
-        val cutoutsSnapshot = readySnapshot.map { it.finalBitmap }
-        val backgroundsSnapshot = canvasBackgrounds.toList()
-        val origPhotoDims: Map<Int, Pair<Int, Int>> = readySnapshot.mapIndexedNotNull { idx, slot ->
-            val o = slot.original
-            if (o != null && o.width > 0 && o.height > 0) idx to (o.width to o.height) else null
-        }.toMap()
-        val cutoutDims: Map<Int, Pair<Int, Int>> = readySnapshot.mapIndexedNotNull { idx, slot ->
-            val c = slot.finalBitmap
-            if (c != null && c.width > 0 && c.height > 0) idx to (c.width to c.height) else null
-        }.toMap()
-        val bgDims: Map<Int, Pair<Int, Int>> = backgroundsSnapshot.mapIndexedNotNull { idx, b ->
-            if (!b.isRecycled && b.width > 0 && b.height > 0) idx to (b.width to b.height) else null
-        }.toMap()
-
-        val pureBaseSize: (PosterElement, Float, Float) -> Pair<Float, Float> = { el, cw, ch ->
-            when (el.kind) {
-                ElementKind.CARD -> {
-                    if (currentMode == PosterMode.PHOTO3D) {
-                        val maxWByHeight = (ch * 0.385f) / PosterMetrics.V_CARD_ASPECT
-                        val w = min(cw * PosterMetrics.V_CARD_W, maxWByHeight)
-                        w to w * PosterMetrics.V_CARD_ASPECT
-                    } else {
-                        val maxWByHeight = (ch * 0.30f) / PosterMetrics.CARD_ASPECT
-                        val w = min(cw * PosterMetrics.CARD_W, maxWByHeight)
-                        w to w * PosterMetrics.CARD_ASPECT
-                    }
-                }
-                ElementKind.CUTOUT -> {
-                    val cDim = cutoutDims[el.refIndex]
-                    val cAspect = if (cDim != null && cDim.first > 0) cDim.second.toFloat() / cDim.first.toFloat() else 1.5f
-                    if (currentMode == PosterMode.PHOTO3D) {
-                        val oDim = origPhotoDims[el.refIndex]
-                        if (oDim != null && cDim != null) {
-                            val sc = max(cw / oDim.first.toFloat(), ch / oDim.second.toFloat())
-                            (cDim.first * sc) to (cDim.second * sc)
-                        } else {
-                            var h = ch * 0.72f
-                            var w = h / cAspect
-                            if (w > cw * 0.85f) {
-                                val f = (cw * 0.85f) / w
-                                w *= f
-                                h *= f
-                            }
-                            w to h
-                        }
-                    } else if (el.fill) {
-                        cw to ch
-                    } else {
-                        var h = cw * PosterMetrics.CUTOUT_H
-                        var w = h / cAspect
-                        val maxW = cw * 0.72f
-                        if (w > maxW) {
-                            val f = maxW / w
-                            w *= f
-                            h *= f
-                        }
-                        w to h
-                    }
-                }
-                ElementKind.BACKGROUND -> {
-                    if (el.fill) {
-                        val bDim = bgDims[el.refIndex]
-                        if (bDim != null) {
-                            val sc = max(cw / bDim.first.toFloat(), ch / bDim.second.toFloat())
-                            (bDim.first * sc) to (bDim.second * sc)
-                        } else {
-                            cw to ch
-                        }
-                    } else {
-                        cw to (ch / el.bgCount.coerceAtLeast(1))
-                    }
-                }
-                ElementKind.STICKER -> {
-                    val sz = min(cw, ch) * 0.28f
-                    sz to sz
-                }
-            }
-        }
-
-        return PosterNativeRenderer(
-            context = context,
-            width = width,
-            height = height,
-            elements = elementsSnapshot,
-            cards = cardsSnapshot,
-            cutouts = cutoutsSnapshot,
-            backgrounds = backgroundsSnapshot,
-            bgMode = effectiveBgMode,
-            solidColor = effectiveSolidColor,
-            gradient = GRADIENT_BG_PRESETS[gradientIndex.coerceIn(0, GRADIENT_BG_PRESETS.lastIndex)],
-            baseSize = pureBaseSize,
-            mode = currentMode,
-            mode2CardTheme = mode2CardTheme,
-            fotoLiveAnimMode = fotoLiveAnimMode,
-            sparkle = sparkle,
-            posterShine = posterShine,
-            bgBreathZoom = bgBreathZoom,
-            animDurationSec = animDurationSec,
-            loopContinuous = loopContinuous,
-            waveSpeed = waveSpeed,
-            flipSpeed = flipSpeed,
-        )
-    }
-
-    /** Menyiapkan file audio AAC (.m4a) untuk ekspor Video Poster sesuai pilihan user. */
-    suspend fun resolveVideoAudioFile(
-        onProgress: (String, Float) -> Unit,
-    ): Result<File?> {
-        val durMs = videoDurationSec.coerceIn(3, 300) * 1000L
-        return when (videoAudioSource) {
-            VideoAudioSource.MUTE -> Result.success(null)
-            VideoAudioSource.SONG -> {
-                val song = videoAudioSong ?: cards.firstOrNull()?.song ?: return Result.success(null)
-                val startMs = (videoAudioStartSec.coerceAtLeast(0f) * 1000f).toLong()
-                runCatching {
-                    LyricVideoShareUtils.resolveAudioClip(
-                        context = context,
-                        mediaId = song.id,
-                        startTimeMs = startMs,
-                        durationMs = durMs,
-                        downloadCache = downloadCache,
-                        playerCache = playerCache,
-                        onProgress = { msg, p -> onProgress(msg, (p * 0.18f).coerceIn(0f, 0.18f)) },
-                    )
-                }
-            }
-        }
-    }
-
-    fun createTempPosterVideoFile(): File {
-        val dir = File(context.cacheDir, "images").apply { mkdirs() }
-        return File(dir, "Vortex_Poster_${System.currentTimeMillis()}.mp4")
-    }
-
-    fun sharePosterVideoFile(file: File): Uri? {
-        return try {
-            FileProvider.getUriForFile(context, "${context.packageName}.FileProvider", file)
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    fun savePosterVideoFile(file: File, onDone: (PosterSaveResult) -> Unit) {
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { writePosterVideoToGallery(file) }
-            onDone(result)
-        }
-    }
-
-    private fun writePosterVideoToGallery(mp4File: File): PosterSaveResult {
-        if (!mp4File.exists() || mp4File.length() <= 0L) {
-            return PosterSaveResult.Failed("File video poster tidak ditemukan")
-        }
-        val name = "Vortex_Poster_${System.currentTimeMillis()}"
-        return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val values = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.mp4")
-                    put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Vortex Music")
-                    put(MediaStore.MediaColumns.IS_PENDING, 1)
-                }
-                val resolver = context.contentResolver
-                val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                    ?: return PosterSaveResult.Failed("Gagal membuat file video di galeri")
-                resolver.openOutputStream(uri)?.use { out ->
-                    mp4File.inputStream().use { input ->
-                        input.copyTo(out)
-                    }
-                } ?: return PosterSaveResult.Failed("Gagal membuka file tujuan video")
-                values.clear()
-                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-                resolver.update(uri, values, null, null)
-                PosterSaveResult.Success("Movies/Vortex Music ($name.mp4 • Video Poster)")
-            } else {
-                val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-                    context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
-                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                if (!granted) return PosterSaveResult.NeedsPermission
-                val dir = File(
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-                    "Vortex Music"
-                ).apply { mkdirs() }
-                val outFile = File(dir, "$name.mp4")
-                mp4File.copyTo(outFile, overwrite = true)
-                android.media.MediaScannerConnection.scanFile(
-                    context, arrayOf(outFile.absolutePath), arrayOf("video/mp4"), null
-                )
-                PosterSaveResult.Success("Movies/Vortex Music ($name.mp4 • Video Poster)")
-            }
-        } catch (e: Exception) {
-            PosterSaveResult.Failed(e.message?.ifBlank { null } ?: "Gagal menyimpan video poster")
-        }
-    }
-
-    fun createTempLivePhotoFile(): File {
-        val dir = File(context.cacheDir, "images").apply { mkdirs() }
-        return File(dir, "MVIMG_Vortex_${System.currentTimeMillis()}.jpg")
-    }
-
-    fun shareLivePhotoFile(file: File): Uri? {
-        return try {
-            FileProvider.getUriForFile(context, "${context.packageName}.FileProvider", file)
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    fun saveLivePhotoFile(file: File, onDone: (PosterSaveResult) -> Unit) {
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { writeMotionPhotoToGallery(file) }
-            onDone(result)
-        }
-    }
-
-    private fun writeMotionPhotoToGallery(motionJpegFile: File): PosterSaveResult {
-        if (!motionJpegFile.exists() || motionJpegFile.length() <= 0L) {
-            return PosterSaveResult.Failed("File Foto Live tidak ditemukan")
-        }
-        val name = "MVIMG_Vortex_${System.currentTimeMillis()}"
-        return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val values = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.jpg")
-                    put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Vortex Music")
-                    put(MediaStore.MediaColumns.IS_PENDING, 1)
-                }
-                val resolver = context.contentResolver
-                val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                    ?: return PosterSaveResult.Failed("Gagal membuat file Foto Live di galeri")
-                resolver.openOutputStream(uri)?.use { out ->
-                    motionJpegFile.inputStream().use { input ->
-                        input.copyTo(out)
-                    }
-                } ?: return PosterSaveResult.Failed("Gagal membuka file tujuan Foto Live")
-                values.clear()
-                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-                resolver.update(uri, values, null, null)
-                PosterSaveResult.Success("Pictures/Vortex Music ($name.jpg • Foto Live / Motion Photo)")
-            } else {
-                val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-                    context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
-                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                if (!granted) return PosterSaveResult.NeedsPermission
-                val dir = File(
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-                    "Vortex Music"
-                ).apply { mkdirs() }
-                val outFile = File(dir, "$name.jpg")
-                motionJpegFile.copyTo(outFile, overwrite = true)
-                android.media.MediaScannerConnection.scanFile(
-                    context, arrayOf(outFile.absolutePath), arrayOf("image/jpeg"), null
-                )
-                PosterSaveResult.Success("Pictures/Vortex Music ($name.jpg • Foto Live / Motion Photo)")
-            }
-        } catch (e: Exception) {
-            PosterSaveResult.Failed(e.message?.ifBlank { null } ?: "Gagal menyimpan Foto Live")
-        }
-    }
-
     override fun onCleared() {
-        videoLyricsJob?.cancel()
         remover.close()
         super.onCleared()
+    }
+}
+
+private data class ExtractedVideoCharacter(
+    val firstFrame: Bitmap,
+    val frames: List<Bitmap>,
+    val rawFrames: List<Bitmap>,
+    val fps: Int,
+    val bounds: FloatArray,
+)
+
+private object VideoCharacterExtractor {
+    suspend fun extract(context: Context, uri: Uri, remover: BackgroundRemover): ExtractedVideoCharacter = withContext(Dispatchers.Default) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(context, uri)
+            val durMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 4000L
+            val clipMs = durMs.coerceIn(500L, 8000L)
+            val fps = 10
+            val stepMs = 1000L / fps
+            val count = (clipMs / stepMs).toInt().coerceIn(1, 80)
+
+            val rawFrames = ArrayList<Bitmap>(count)
+            for (i in 0 until count) {
+                val timeUs = i * stepMs * 1000L
+                val raw0 = runCatching {
+                    retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+                        ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                }.getOrNull() ?: continue
+
+                val maxSide = 640
+                val scale = min(1f, maxSide.toFloat() / max(raw0.width, raw0.height).coerceAtLeast(1))
+                val fw = max(1, (raw0.width * scale).toInt())
+                val fh = max(1, (raw0.height * scale).toInt())
+
+                val frame = Bitmap.createBitmap(fw, fh, Bitmap.Config.ARGB_8888)
+                val c = android.graphics.Canvas(frame)
+                c.drawBitmap(
+                    raw0,
+                    android.graphics.Rect(0, 0, raw0.width, raw0.height),
+                    android.graphics.Rect(0, 0, fw, fh),
+                    android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+                )
+                runCatching { raw0.recycle() }
+                rawFrames.add(frame)
+            }
+
+            val base = rawFrames.firstOrNull() ?: throw IllegalStateException("Frame video tidak dapat dibaca")
+            val bounds = floatArrayOf(0.5f, 0.5f, 1f, 1f)
+            ExtractedVideoCharacter(base, rawFrames, rawFrames, fps, bounds)
+        } finally {
+            runCatching { retriever.release() }
+        }
     }
 }

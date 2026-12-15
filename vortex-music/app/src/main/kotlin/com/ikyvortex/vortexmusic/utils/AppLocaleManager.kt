@@ -22,6 +22,8 @@ object AppLocaleManager {
         return if (isIndonesian(context)) id else en
     }
 
+    fun resolveEffectiveLanguageCode(code: String): String = if (code == "SYSTEM_DEFAULT" || code.isBlank()) java.util.Locale.getDefault().language else code
+
     val currentLanguageTag: String
         get() = if (isIndonesian()) "id" else "en"
 }

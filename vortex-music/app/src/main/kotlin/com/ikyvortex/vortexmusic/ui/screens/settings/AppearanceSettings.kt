@@ -1,5 +1,5 @@
 /**
- * NanzBeatles Project (C) 2026
+ * Vortex Music Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.ui.screens.settings
@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -42,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,7 +61,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.datastore.preferences.core.edit
 import androidx.navigation.NavController
+import com.ikyvortex.vortexmusic.utils.dataStore
 import com.ikyvortex.vortexmusic.LocalPlayerAwareWindowInsets
 import com.ikyvortex.vortexmusic.LocalPlayerConnection
 import com.ikyvortex.vortexmusic.R
@@ -140,9 +144,9 @@ import com.ikyvortex.vortexmusic.ui.theme.DefaultThemeColor
 import com.ikyvortex.vortexmusic.ui.theme.PlayerSliderColors
 import com.ikyvortex.vortexmusic.ui.utils.backToMain
 import com.ikyvortex.vortexmusic.utils.IconUtils
- import com.ikyvortex.vortexmusic.utils.rememberEnumPreference
- import com.ikyvortex.vortexmusic.utils.rememberPreference
- import kotlin.math.roundToInt
+import com.ikyvortex.vortexmusic.utils.rememberEnumPreference
+import com.ikyvortex.vortexmusic.utils.rememberPreference
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -174,13 +178,35 @@ fun AppearanceSettings(
     )
     val (fontScale, onFontScaleChange) = rememberPreference(FontScaleKey, defaultValue = 1f)
     val (fontBoldness, onFontBoldnessChange) = rememberPreference(FontBoldnessKey, defaultValue = 0f)
+    val downloadedCustomFonts by com.ikyvortex.vortexmusic.font.CustomFontManager.downloadedFontsFlow.collectAsState()
+    val resolvedFonts by com.ikyvortex.vortexmusic.font.CustomFontManager.resolvedFontsFlow.collectAsState()
+    var activeRolePickerTarget by remember { mutableStateOf<com.ikyvortex.vortexmusic.font.FontRole?>(null) }
+    var showApplyAllFontDialog by remember { mutableStateOf(false) }
     // Check if user has selected a custom color (not the default/dynamic color)
     val isUsingCustomColor = selectedThemeColorInt != DefaultThemeColor.toArgb()
     val coroutineScope = rememberCoroutineScope()
 
     fun handleIconChange(enabled: Boolean) {
         onEnableDynamicIconChange(enabled)
-        IconUtils.setIcon(activity, enabled)
+        val targetAlias = if (enabled) {
+            com.ikyvortex.vortexmusic.utils.LauncherIconAlias.DEFAULT
+        } else {
+            com.ikyvortex.vortexmusic.utils.LauncherIconAlias.STATIC
+        }
+        coroutineScope.launch {
+            activity.dataStore.edit { prefs ->
+                prefs[com.ikyvortex.vortexmusic.constants.ActiveLauncherIconAliasKey] = targetAlias.name
+            }
+        }
+        IconUtils.scheduleLauncherIconAlias(activity, targetAlias)
+        android.widget.Toast.makeText(
+            activity,
+            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                "App icon will update when you leave the app",
+                "Icon aplikasi akan diterapkan saat Anda keluar dari aplikasi"
+            ),
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
     }
 
 
@@ -198,6 +224,10 @@ fun AppearanceSettings(
     )
     val (cropAlbumArt, onCropAlbumArtChange) = rememberPreference(
         CropAlbumArtKey,
+        defaultValue = true
+    )
+    val (canvasArtEnabled, onCanvasArtEnabledChange) = rememberPreference(
+        com.ikyvortex.vortexmusic.constants.CanvasArtEnabledKey,
         defaultValue = true
     )
     val (playerBackground, onPlayerBackgroundChange) =
@@ -278,34 +308,6 @@ fun AppearanceSettings(
     val (miniPlayerShowPlayPause, onMiniPlayerShowPlayPauseChange) = rememberPreference(
         MiniPlayerShowPlayPauseKey,
         defaultValue = true
-    )
-    val (miniPlayerSpinArt, onMiniPlayerSpinArtChange) = rememberPreference(
-        com.ikyvortex.vortexmusic.constants.MiniPlayerSpinArtKey,
-        defaultValue = true
-    )
-    val (appLogoTheme, onAppLogoThemeChange) = rememberEnumPreference(
-        com.ikyvortex.vortexmusic.constants.AppLogoThemeKey,
-        defaultValue = com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.MONOCHROME_WHITE
-    )
-    val (reduceMotion, onReduceMotionChange) = rememberPreference(
-        com.ikyvortex.vortexmusic.constants.ReduceMotionKey,
-        defaultValue = false
-    )
-    val (hideSystemNavBar, onHideSystemNavBarChange) = rememberPreference(
-        com.ikyvortex.vortexmusic.constants.HideSystemNavBarKey,
-        defaultValue = false
-    )
-    val (preferredRefreshRate, onPreferredRefreshRateChange) = rememberPreference(
-        com.ikyvortex.vortexmusic.constants.PreferredRefreshRateKey,
-        defaultValue = "AUTO"
-    )
-    val (hapticFeedbackEnabled, onHapticFeedbackEnabledChange) = rememberPreference(
-        com.ikyvortex.vortexmusic.constants.HapticFeedbackEnabledKey,
-        defaultValue = true
-    )
-    val (openingSoundEnabled, onOpeningSoundEnabledChange) = rememberPreference(
-        com.ikyvortex.vortexmusic.constants.OpeningSoundEnabledKey,
-        defaultValue = false
     )
     val (lyricsTextSize, onLyricsTextSizeChange) = rememberPreference(LyricsTextSizeKey, defaultValue = 20f)
     val (lyricsLineSpacing, onLyricsLineSpacingChange) = rememberPreference(LyricsLineSpacingKey, defaultValue = 1.3f)
@@ -807,11 +809,21 @@ fun AppearanceSettings(
                 )
 
                 Slider(
-                    value = tempFontScale,
+                    value = tempFontScale.coerceIn(0.85f, 1.30f),
                     onValueChange = { tempFontScale = it },
-                    valueRange = 0.8f..1.5f,
-                    steps = 6,
+                    valueRange = 0.85f..1.30f,
+                    steps = 8,
                     modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                        "85%–130% app scale; combines cleanly with Android system font size.",
+                        "Skala aplikasi 85%–130%; tetap selaras dengan skala font sistem Android."
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
@@ -1298,291 +1310,70 @@ fun AppearanceSettings(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        // 1. Bagian "Tema & Warna Logo" dengan Preview Langsung + Carousel 28 Warna Logo
-        /* HIDDEN_OLD_LOGO_CAROUSEL */ if (false) {
-com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
-            val cardShape = RoundedCornerShape(22.dp)
-            val presets = remember { com.ikyvortex.vortexmusic.ui.theme.AppLogoTheme.entries }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 14.dp)
-                    .clip(cardShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f), cardShape)
-                    .border(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), cardShape)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Tema & Warna Logo",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "${appLogoTheme.displayName} • ${presets.size} preset tersedia",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    com.ikyvortex.vortexmusic.ui.component.VortexTopBarBrand(
-                        logoTheme = appLogoTheme,
-                        compact = true
-                    )
-                }
-
-                androidx.compose.foundation.lazy.LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    items(presets.size) { idx ->
-                        val preset = presets[idx]
-                        val selected = preset == appLogoTheme
-                        val itemShape = RoundedCornerShape(16.dp)
-                        Column(
-                            modifier = Modifier
-                                .width(78.dp)
-                                .clip(itemShape)
-                                .background(
-                                    if (selected) preset.primaryColor.copy(alpha = 0.18f)
-                                    else MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
-                                    itemShape
-                                )
-                                .border(
-                                    width = if (selected) 1.5.dp else 0.8.dp,
-                                    color = if (selected) preset.primaryColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                    shape = itemShape
-                                )
-                                .clickable { onAppLogoThemeChange(preset) }
-                                .padding(vertical = 10.dp, horizontal = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(preset.logoBrush())
-                                    .border(
-                                        1.dp,
-                                        androidx.compose.ui.graphics.Color.White.copy(alpha = if (selected) 0.9f else 0.25f),
-                                        androidx.compose.foundation.shape.CircleShape
-                                    )
-                            )
-                            Text(
-                                text = preset.displayName,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        }
-
-        // 2. Pengaturan Animasi, Cover Berputar, Layar & Refresh Rate (Gaya Toggle Modern)
-        com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 1) {
-            val cardShape = RoundedCornerShape(22.dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-                    .clip(cardShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f), cardShape)
-                    .border(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), cardShape)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Animasi & Pengalaman Layar",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                AppearanceModernToggleRow(
-                    title = "Kurangi gerakan",
-                    subtitle = "Matikan animasi berat agar navigasi lebih hemat & instan",
-                    checked = reduceMotion,
-                    onCheckedChange = onReduceMotionChange
-                )
-                AppearanceModernToggleRow(
-                    title = "Cover berputar",
-                    subtitle = "Putar cover bulat di Mini Player & 2 piringan di layar lirik",
-                    checked = miniPlayerSpinArt,
-                    onCheckedChange = onMiniPlayerSpinArtChange
-                )
-                AppearanceModernToggleRow(
-                    title = "Sembunyikan bilah navigasi HP",
-                    subtitle = "Aktifkan mode imersif layar penuh",
-                    checked = hideSystemNavBar,
-                    onCheckedChange = onHideSystemNavBarChange
-                )
-                AppearanceModernToggleRow(
-                    title = "Getaran halus",
-                    subtitle = "Haptic feedback lembut saat mengetuk kontrol",
-                    checked = hapticFeedbackEnabled,
-                    onCheckedChange = onHapticFeedbackEnabledChange
-                )
-                AppearanceModernToggleRow(
-                    title = "Suara pembuka",
-                    subtitle = "Efek audio ringan saat splash screen Vortex Music muncul",
-                    checked = openingSoundEnabled,
-                    onCheckedChange = onOpeningSoundEnabledChange
-                )
-
-                // Pemilih Refresh Rate bergaya tombol pill: Otomatis, 60 Hz, 90 Hz, 120 Hz
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Refresh Rate",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val rates = listOf(
-                            "AUTO" to "Otomatis",
-                            "60" to "60 Hz",
-                            "90" to "90 Hz",
-                            "120" to "120 Hz"
-                        )
-                        rates.forEach { (key, label) ->
-                            val active = preferredRefreshRate == key
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(36.dp)
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(
-                                        if (active) MaterialTheme.colorScheme.onSurface
-                                        else MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                                        androidx.compose.foundation.shape.CircleShape
-                                    )
-                                    .border(
-                                        0.85.dp,
-                                        if (active) androidx.compose.ui.graphics.Color.Transparent
-                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                        androidx.compose.foundation.shape.CircleShape
-                                    )
-                                    .clickable {
-                                        onPreferredRefreshRateChange(key)
-                                        onEnableHighRefreshRateChange(key != "60")
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium,
-                                    color = if (active) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
+        val activeStyledTheme = com.ikyvortex.vortexmusic.ui.theme.LocalActiveStyledTheme.current
+        val styledEffectsOn = com.ikyvortex.vortexmusic.ui.theme.LocalStyledThemeEffectEnabled.current
         Material3SettingsGroup(
             title = stringResource(R.string.theme),
-            items = buildList {
-                add(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.ic_dynamic_icon),
-                        title = { Text(stringResource(R.string.enable_dynamic_icon)) },
-                        description = {
-                            Text(
-                                "Mengubah ikon aplikasi Vortex Music di layar utama (Home Screen) agar mengikuti warna tema sistem / Material You secara otomatis."
+            items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.palette),
+                    title = {
+                        Text(
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "Styled Themes & 15 HD Icons",
+                                "Tema Bergaya & 15 Ikon HD"
                             )
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = enableDynamicIcon,
-                                onCheckedChange = { handleIconChange(it) },
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(
-                                            id = if (enableDynamicIcon) R.drawable.check else R.drawable.close
-                                        ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
+                        )
+                    },
+                    description = {
+                        val themeLabel = com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                            activeStyledTheme.nameEn,
+                            activeStyledTheme.nameId
+                        )
+                        val effectLabel = if (styledEffectsOn) {
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Effects ON", "Efek Aktif")
+                        } else {
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Colors only", "Warna Saja")
+                        }
+                        Text("$themeLabel • $effectLabel")
+                    },
+                    trailingContent = {
+                        com.ikyvortex.vortexmusic.ui.component.VortexGlassLogoBadge(
+                            size = 32.dp,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        )
+                    },
+                    onClick = { navController.navigate("settings/appearance/theme") }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.ic_dynamic_icon),
+                    title = { Text(stringResource(R.string.enable_dynamic_icon)) },
+                    description = {
+                        Text(
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "Use adaptive round icon (on) or classic dark icon (off); applies on exit",
+                                "Pakai ikon adaptif bulat (aktif) atau klasik gelap (nonaktif); diterapkan saat keluar aplikasi"
                             )
-                        },
-                        onClick = { handleIconChange(!enableDynamicIcon) }
-                    )
-                )
-                add(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.speed),
-                        title = { Text(stringResource(R.string.enable_high_refresh_rate)) },
-                        description = { Text(stringResource(R.string.enable_high_refresh_rate_desc)) },
-                        trailingContent = {
-                            Switch(
-                                checked = enableHighRefreshRate,
-                                onCheckedChange = onEnableHighRefreshRateChange,
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(
-                                            id = if (enableHighRefreshRate) R.drawable.check else R.drawable.close
-                                        ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = { onEnableHighRefreshRateChange(!enableHighRefreshRate) }
-                    )
-                )
-                add(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.palette),
-                        title = { Text("Tema Warna Cover / Thumbnail Musik") },
-                        description = {
-                            Text("Otomatis sesuaikan warna Frosted Glass & aksen aplikasi dengan warna cover lagu yang sedang diputar")
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = dynamicTheme,
-                                onCheckedChange = onDynamicThemeChange,
-                                thumbContent = {
-                                    Icon(
-                                        painter = painterResource(
-                                            id = if (dynamicTheme) R.drawable.check else R.drawable.close
-                                        ),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
-                            )
-                        },
-                        onClick = { onDynamicThemeChange(!dynamicTheme) }
-                    )
-                )
-                add(
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.palette),
-                        title = { Text(stringResource(R.string.theme)) },
-                        description = { Text(stringResource(R.string.theme_desc)) },
-                        onClick = { navController.navigate("settings/appearance/theme") }
-                    )
-                )
-            }
+                        )
+                    },
+                    trailingContent = {
+                        Switch(
+                            checked = enableDynamicIcon,
+                            onCheckedChange = { handleIconChange(it) },
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (enableDynamicIcon) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { handleIconChange(!enableDynamicIcon) }
+                ),
+            )
         )
 
         Spacer(modifier = Modifier.height(27.dp))
@@ -1611,15 +1402,24 @@ com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
                     title = { Text("Spotify Dynamic Island") },
                     description = {
                         val modeLabel = when (dynamicIslandMode) {
-                            com.ikyvortex.vortexmusic.constants.DynamicIslandMode.BOLA -> "Bola"
-                            com.ikyvortex.vortexmusic.constants.DynamicIslandMode.KECIL -> "Kecil"
-                            com.ikyvortex.vortexmusic.constants.DynamicIslandMode.SEDANG -> "Sedang"
+                            com.ikyvortex.vortexmusic.constants.DynamicIslandMode.BOLA ->
+                                com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Orb", "Bola")
+                            com.ikyvortex.vortexmusic.constants.DynamicIslandMode.KECIL ->
+                                com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Compact", "Kecil")
+                            com.ikyvortex.vortexmusic.constants.DynamicIslandMode.SEDANG ->
+                                com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Medium", "Sedang")
                         }
                         Text(
                             if (dynamicIslandEnabled) {
-                                "Aktif • Mode $modeLabel • Kostumisasi Warna"
+                                com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                    "Active • $modeLabel Mode • Color Customization",
+                                    "Aktif • Mode $modeLabel • Kostumisasi Warna"
+                                )
                             } else {
-                                "Nonaktif bawaan • Aktifkan Mode Bola / Kecil / Sedang & Kostumisasi Warna"
+                                com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                    "Off by default • Enable Orb / Compact / Medium Mode & Color Customization",
+                                    "Nonaktif bawaan • Aktifkan Mode Bola / Kecil / Sedang & Kostumisasi Warna"
+                                )
                             }
                         )
                     },
@@ -1795,27 +1595,6 @@ com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
                     onClick = { onUseNewPlayerDesignChange(!useNewPlayerDesign) }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.play),
-                    title = { Text("Putar Cover Mini Player") },
-                    description = { Text("Animasi putaran halus pada cover bulat saat musik diputar") },
-                    trailingContent = {
-                        Switch(
-                            checked = miniPlayerSpinArt,
-                            onCheckedChange = onMiniPlayerSpinArtChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (miniPlayerSpinArt) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    },
-                    onClick = { onMiniPlayerSpinArtChange(!miniPlayerSpinArt) }
-                ),
-                Material3SettingsItem(
                     icon = painterResource(R.drawable.gradient),
                     title = { Text(stringResource(R.string.player_background_style)) },
                     description = {
@@ -1829,6 +1608,34 @@ com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
                         )
                     },
                     onClick = { showPlayerBackgroundDialog = true }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.slow_motion_video),
+                    title = { Text("CanvasArt") },
+                    description = {
+                        Text(
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "Display automatic animated background videos from CanvasArt on the player screen",
+                                "Tampilkan video animasi latar otomatis dari CanvasArt di layar pemutar"
+                            )
+                        )
+                    },
+                    trailingContent = {
+                        Switch(
+                            checked = canvasArtEnabled,
+                            onCheckedChange = onCanvasArtEnabledChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (canvasArtEnabled) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onCanvasArtEnabledChange(!canvasArtEnabled) }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.hide_image),
@@ -2143,17 +1950,8 @@ com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
                     title = { Text(stringResource(R.string.lyrics_custom_font)) },
-                    description = {
-                        Text(
-                            when (lyricsFont) {
-                                LyricsFont.SYSTEM_DEFAULT -> stringResource(R.string.lyrics_custom_font_default)
-                                LyricsFont.OUTFIT -> "Outfit"
-                                LyricsFont.MANROPE -> "Manrope"
-                                LyricsFont.SPACE_GROTESK -> "Space Grotesk"
-                            }
-                        )
-                    },
-                    onClick = { showLyricsFontDialog = true }
+                    description = { Text(resolvedFonts.lyrics.displayName) },
+                    onClick = { activeRolePickerTarget = com.ikyvortex.vortexmusic.font.FontRole.LYRICS }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
@@ -2203,6 +2001,27 @@ com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
         Material3SettingsGroup(
             title = stringResource(R.string.misc),
             items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.speed),
+                    title = { Text(stringResource(R.string.enable_high_refresh_rate)) },
+                    description = { Text(stringResource(R.string.enable_high_refresh_rate_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = enableHighRefreshRate,
+                            onCheckedChange = onEnableHighRefreshRateChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (enableHighRefreshRate) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onEnableHighRefreshRateChange(!enableHighRefreshRate) }
+                ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.grid_view),
                     title = { Text(stringResource(R.string.home_layout_mode)) },
@@ -2455,23 +2274,130 @@ com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
 
         Spacer(modifier = Modifier.height(27.dp))
 
+        val totalFontStorage = remember(downloadedCustomFonts) {
+            downloadedCustomFonts.sumOf { it.totalSizeBytes }
+        }
         Material3SettingsGroup(
             title = stringResource(R.string.fonts),
             items = listOf(
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.ic_font),
-                    title = { Text(stringResource(R.string.app_font)) },
+                    icon = painterResource(R.drawable.search),
+                    title = {
+                        Text(
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "Search & download fonts",
+                                "Cari & unduh font"
+                            )
+                        )
+                    },
                     description = {
                         Text(
-                            when (selectedFont) {
-                                AppFont.DEFAULT -> stringResource(R.string.default_)
-                                AppFont.OUTFIT -> "Outfit"
-                                AppFont.MANROPE -> "Manrope"
-                                AppFont.SPACE_GROTESK -> "Space Grotesk"
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "Browse Google Fonts, DaFont & Fontshare with live preview",
+                                "Jelajahi Google Fonts, DaFont & Fontshare dengan pratinjau langsung"
+                            )
+                        )
+                    },
+                    onClick = { navController.navigate("settings/appearance/fonts/store") }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.downloaded),
+                    title = {
+                        Text(
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "Downloaded & Imported Fonts",
+                                "Font terunduh & Impor"
+                            )
+                        )
+                    },
+                    description = {
+                        Text(
+                            if (downloadedCustomFonts.isEmpty()) {
+                                com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                    "Manage offline fonts or import .ttf / .otf files",
+                                    "Kelola font tersimpan atau impor file .ttf / .otf"
+                                )
+                            } else {
+                                com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                    "${downloadedCustomFonts.size} font(s) • ${com.ikyvortex.vortexmusic.font.CustomFontManager.formatBytes(totalFontStorage)}",
+                                    "${downloadedCustomFonts.size} font • ${com.ikyvortex.vortexmusic.font.CustomFontManager.formatBytes(totalFontStorage)}"
+                                )
                             }
                         )
                     },
-                    onClick = { showFontSelectionDialog = true }
+                    onClick = { navController.navigate("settings/appearance/fonts/downloaded") }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.ic_font),
+                    title = {
+                        Text(
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "App UI / Body Font",
+                                "Font UI / Teks Aplikasi"
+                            )
+                        )
+                    },
+                    description = { Text(resolvedFonts.ui.displayName) },
+                    onClick = { activeRolePickerTarget = com.ikyvortex.vortexmusic.font.FontRole.APP_UI }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.ic_font),
+                    title = {
+                        Text(
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "Display / Heading Font",
+                                "Font Judul / Display"
+                            )
+                        )
+                    },
+                    description = { Text(resolvedFonts.display.displayName) },
+                    onClick = { activeRolePickerTarget = com.ikyvortex.vortexmusic.font.FontRole.DISPLAY }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.lyrics),
+                    title = {
+                        Text(
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "Lyrics & Lock Screen Font",
+                                "Font Lirik & Layar Kunci"
+                            )
+                        )
+                    },
+                    description = { Text(resolvedFonts.lyrics.displayName) },
+                    onClick = { activeRolePickerTarget = com.ikyvortex.vortexmusic.font.FontRole.LYRICS }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.palette),
+                    title = {
+                        Text(
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "Poster & Lyric Video Font",
+                                "Font Poster & Video Lirik"
+                            )
+                        )
+                    },
+                    description = { Text(resolvedFonts.exporter.displayName) },
+                    onClick = { activeRolePickerTarget = com.ikyvortex.vortexmusic.font.FontRole.EXPORTER }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.check),
+                    title = {
+                        Text(
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "Apply One Font to All Roles",
+                                "Terapkan ke Semua"
+                            )
+                        )
+                    },
+                    description = {
+                        Text(
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "Set UI, Display, Lyrics, and Poster font together",
+                                "Gunakan satu font yang sama untuk UI, Judul, Lirik, dan Poster"
+                            )
+                        )
+                    },
+                    onClick = { showApplyAllFontDialog = true }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.ic_font),
@@ -2486,25 +2412,86 @@ com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
                     onClick = { showFontBoldnessDialog = true }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.ic_font),
-                    title = { Text("Font Store") },
-                    description = { Text("Jelajahi & unduh font kustom online") },
-                    onClick = { navController.navigate("settings/appearance/fonts/store") }
+                    icon = painterResource(R.drawable.lyrics),
+                    title = { Text(stringResource(R.string.lyrics_line_spacing)) },
+                    description = { Text("${String.format("%.1f", lyricsLineSpacing)}x") },
+                    onClick = { showLyricsLineSpacingDialog = true }
                 ),
                 Material3SettingsItem(
-                    icon = painterResource(R.drawable.ic_font),
-                    title = { Text("Font Terunduh") },
-                    description = { Text("Kelola & terapkan font UI, lirik, dan poster") },
-                    onClick = { navController.navigate("settings/appearance/fonts/downloaded") }
-                ),
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.ic_font),
-                    title = { Text("Lisensi Font") },
-                    description = { Text("Informasi lisensi open-source font") },
+                    icon = painterResource(R.drawable.info),
+                    title = {
+                        Text(
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "Font Licenses",
+                                "Lisensi Font"
+                            )
+                        )
+                    },
+                    description = {
+                        Text(
+                            com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                "View open-source licenses & sources for installed fonts",
+                                "Lihat lisensi & sumber untuk setiap font terpasang"
+                            )
+                        )
+                    },
                     onClick = { navController.navigate("settings/appearance/fonts/licenses") }
-                )
+                ),
             )
         )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        androidx.compose.material3.Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = androidx.compose.material3.CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                    "Note: Android media notifications and home screen widgets always render using the system font and cannot use custom fonts.",
+                    "Catatan: Notifikasi media Android dan widget layar utama selalu memakai font sistem Android sehingga tidak mengikuti font kustom aplikasi."
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(14.dp),
+            )
+        }
+
+        activeRolePickerTarget?.let { role ->
+            FontRoleSelectionDialog(
+                title = com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(role.labelEn, role.labelId),
+                currentFontId = resolvedFonts.forRole(role).selectedId,
+                downloadedFonts = downloadedCustomFonts,
+                onSelect = { chosenId ->
+                    coroutineScope.launch {
+                        com.ikyvortex.vortexmusic.font.CustomFontManager.applyFontToRole(context, role, chosenId)
+                        activeRolePickerTarget = null
+                    }
+                },
+                onDismiss = { activeRolePickerTarget = null },
+            )
+        }
+
+        if (showApplyAllFontDialog) {
+            FontRoleSelectionDialog(
+                title = com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                    "Apply Font to All Roles",
+                    "Terapkan ke Semua"
+                ),
+                currentFontId = resolvedFonts.ui.selectedId,
+                downloadedFonts = downloadedCustomFonts,
+                onSelect = { chosenId ->
+                    coroutineScope.launch {
+                        com.ikyvortex.vortexmusic.font.CustomFontManager.applyFontToAllRoles(context, chosenId)
+                        showApplyAllFontDialog = false
+                    }
+                },
+                onDismiss = { showApplyAllFontDialog = false },
+            )
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
     }
@@ -2523,47 +2510,6 @@ com.ikyvortex.vortexmusic.ui.component.StaggeredSlideFade(index = 0) {
             }
         }
     )
-}
-
-@Composable
-private fun AppearanceModernToggleRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange
-        )
-    }
 }
 
 enum class DarkMode {
@@ -2596,3 +2542,96 @@ enum class AppFont {
     MANROPE,
     SPACE_GROTESK,
 }
+
+@Composable
+private fun FontRoleSelectionDialog(
+    title: String,
+    currentFontId: String,
+    downloadedFonts: List<com.ikyvortex.vortexmusic.font.DownloadedFontMetadata>,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                com.ikyvortex.vortexmusic.font.BuiltInFontOption.entries.forEach { preset ->
+                    val selected = currentFontId.equals(preset.prefValue, ignoreCase = true)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(preset.prefValue) }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
+                                preset.displayNameEn,
+                                preset.displayNameId,
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        if (selected) {
+                            Icon(
+                                painter = painterResource(R.drawable.check),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+                if (downloadedFonts.isNotEmpty()) {
+                    androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+                    downloadedFonts.forEach { meta ->
+                        val selected = currentFontId.equals(meta.id, ignoreCase = true)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(meta.id) }
+                                .padding(vertical = 10.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = meta.family,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = if (meta.isImported) {
+                                        com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized("Imported", "Impor Lokal")
+                                    } else {
+                                        meta.category
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    painter = painterResource(R.drawable.check),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
+}
+

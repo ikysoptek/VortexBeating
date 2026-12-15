@@ -1069,3 +1069,6 @@ val StoryReaderSettingsJsonKey = stringPreferencesKey("storyReaderSettingsJson")
 
 val LockScreenPlayerEnabledKey = booleanPreferencesKey("lockScreenPlayerEnabled")
 val LockScreenShowLyricsKey = booleanPreferencesKey("lockScreenShowLyrics")
+
+val CustomAppIconUriKey = stringPreferencesKey("customAppIconUri")
+val DeveloperPhotoUriKey = stringPreferencesKey("developerPhotoUri")

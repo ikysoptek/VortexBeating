@@ -250,25 +250,6 @@ fun PlaylistMenu(
         )
     }
 
-    val showPosterDialog = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    if (showPosterDialog.value) {
-        androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showPosterDialog.value = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            com.ikyvortex.vortexmusic.ui.component.PosterEditorSheet(
-                title = playlist.playlist.name,
-                artist = "Playlist",
-                thumbnailUrl = playlist.thumbnailUrl ?: playlist.thumbnails.firstOrNull(),
-                onSave = {
-                    showPosterDialog.value = false
-                    onDismiss()
-                },
-                onDismiss = { showPosterDialog.value = false }
-            )
-        }
-    }
-
     PlaylistListItem(
         playlist = playlist,
         trailingContent = {

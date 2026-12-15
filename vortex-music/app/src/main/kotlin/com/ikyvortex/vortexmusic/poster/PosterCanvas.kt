@@ -1,10 +1,11 @@
 /**
- * Vortex Music Corporation (VMC) Project (C) 2026
+ * Vortex Music Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.poster
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -63,7 +64,6 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -78,6 +78,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ikyvortex.vortexmusic.R
+import com.ikyvortex.vortexmusic.ui.theme.Outfit
 import kotlin.math.roundToInt
 
 private fun fmtTime(seconds: Int): String {
@@ -89,7 +90,7 @@ private fun fmtTime(seconds: Int): String {
  * Kartu pemutar musik Mode 1 (100% mirip referensi kartu kaca akrilik Vortex Music):
  * - Kaca akrilik gelap transparan (smoked glass acrylic) dengan border putih glowing + rim dalam
  * - Cover album di kiri dengan bingkai putih membulat glowing
- * - Label brand gelombang (~) + "Vortex Music" + judul tebal + artis + ikon hati (♡)
+ * - Label brand gelombang (~) + "ANTIDOP MUSIK" + judul tebal + artis + ikon hati (♡)
  * - Slider progress dengan titik bulatan putih (thumb) + durasi MM:SS
  * - Tombol kontrol pemutar lengkap: Shuffle, Rewind, Pause, FastForward, Repeat
  * - Baris pengatur volume di bagian bawah (VolumeMute - bar slider - VolumeUp)
@@ -108,9 +109,9 @@ fun PosterCard(
 
     val baseColor = card.color?.let { Color(it) }
     val cardBg = if (baseColor != null) {
-        baseColor.copy(alpha = 0.88f)
+        baseColor.copy(alpha = 0.34f)
     } else {
-        Color(0xE0111216) // Smoked glass acrylic transparan elegan sesuai referensi
+        Color(0x33FFFFFF) // Smoked glass acrylic transparan elegan sesuai referensi
     }
     val textColor = Color.White
     val cornerRadius = dp(0.082f)
@@ -128,9 +129,9 @@ fun PosterCard(
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFFB8BDC7).copy(alpha = 0.70f),
-                            Color(0xFF565A62).copy(alpha = 0.65f),
-                            Color(0xFF2B2E34).copy(alpha = 0.70f),
+                            Color(0xFFB8BDC7).copy(alpha = 0.28f),
+                            Color(0xFF565A62).copy(alpha = 0.16f),
+                            Color(0xFF2B2E34).copy(alpha = 0.12f),
                         )
                     )
                 )
@@ -142,6 +143,7 @@ fun PosterCard(
                 .shadow(dp(0.035f), shape, clip = false)
                 .clip(shape)
                 .background(cardBg)
+                .background(Brush.verticalGradient(listOf(Color(0x14000000), Color(0x59000000))))
                 .border(
                     BorderStroke(
                         dp(0.009f),
@@ -157,13 +159,24 @@ fun PosterCard(
                 )
                 .padding(horizontal = dp(0.046f), vertical = dp(0.034f)),
         ) {
-            // Efek pantulan cahaya kaca diagonal dari bawah-kiri ke kanan-atas (shine)
+            // Efek pantulan cahaya kaca diagonal + rim cahaya dalam
             Canvas(Modifier.fillMaxSize()) {
-                drawCardDiagonalShine(
-                    width = size.width,
-                    height = size.height,
-                    baseIntensity = 0.14f,
-                    sweepProgress = -1f,
+                val sheen = Path().apply {
+                    moveTo(size.width * 0.14f, 0f)
+                    lineTo(size.width * 0.56f, 0f)
+                    lineTo(size.width * 0.24f, size.height)
+                    lineTo(0f, size.height)
+                    close()
+                }
+                drawPath(
+                    path = sheen,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.10f),
+                            Color.White.copy(alpha = 0.02f),
+                            Color.Transparent,
+                        ),
+                    )
                 )
             }
 
@@ -213,14 +226,16 @@ fun PosterCard(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             BrandWaveIcon(
                                 color = textColor.copy(alpha = 0.80f),
-                                modifier = Modifier.size(width = dp(0.036f), height = dp(0.018f)),
+                                modifier = Modifier.size(dp(0.030f)),
                             )
                             Spacer(Modifier.width(dp(0.012f)))
                             Text(
-                                text = "Vortex Music",
-                                color = textColor.copy(alpha = 0.80f),
-                                fontSize = sp(0.034f),
-                                fontWeight = FontWeight.Medium,
+                                text = "ANTIDOP MUSIK",
+                                color = textColor.copy(alpha = 0.72f),
+                                fontSize = sp(0.032f),
+                                fontFamily = com.ikyvortex.vortexmusic.ui.theme.SoftDisplayFont,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = sp(0.004f),
                             )
                         }
                         Text(
@@ -413,27 +428,14 @@ fun PosterCard(
 
 @Composable
 private fun BrandWaveIcon(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val path = Path().apply {
-            val hMid = size.height * 0.55f
-            val amp = size.height * 0.44f
-            moveTo(0f, hMid)
-            cubicTo(
-                size.width * 0.22f, hMid + amp,
-                size.width * 0.36f, hMid - amp,
-                size.width * 0.58f, hMid - amp * 0.35f,
-            )
-            quadraticTo(
-                size.width * 0.78f, hMid + amp * 0.15f,
-                size.width, hMid - amp * 0.25f,
-            )
-        }
-        drawPath(
-            path = path,
-            color = color,
-            style = Stroke(width = size.height * 0.21f, cap = StrokeCap.Round),
-        )
-    }
+    // Logo Vortex Music (kepala singa) - tipis dan sedikit transparan
+    Image(
+        painter = painterResource(R.drawable.antidop_mark),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        alpha = 0.78f,
+        modifier = modifier.clip(RoundedCornerShape(percent = 24)),
+    )
 }
 
 private fun fmtMs(seconds: Int): String {
@@ -445,7 +447,7 @@ private fun fmtMs(seconds: Int): String {
  * Kartu pemutar vertikal Mode 2 (100% mirip referensi Mode 2 & kartu akrilik Vortex Music):
  * - Frame kaca akrilik metalik 3D gelap dengan ketebalan bezel 3D di sisi luar & kilau kaca diagonal
  * - Cover besar 1:1 membulat dengan border putih glowing + kilau bintang di sudut bingkai cover
- * - Baris brand: ikon gelombang (~) + "Vortex Music"
+ * - Baris brand: ikon gelombang (~) + "ANTIDOP MUSIK"
  * - Judul tebal + artis + ikon hati outline di kanan
  * - Slider progress dengan titik bulatan putih + waktu elapsed & durasi
  * - Tombol Shuffle, FastRewind, Pause, FastForward, Repeat
@@ -459,37 +461,17 @@ fun PosterCardVertical(
     sparkle: Boolean,
     rotY: Float = 0f,
     sparkleStyle: Int = 0,
-    landingEdgeGlow: Float = 0f,
-    shineProgress: Float = -1f,
-    sparklePulse: Float = 1f,
-    enableShine: Boolean = true,
-    cardTheme: Mode2CardTheme = Mode2CardTheme.DEFAULT_ACRYLIC,
     modifier: Modifier = Modifier,
 ) {
-    if (cardTheme == Mode2CardTheme.GLASSMORPHISM) {
-        PosterCardVerticalGlassmorphism(
-            card = card,
-            widthPx = widthPx,
-            sparkle = sparkle,
-            rotY = rotY,
-            sparkleStyle = sparkleStyle,
-            landingEdgeGlow = landingEdgeGlow,
-            shineProgress = shineProgress,
-            sparklePulse = sparklePulse,
-            enableShine = enableShine,
-            modifier = modifier,
-        )
-        return
-    }
     val density = LocalDensity.current
     fun sp(f: Float) = with(density) { (widthPx * f).toSp() }
     fun dp(f: Float): Dp = with(density) { (widthPx * f).toDp() }
 
     val baseColor = card.color?.let { Color(it) }
     val cardBg = if (baseColor != null) {
-        baseColor.copy(alpha = 0.88f)
+        baseColor.copy(alpha = 0.34f)
     } else {
-        Color(0xE0111216) // Translucent smoked acrylic glass persis referensi kartu Vortex Music
+        Color(0x33FFFFFF) // Translucent smoked acrylic glass persis referensi kartu Vortex Music
     }
     val textColor = Color.White
     val cornerRadius = dp(0.095f)
@@ -515,9 +497,9 @@ fun PosterCardVertical(
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFFC4C9D2),
-                            Color(0xFF6B7079),
-                            Color(0xFF34373D),
+                            Color(0x55C4C9D2),
+                            Color(0x286B7079),
+                            Color(0x1434373D),
                         )
                     )
                 )
@@ -535,6 +517,7 @@ fun PosterCardVertical(
                 .shadow(dp(0.050f), shape, clip = false)
                 .clip(shape)
                 .background(cardBg)
+                .background(Brush.verticalGradient(listOf(Color(0x14000000), Color(0x59000000))))
                 .border(
                     width = dp(0.011f),
                     brush = Brush.linearGradient(
@@ -547,16 +530,27 @@ fun PosterCardVertical(
                     shape = shape,
                 )
         ) {
-            // Efek pantulan kaca shine diagonal (hanya pada kartu, tidak mengenai gambar asli) + inner glass rim
+            // Efek pantulan kaca diagonal lembut + inner glass rim
             Canvas(Modifier.fillMaxSize()) {
-                if (enableShine) {
-                    drawCardDiagonalShine(
-                        width = size.width,
-                        height = size.height,
-                        baseIntensity = 0.16f,
-                        sweepProgress = shineProgress,
-                    )
+                val sheen = Path().apply {
+                    moveTo(size.width * 0.14f, 0f)
+                    lineTo(size.width * 0.64f, 0f)
+                    lineTo(size.width * 0.20f, size.height)
+                    lineTo(0f, size.height)
+                    close()
                 }
+                drawPath(
+                    path = sheen,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.11f),
+                            Color.White.copy(alpha = 0.03f),
+                            Color.Transparent,
+                        ),
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, size.height * 0.65f),
+                    )
+                )
 
                 // Garis pantulan dalam tipis (inner glass highlight)
                 val inset = size.width * 0.016f
@@ -573,28 +567,6 @@ fun PosterCardVertical(
                     cornerRadius = CornerRadius(size.width * 0.082f, size.width * 0.082f),
                     style = Stroke(width = size.width * 0.003f),
                 )
-
-                // Kilau cahaya halus di tepi kartu saat mendarat (Foto Live Mode 2)
-                if (landingEdgeGlow > 0.001f) {
-                    val g = landingEdgeGlow.coerceIn(0f, 1f)
-                    val rimInset = size.width * 0.008f
-                    drawRoundRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.65f * g),
-                                Color(0xFFD8F0FF).copy(alpha = 0.28f * g),
-                                Color.White.copy(alpha = 0.60f * g),
-                            ),
-                            start = Offset(0f, 0f),
-                            end = Offset(size.width, size.height),
-                        ),
-                        topLeft = Offset(rimInset, rimInset),
-                        size = Size(size.width - rimInset * 2, size.height - rimInset * 2),
-                        cornerRadius = CornerRadius(size.width * 0.090f, size.width * 0.090f),
-                        style = Stroke(width = size.width * 0.018f),
-                        blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
-                    )
-                }
             }
 
             Column(
@@ -655,15 +627,17 @@ fun PosterCardVertical(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 BrandWaveIcon(
                                     color = textColor.copy(alpha = 0.82f),
-                                    modifier = Modifier.size(width = dp(0.044f), height = dp(0.020f)),
+                                    modifier = Modifier.size(dp(0.034f)),
                                 )
                                 Spacer(Modifier.width(dp(0.014f)))
                                 Text(
-                                    text = "Vortex Music",
-                                    color = textColor.copy(alpha = 0.82f),
-                                    fontSize = sp(0.038f),
+                                    text = "ANTIDOP MUSIK",
+                                    color = textColor.copy(alpha = 0.74f),
+                                    fontSize = sp(0.036f),
                                     lineHeight = sp(0.042f),
-                                    fontWeight = FontWeight.Medium,
+                                    fontFamily = com.ikyvortex.vortexmusic.ui.theme.SoftDisplayFont,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = sp(0.0045f),
                                 )
                             }
                             Spacer(Modifier.height(dp(0.004f)))
@@ -833,17 +807,15 @@ fun PosterCardVertical(
             }
         }
 
-        // Pantulan cahaya optik realistis di tepi bezel kaca (hanya di kartu)
-        if (sparkle || landingEdgeGlow > 0.01f) {
-            val flareSize = dp(0.28f)
+        // Pantulan cahaya optik realistis di tepi bezel kaca (lebih glow, agak transparan, dan sedikit lebih besar)
+        if (sparkle) {
+            val flareSize = dp(0.26f)
             val half = flareSize / 2
-            val flareBoost = (if (sparkle) (1f + 0.24f * landingEdgeGlow) else (0.85f * landingEdgeGlow)) * sparklePulse
             when (sparkleStyle % 3) {
                 1 -> {
                     // Sudut kiri-atas bezel
                     StarFlare(
                         rimAngleDeg = 38f,
-                        intensity = flareBoost,
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .offset(x = dp(0.022f) - half, y = dp(0.018f) - half)
@@ -854,7 +826,6 @@ fun PosterCardVertical(
                     // Sudut kanan-atas + pantulan halus di tepi kanan-bawah bezel
                     StarFlare(
                         rimAngleDeg = -38f,
-                        intensity = flareBoost,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .offset(x = half - dp(0.022f), y = dp(0.018f) - half)
@@ -862,7 +833,7 @@ fun PosterCardVertical(
                     )
                     StarFlare(
                         rimAngleDeg = 90f,
-                        intensity = 0.82f * flareBoost,
+                        intensity = 0.82f,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .offset(x = half - dp(0.008f), y = -dp(0.28f))
@@ -873,543 +844,10 @@ fun PosterCardVertical(
                     // Sudut kanan-atas bezel
                     StarFlare(
                         rimAngleDeg = -38f,
-                        intensity = flareBoost,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .offset(x = half - dp(0.022f), y = dp(0.018f) - half)
                             .size(flareSize)
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * Tema **Glassmorphism Card** bergaya kartu kaca transparan modern (referensi TikTok):
- * - Permukaan kaca buram transparan (latar foto/video tetap tampak lembut menembus kaca tanpa blok gelap pekat)
- * - Header minimalis `[Logo] Vortex Music` + `···`, cover album membulat bersih, judul + artis + `♡`, progress bar + waktu tersisa, kontrol `<<  ||  >>` tanpa kotak tebal
- * - Efek shine & kilau bintang optik (`✦`) khusus di permukaan/tepi kartu kaca (tidak menutupi gambar asli)
- */
-@Composable
-private fun PosterCardVerticalGlassmorphism(
-    card: PosterCardData,
-    widthPx: Float,
-    sparkle: Boolean,
-    rotY: Float = 0f,
-    sparkleStyle: Int = 0,
-    landingEdgeGlow: Float = 0f,
-    shineProgress: Float = -1f,
-    sparklePulse: Float = 1f,
-    enableShine: Boolean = true,
-    modifier: Modifier = Modifier,
-) {
-    val density = LocalDensity.current
-    fun sp(f: Float) = with(density) { (widthPx * f).toSp() }
-    fun dp(f: Float): Dp = with(density) { (widthPx * f).toDp() }
-
-    val accentColor = Color(card.effectiveColor)
-    val textColor = Color.White
-    val cornerRadius = dp(0.088f)
-    val shape = RoundedCornerShape(cornerRadius)
-    val total = card.song.durationSec.coerceAtLeast(1)
-    val elapsed = (total * card.progress).roundToInt().coerceIn(0, total)
-    val remaining = (total - elapsed).coerceAtLeast(0)
-
-    // Ketebalan kaca kristal tipis mengikuti arah perspektif 3D kartu
-    val bezelShiftX = when {
-        rotY > 2f -> dp(-0.012f)
-        rotY < -2f -> dp(0.012f)
-        else -> dp(0.008f)
-    }
-    val bezelShiftY = dp(-0.006f)
-
-    Box(modifier = modifier.fillMaxSize()) {
-        // 1. Layer ketebalan tepi kaca tipis semi-transparan di belakang kartu
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .offset(x = bezelShiftX, y = bezelShiftY)
-                .clip(shape)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.24f),
-                            Color(0xFFD8EEFF).copy(alpha = 0.14f),
-                            Color(0xFF0B1018).copy(alpha = 0.22f),
-                        )
-                    )
-                )
-        )
-
-        // 2. Badan utama Glassmorphism Card (translucent liquid frosted glass — latar tetap tembus lembut)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .shadow(dp(0.056f), shape, clip = false)
-                .clip(shape)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0x36FFFFFF),
-                            Color(0x30141A24),
-                            Color(0x4610151E),
-                        )
-                    )
-                )
-        ) {
-            // Bias warna cover sangat tipis (alpha rendah) agar nuansa kaca tetap transparan terhadap background
-            val blurred = card.blurredCover ?: card.cover
-            if (blurred != null) {
-                Image(
-                    bitmap = blurred.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alpha = 0.14f,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            // Lapisan refraksi kaca + shine khusus di dalam kartu (tidak menyebar ke gambar asli)
-            Canvas(Modifier.fillMaxSize()) {
-                // Sapuan frosted frost lembut di sudut kiri-atas & tepi bawah kaca
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colorStops = arrayOf(
-                            0.0f to Color.White.copy(alpha = 0.26f),
-                            0.28f to Color(0xFFEAF6FF).copy(alpha = 0.10f),
-                            0.62f to accentColor.copy(alpha = 0.08f),
-                            1.0f to Color.White.copy(alpha = 0.16f),
-                        ),
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width, size.height),
-                    )
-                )
-
-                // Cahaya tepi atas (top specular frost) khas kaca tebal transparan
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colorStops = arrayOf(
-                            0.0f to Color.White.copy(alpha = 0.22f),
-                            0.14f to Color.Transparent,
-                            0.84f to Color.Transparent,
-                            1.0f to Color.White.copy(alpha = 0.14f),
-                        )
-                    )
-                )
-
-                // Kilau kaca shine diagonal strictly di dalam permukaan kartu (bukan di gambar asli)
-                if (enableShine) {
-                    drawCardDiagonalShine(
-                        width = size.width,
-                        height = size.height,
-                        baseIntensity = 0.13f,
-                        sweepProgress = shineProgress,
-                    )
-                }
-
-                // Garis refraksi kaca bagian dalam (crisp inner bevel hairline)
-                val inset = size.width * 0.014f
-                drawRoundRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.56f),
-                            Color.White.copy(alpha = 0.10f),
-                            Color(0xFFE6F4FF).copy(alpha = 0.44f),
-                        ),
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width, size.height),
-                    ),
-                    topLeft = Offset(inset, inset),
-                    size = Size(size.width - inset * 2, size.height - inset * 2),
-                    cornerRadius = CornerRadius(size.width * 0.076f, size.width * 0.076f),
-                    style = Stroke(width = size.width * 0.0032f),
-                )
-
-                // Kilau tepi saat kartu mendarat / memantulkan cahaya gelombang
-                if (landingEdgeGlow > 0.001f) {
-                    val g = landingEdgeGlow.coerceIn(0f, 1f)
-                    val rimInset = size.width * 0.007f
-                    drawRoundRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.72f * g),
-                                Color(0xFFDFF4FF).copy(alpha = 0.28f * g),
-                                Color.White.copy(alpha = 0.68f * g),
-                            ),
-                            start = Offset(0f, 0f),
-                            end = Offset(size.width, size.height),
-                        ),
-                        topLeft = Offset(rimInset, rimInset),
-                        size = Size(size.width - rimInset * 2, size.height - rimInset * 2),
-                        cornerRadius = CornerRadius(size.width * 0.084f, size.width * 0.084f),
-                        style = Stroke(width = size.width * 0.015f),
-                        blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
-                    )
-                }
-            }
-
-            // Border luar kaca kristal tipis tajam (specular rim highlight)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .border(
-                        width = dp(0.0085f),
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.88f),
-                                Color.White.copy(alpha = 0.22f),
-                                Color(0xFFE8F6FF).copy(alpha = 0.78f),
-                            )
-                        ),
-                        shape = shape,
-                    )
-            )
-
-            // Konten kartu bersih langsung di atas kaca (tanpa kotak gelap tambahan di bawah cover)
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = dp(0.072f), vertical = dp(0.050f)),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                // 1. Header minimalis: [Logo] Vortex Music di kiri + titik tiga (···) di kanan
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val extColors = com.ikyvortex.vortexmusic.ui.theme.LocalExtendedThemeColors.current
-                        val hasUserRasterIcon = extColors.iconStyleDrawableRes != null || extColors.customIconUri.isNotBlank()
-                        Box(
-                            modifier = Modifier
-                                .size(dp(0.064f))
-                                .clip(RoundedCornerShape(dp(0.018f)))
-                                .background(Color.White.copy(alpha = 0.20f))
-                                .border(dp(0.003f), Color.White.copy(alpha = 0.55f), RoundedCornerShape(dp(0.018f))),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            com.ikyvortex.vortexmusic.ui.component.VortexPosterLogo(
-                                backgroundForContrast = Color(0xFF141820),
-                                followThemeTint = false,
-                                shape = RoundedCornerShape(dp(0.018f)),
-                                contentDescription = null,
-                                modifier = Modifier.size(if (hasUserRasterIcon) dp(0.064f) else dp(0.046f)),
-                            )
-                        }
-                        Spacer(Modifier.width(dp(0.020f)))
-                        Text(
-                            text = "Vortex Music",
-                            color = textColor.copy(alpha = 0.90f),
-                            fontSize = sp(0.042f),
-                            lineHeight = sp(0.046f),
-                            fontWeight = FontWeight.SemiBold,
-                            style = TextStyle(
-                                shadow = Shadow(
-                                    color = Color.Black.copy(alpha = 0.35f),
-                                    offset = Offset(0f, 1.5f),
-                                    blurRadius = 3f,
-                                )
-                            ),
-                        )
-                    }
-                    // Ikon tiga titik halus (···)
-                    Canvas(Modifier.size(width = dp(0.070f), height = dp(0.022f))) {
-                        val cy = size.height / 2f
-                        val r = size.height * 0.34f
-                        val c = Color.White.copy(alpha = 0.78f)
-                        drawCircle(c, radius = r, center = Offset(size.width * 0.18f, cy))
-                        drawCircle(c, radius = r, center = Offset(size.width * 0.50f, cy))
-                        drawCircle(c, radius = r, center = Offset(size.width * 0.82f, cy))
-                    }
-                }
-
-                Spacer(Modifier.height(dp(0.032f)))
-
-                // 2. Cover Album Besar membulat bersih langsung di atas kaca
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .shadow(dp(0.026f), RoundedCornerShape(dp(0.058f)), clip = false)
-                        .clip(RoundedCornerShape(dp(0.058f)))
-                        .background(Color(0x28FFFFFF))
-                        .border(
-                            BorderStroke(dp(0.004f), Color.White.copy(alpha = 0.42f)),
-                            RoundedCornerShape(dp(0.058f)),
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val cover = card.cover
-                    if (cover != null) {
-                        Image(
-                            bitmap = cover.asImageBitmap(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        Icon(
-                            Icons.Rounded.MusicNote,
-                            contentDescription = null,
-                            tint = textColor.copy(alpha = 0.8f),
-                            modifier = Modifier.size(dp(0.26f)),
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(dp(0.036f)))
-
-                // 3. Judul Lagu + Artis + Ikon Hati minimalis tanpa bingkai
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = card.song.title,
-                            color = textColor,
-                            fontSize = sp(0.068f),
-                            lineHeight = sp(0.074f),
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(
-                                shadow = Shadow(
-                                    color = Color.Black.copy(alpha = 0.50f),
-                                    offset = Offset(0f, 2f),
-                                    blurRadius = 5f,
-                                )
-                            ),
-                        )
-                        Spacer(Modifier.height(dp(0.006f)))
-                        Text(
-                            text = card.song.artist,
-                            color = textColor.copy(alpha = 0.80f),
-                            fontSize = sp(0.044f),
-                            lineHeight = sp(0.048f),
-                            fontWeight = FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(
-                                shadow = Shadow(
-                                    color = Color.Black.copy(alpha = 0.40f),
-                                    offset = Offset(0f, 1.5f),
-                                    blurRadius = 4f,
-                                )
-                            ),
-                        )
-                    }
-                    Spacer(Modifier.width(dp(0.022f)))
-                    Icon(
-                        Icons.Rounded.FavoriteBorder,
-                        contentDescription = null,
-                        tint = textColor.copy(alpha = 0.90f),
-                        modifier = Modifier.size(dp(0.066f)),
-                    )
-                }
-
-                Spacer(Modifier.height(dp(0.024f)))
-
-                // 4. Progress bar kaca tipis + durasi berjalan & tersisa (-m:ss)
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Canvas(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(dp(0.030f))
-                    ) {
-                        val y = size.height / 2f
-                        val stroke = size.height * 0.22f
-                        drawLine(
-                            Color.White.copy(alpha = 0.30f),
-                            Offset(0f, y),
-                            Offset(size.width, y),
-                            stroke,
-                            StrokeCap.Round,
-                        )
-                        val x = size.width * card.progress.coerceIn(0f, 1f)
-                        drawLine(
-                            Color.White.copy(alpha = 0.96f),
-                            Offset(0f, y),
-                            Offset(x, y),
-                            stroke,
-                            StrokeCap.Round,
-                        )
-                        drawCircle(
-                            Color.White.copy(alpha = 0.34f),
-                            radius = size.height * 0.46f,
-                            center = Offset(x, y),
-                        )
-                        drawCircle(
-                            Color.White,
-                            radius = size.height * 0.32f,
-                            center = Offset(x, y),
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = fmtMs(elapsed),
-                            color = textColor.copy(alpha = 0.72f),
-                            fontSize = sp(0.033f),
-                            lineHeight = sp(0.036f),
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            text = "-${fmtMs(remaining)}",
-                            color = textColor.copy(alpha = 0.72f),
-                            fontSize = sp(0.033f),
-                            lineHeight = sp(0.036f),
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(dp(0.018f)))
-
-                // 5. Kontrol pemutar minimalis bersih (<<   ||   >>) langsung di kaca
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = dp(0.11f)),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PosterDoubleTriangleIcon(
-                        isForward = false,
-                        color = textColor.copy(alpha = 0.94f),
-                        modifier = Modifier.size(width = dp(0.092f), height = dp(0.056f)),
-                    )
-                    PosterPauseBarsIcon(
-                        color = textColor,
-                        modifier = Modifier.size(width = dp(0.056f), height = dp(0.072f)),
-                    )
-                    PosterDoubleTriangleIcon(
-                        isForward = true,
-                        color = textColor.copy(alpha = 0.94f),
-                        modifier = Modifier.size(width = dp(0.092f), height = dp(0.056f)),
-                    )
-                }
-
-                Spacer(Modifier.height(dp(0.016f)))
-
-                // 6. Aksen ikon speaker halus di tepi bawah kartu (seperti kartu kaca referensi)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.Rounded.VolumeMute,
-                        contentDescription = null,
-                        tint = textColor.copy(alpha = 0.45f),
-                        modifier = Modifier.size(dp(0.036f)),
-                    )
-                    Canvas(
-                        Modifier
-                            .weight(1f)
-                            .height(dp(0.014f))
-                            .padding(horizontal = dp(0.016f))
-                    ) {
-                        val y = size.height / 2f
-                        drawLine(
-                            brush = Brush.horizontalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.14f),
-                                    Color.White.copy(alpha = 0.36f),
-                                    Color.White.copy(alpha = 0.14f),
-                                )
-                            ),
-                            start = Offset(0f, y),
-                            end = Offset(size.width, y),
-                            strokeWidth = size.height * 0.32f,
-                            cap = StrokeCap.Round,
-                        )
-                    }
-                    Icon(
-                        Icons.Rounded.VolumeUp,
-                        contentDescription = null,
-                        tint = textColor.copy(alpha = 0.45f),
-                        modifier = Modifier.size(dp(0.036f)),
-                    )
-                }
-            }
-        }
-
-        // 3. Kilau bintang optik berkedip (✦ lens-flare glint) khusus di sudut & tepi kartu kaca
-        if (sparkle || landingEdgeGlow > 0.01f) {
-            val flareSize = dp(0.32f)
-            val half = flareSize / 2
-            val flareBoost = (if (sparkle) (1.06f + 0.24f * landingEdgeGlow) else (0.85f * landingEdgeGlow)) * sparklePulse
-            when (sparkleStyle % 4) {
-                1 -> {
-                    // Kilau di tepi kiri cover / tepi atas-kiri (mirip kartu tengah referensi)
-                    StarFlare(
-                        rimAngleDeg = 18f,
-                        intensity = flareBoost,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .offset(x = dp(0.055f) - half, y = dp(0.24f) - half)
-                            .size(flareSize * 1.12f)
-                    )
-                    StarFlare(
-                        rimAngleDeg = -22f,
-                        intensity = 0.65f * flareBoost,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .offset(x = dp(0.06f) - half * 0.65f, y = dp(0.055f) - half * 0.65f)
-                            .size(flareSize * 0.65f)
-                    )
-                }
-                2 -> {
-                    // Kilau utama di tepi bawah-kanan + kilau kecil di kiri-atas logo
-                    StarFlare(
-                        rimAngleDeg = -20f,
-                        intensity = flareBoost * 1.12f,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(x = half * 0.45f - dp(0.14f), y = half * 0.45f - dp(0.04f))
-                            .size(flareSize * 1.15f)
-                    )
-                    StarFlare(
-                        rimAngleDeg = 28f,
-                        intensity = 0.72f * flareBoost,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .offset(x = dp(0.07f) - half * 0.7f, y = dp(0.06f) - half * 0.7f)
-                            .size(flareSize * 0.70f)
-                    )
-                }
-                3 -> {
-                    // Kilau halus di sudut kiri-atas & tepi bawah-kiri
-                    StarFlare(
-                        rimAngleDeg = 24f,
-                        intensity = 0.85f * flareBoost,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .offset(x = dp(0.06f) - half * 0.78f, y = dp(0.05f) - half * 0.78f)
-                            .size(flareSize * 0.78f)
-                    )
-                }
-                else -> {
-                    // Kilau di sudut kiri-atas logo & tepi kanan-bawah
-                    StarFlare(
-                        rimAngleDeg = 20f,
-                        intensity = 0.88f * flareBoost,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .offset(x = dp(0.065f) - half * 0.82f, y = dp(0.055f) - half * 0.82f)
-                            .size(flareSize * 0.82f)
-                    )
-                    StarFlare(
-                        rimAngleDeg = -25f,
-                        intensity = 0.70f * flareBoost,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(x = half * 0.65f - dp(0.05f), y = half * 0.65f - dp(0.12f))
-                            .size(flareSize * 0.68f)
                     )
                 }
             }
@@ -1498,11 +936,11 @@ private fun StarFlare(
 ) {
     Canvas(modifier) {
         val c = Offset(size.width / 2f, size.height / 2f)
-        val rMain = size.minDimension * 0.50f
-        val rDiag = rMain * 0.44f
-        val waist = rMain * 0.022f
-        val waistGlow = rMain * 0.068f
-        val k = intensity.coerceIn(0.3f, 1.35f)
+        val rMain = size.minDimension * 0.49f
+        val rDiag = rMain * 0.42f
+        val waist = rMain * 0.028f
+        val waistGlow = rMain * 0.078f
+        val k = intensity.coerceIn(0.3f, 1.25f)
 
         // 1a. Halo bloom atmosferik luar yang luas, lembut, dan bercahaya (outer luminous glow)
         drawCircle(
@@ -1565,97 +1003,93 @@ private fun StarFlare(
             blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
         )
 
-        // 3 & 4. Berkas difraksi bintang 4-sudut tajam + diagonal miring mengikuti sudut optik kaca
-        withTransform({
-            rotate(degrees = rimAngleDeg * 0.55f, pivot = c)
-        }) {
-            val d = rDiag * 0.7071f
-            val dWaist = waist * 0.65f
-            val diagStar = Path().apply {
-                moveTo(c.x - d, c.y - d)
-                quadraticTo(c.x, c.y - dWaist, c.x + d, c.y - d)
-                quadraticTo(c.x + dWaist, c.y, c.x + d, c.y + d)
-                quadraticTo(c.x, c.y + dWaist, c.x - d, c.y + d)
-                quadraticTo(c.x - dWaist, c.y, c.x - d, c.y - d)
-                close()
-            }
-            drawPath(
-                path = diagStar,
-                brush = Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to Color.White.copy(alpha = 0.54f * k),
-                        0.28f to Color.White.copy(alpha = 0.24f * k),
-                        0.68f to Color(0xFFE6F2FF).copy(alpha = 0.06f * k),
-                        1.0f to Color.Transparent,
-                    ),
-                    center = c,
-                    radius = rDiag,
-                ),
-                blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
-            )
-
-            // 4a. Lapisan glow lembut di sepanjang 4 berkas sinar utama (soft ray bloom)
-            val glowStar = Path().apply {
-                moveTo(c.x, c.y - rMain * 0.96f)
-                quadraticTo(c.x + waistGlow, c.y - waistGlow, c.x + rMain * 0.96f, c.y)
-                quadraticTo(c.x + waistGlow, c.y + waistGlow, c.x, c.y + rMain * 0.96f)
-                quadraticTo(c.x - waistGlow, c.y + waistGlow, c.x - rMain * 0.96f, c.y)
-                quadraticTo(c.x - waistGlow, c.y - waistGlow, c.x, c.y - rMain * 0.96f)
-                close()
-            }
-            drawPath(
-                path = glowStar,
-                brush = Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to Color(0xFFF6FAFF).copy(alpha = 0.44f * k),
-                        0.22f to Color(0xFFEAF4FF).copy(alpha = 0.24f * k),
-                        0.55f to Color(0xFFD6EAFF).copy(alpha = 0.08f * k),
-                        1.0f to Color.Transparent,
-                    ),
-                    center = c,
-                    radius = rMain * 0.96f,
-                ),
-                blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
-            )
-
-            // 4b. 4 berkas difraksi utama tajam & ramping khas kilau lensa pada tepi kartu kaca
-            val mainStar = Path().apply {
-                moveTo(c.x, c.y - rMain)
-                quadraticTo(c.x + waist, c.y - waist, c.x + rMain, c.y)
-                quadraticTo(c.x + waist, c.y + waist, c.x, c.y + rMain)
-                quadraticTo(c.x - waist, c.y + waist, c.x - rMain, c.y)
-                quadraticTo(c.x - waist, c.y - waist, c.x, c.y - rMain)
-                close()
-            }
-            drawPath(
-                path = mainStar,
-                brush = Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to Color.White.copy(alpha = 0.92f * k),
-                        0.18f to Color.White.copy(alpha = 0.64f * k),
-                        0.42f to Color(0xFFF4FAFF).copy(alpha = 0.28f * k),
-                        0.74f to Color(0xFFDCEEFF).copy(alpha = 0.08f * k),
-                        1.0f to Color.Transparent,
-                    ),
-                    center = c,
-                    radius = rMain,
-                ),
-                blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
-            )
+        // 3. 4 berkas difraksi diagonal semi-transparan yang memudar penuh di ujung
+        val d = rDiag * 0.7071f
+        val dWaist = waist * 0.65f
+        val diagStar = Path().apply {
+            moveTo(c.x - d, c.y - d)
+            quadraticTo(c.x, c.y - dWaist, c.x + d, c.y - d)
+            quadraticTo(c.x + dWaist, c.y, c.x + d, c.y + d)
+            quadraticTo(c.x, c.y + dWaist, c.x - d, c.y + d)
+            quadraticTo(c.x - dWaist, c.y, c.x - d, c.y - d)
+            close()
         }
-
-        // 5. Inti cahaya titik pantul terang yang menyatu lembut (translucent glowing hot-spot)
-        drawCircle(
+        drawPath(
+            path = diagStar,
             brush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.0f to Color.White.copy(alpha = 0.94f * k),
-                    0.42f to Color.White.copy(alpha = 0.56f * k),
+                    0.0f to Color.White.copy(alpha = 0.48f * k),
+                    0.28f to Color.White.copy(alpha = 0.20f * k),
+                    0.68f to Color(0xFFE6F2FF).copy(alpha = 0.05f * k),
                     1.0f to Color.Transparent,
                 ),
                 center = c,
-                radius = rMain * 0.15f,
+                radius = rDiag,
             ),
-            radius = rMain * 0.15f,
+            blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
+        )
+
+        // 4a. Lapisan glow lembut di sepanjang 4 berkas sinar utama (soft ray bloom)
+        val glowStar = Path().apply {
+            moveTo(c.x, c.y - rMain * 0.94f)
+            quadraticTo(c.x + waistGlow, c.y - waistGlow, c.x + rMain * 0.94f, c.y)
+            quadraticTo(c.x + waistGlow, c.y + waistGlow, c.x, c.y + rMain * 0.94f)
+            quadraticTo(c.x - waistGlow, c.y + waistGlow, c.x - rMain * 0.94f, c.y)
+            quadraticTo(c.x - waistGlow, c.y - waistGlow, c.x, c.y - rMain * 0.94f)
+            close()
+        }
+        drawPath(
+            path = glowStar,
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to Color(0xFFF2F8FF).copy(alpha = 0.36f * k),
+                    0.22f to Color(0xFFE6F2FF).copy(alpha = 0.20f * k),
+                    0.55f to Color(0xFFD6EAFF).copy(alpha = 0.07f * k),
+                    1.0f to Color.Transparent,
+                ),
+                center = c,
+                radius = rMain * 0.94f,
+            ),
+            blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
+        )
+
+        // 4b. 4 berkas difraksi utama (vertikal & horizontal) agak transparan dengan gradasi halus ke ujung
+        val mainStar = Path().apply {
+            moveTo(c.x, c.y - rMain)
+            quadraticTo(c.x + waist, c.y - waist, c.x + rMain, c.y)
+            quadraticTo(c.x + waist, c.y + waist, c.x, c.y + rMain)
+            quadraticTo(c.x - waist, c.y + waist, c.x - rMain, c.y)
+            quadraticTo(c.x - waist, c.y - waist, c.x, c.y - rMain)
+            close()
+        }
+        drawPath(
+            path = mainStar,
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to Color.White.copy(alpha = 0.76f * k),
+                    0.15f to Color.White.copy(alpha = 0.54f * k),
+                    0.38f to Color(0xFFF2F8FF).copy(alpha = 0.24f * k),
+                    0.70f to Color(0xFFDCEEFF).copy(alpha = 0.07f * k),
+                    1.0f to Color.Transparent,
+                ),
+                center = c,
+                radius = rMain,
+            ),
+            blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
+        )
+
+        // 5. Inti cahaya titik pantul semi-transparan yang menyatu lembut (translucent glowing hot-spot)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to Color.White.copy(alpha = 0.80f * k),
+                    0.42f to Color.White.copy(alpha = 0.48f * k),
+                    1.0f to Color.Transparent,
+                ),
+                center = c,
+                radius = rMain * 0.14f,
+            ),
+            radius = rMain * 0.14f,
             center = c,
             blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
         )
@@ -1688,39 +1122,6 @@ private fun Modifier.elementTransform(
     cameraDistance = 11f * density
 }
 
-private fun Modifier.animatedCardTransform(
-    cx: Float,
-    cy: Float,
-    scale: Float,
-    flipX: Boolean,
-    rotationZDeg: Float,
-    rotXDeg: Float,
-    rotYDeg: Float,
-    bw: Float,
-    bh: Float,
-    cw: Float,
-    ch: Float,
-    alphaVal: Float = 1f,
-    densityVal: Float = 1f,
-    frameStamp: Float = 0f,
-): Modifier = this
-    .graphicsLayer(
-        translationX = cx * cw - bw / 2f,
-        translationY = cy * ch - bh / 2f,
-        scaleX = scale * (if (flipX) -1f else 1f),
-        scaleY = scale,
-        rotationZ = rotationZDeg,
-        rotationX = rotXDeg,
-        rotationY = rotYDeg,
-        alpha = alphaVal,
-        cameraDistance = 11f * densityVal,
-    )
-    .drawWithContent {
-        @Suppress("UNUSED_VARIABLE")
-        val tick = frameStamp
-        drawContent()
-    }
-
 /**
  * Isi poster (tanpa UI seleksi). Hasil export diambil dari composable ini lewat [captureLayer],
  * sehingga file yang disimpan identik dengan pratinjau.
@@ -1740,51 +1141,16 @@ fun PosterContent(
     modifier: Modifier = Modifier,
     captureLayer: GraphicsLayer? = null,
     mode: PosterMode = PosterMode.COLLAGE,
-    mode2CardTheme: Mode2CardTheme = Mode2CardTheme.DEFAULT_ACRYLIC,
-    fotoLiveAnimMode: FotoLiveAnimMode = FotoLiveAnimMode.WAVE_AND_FLIP,
     sparkle: Boolean = true,
-    posterShine: Boolean = true,
-    bgBreathZoom: Boolean = true,
-    livePhotoTimeSec: Float? = null,
-    animDurationSec: Float = PosterLivePhotoSpec.DURATION_SEC,
-    loopContinuous: Boolean = false,
-    waveSpeed: Float = 1.0f,
-    flipSpeed: Float = 1.0f,
-    frameSeq: Int = 0,
-    onFrameRecorded: ((Int) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
-    val densityScalar = density.density
     val captureModifier = if (captureLayer != null) {
         Modifier.drawWithContent {
-            // Baca livePhotoTimeSec dan frameSeq di dalam drawWithContent agar Compose selalu
-            // merekam ulang captureLayer pada setiap frame animasi.
-            @Suppress("UNUSED_VARIABLE")
-            val currentLiveSec = livePhotoTimeSec
-            val currentSeq = frameSeq
             captureLayer.record { this@drawWithContent.drawContent() }
             drawLayer(captureLayer)
-            onFrameRecorded?.invoke(currentSeq)
         }
     } else {
         Modifier
-    }
-
-    // Urutan indeks kemunculan kartu untuk jeda antar kartu pada Mode 2 (FotoLive)
-    val cardElementsOrder = if (mode == PosterMode.PHOTO3D) {
-        elements.filter { it.kind == ElementKind.CARD }.map { it.id }
-    } else {
-        emptyList()
-    }
-    val cameraAnim = if (mode == PosterMode.PHOTO3D && bgBreathZoom && livePhotoTimeSec != null) {
-        PosterLivePhotoSpec.computeCameraAnimState(
-            timeSec = livePhotoTimeSec,
-            totalDurationSec = animDurationSec,
-            loopContinuous = loopContinuous,
-            waveSpeed = waveSpeed,
-        )
-    } else {
-        PosterCameraAnimState.IDENTITY
     }
 
     Box(
@@ -1792,7 +1158,7 @@ fun PosterContent(
             .fillMaxSize()
             .then(captureModifier)
             .clipToBounds()
-            .background(Color.Black),
+            .background(Color(0xFF101217)),
     ) {
         when (bgMode) {
             BackgroundMode.SOLID -> Box(Modifier.fillMaxSize().background(Color(solidColor)))
@@ -1809,168 +1175,123 @@ fun PosterContent(
                 val (bw, bh) = baseSize(el, cw, ch)
                 val wDp = with(density) { bw.toDp() }
                 val hDp = with(density) { bh.toDp() }
-
-                if (mode == PosterMode.PHOTO3D && el.kind == ElementKind.CARD && livePhotoTimeSec != null) {
-                    val cardOrderIdx = cardElementsOrder.indexOf(el.id).coerceAtLeast(0)
-                    val anim = PosterLivePhotoSpec.computeCardState(
-                        el = el,
-                        cardOrderIndex = cardOrderIdx,
-                        timeSec = livePhotoTimeSec,
-                        animMode = fotoLiveAnimMode,
-                        totalDurationSec = animDurationSec,
-                        loopContinuous = loopContinuous,
-                        waveSpeed = waveSpeed,
-                        flipSpeed = flipSpeed,
-                        totalCardCount = cardElementsOrder.size,
-                    )
-                    if (anim.visible) {
-                        val cardData = cards.getOrNull(el.refIndex)
-                        if (cardData != null) {
-                            // Motion blur lembut: 3 sub-sampel jejak gerak searah kecepatan saat kartu melesat
-                            if (anim.motionBlurStrength > 0.015f) {
-                                for (step in 3 downTo 1) {
-                                    val frac = step / 3f
-                                    val trailAlpha = (0.16f * anim.motionBlurStrength * (1.12f - frac * 0.55f))
-                                        .coerceIn(0f, 0.24f)
-                                    Box(
-                                        modifier = Modifier
-                                            .requiredSize(wDp, hDp)
-                                            .animatedCardTransform(
-                                                cx = anim.cx - anim.motionBlurDxFrac * frac,
-                                                cy = anim.cy - anim.motionBlurDyFrac * frac,
-                                                scale = anim.scale,
-                                                flipX = el.flipX,
-                                                rotationZDeg = anim.rotationZ,
-                                                rotXDeg = anim.rotX,
-                                                rotYDeg = anim.rotY - anim.motionBlurRotYDeg * frac,
-                                                bw = bw,
-                                                bh = bh,
-                                                cw = cw,
-                                                ch = ch,
-                                                alphaVal = trailAlpha,
-                                                densityVal = densityScalar,
-                                                frameStamp = livePhotoTimeSec + step * 0.0001f,
-                                            )
-                                    ) {
-                                        PosterCardVertical(
-                                            card = cardData,
-                                            widthPx = bw,
-                                            sparkle = false,
-                                            rotY = anim.rotY - anim.motionBlurRotYDeg * frac,
-                                            sparkleStyle = el.sparkleStyle,
-                                            landingEdgeGlow = 0f,
-                                            shineProgress = -1f,
-                                            sparklePulse = 1f,
-                                            enableShine = false,
-                                            cardTheme = mode2CardTheme,
-                                        )
-                                    }
+                Box(
+                    modifier = Modifier
+                        .requiredSize(wDp, hDp)
+                        .elementTransform(el, bw, bh, cw, ch)
+                ) {
+                    when (el.kind) {
+                        ElementKind.BACKGROUND -> backgrounds.getOrNull(el.refIndex)?.let {
+                            Image(
+                                bitmap = it.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        ElementKind.CARD -> cards.getOrNull(el.refIndex)?.let {
+                            val vt = PosterVideoState.timeSec
+                            val phase = el.refIndex * 1.45f
+                            val cardFloatMod = if (vt != null) {
+                                // Gerak melayang & ayunan lembut ala Live Photo viral
+                                val dy = kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 4.0) + phase).toFloat() * 6.5f
+                                val dx = kotlin.math.cos((vt * 2.0 * kotlin.math.PI / 4.0) + phase).toFloat() * 2.4f
+                                val rz = kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 4.0) + phase).toFloat() * 0.9f
+                                val sc = 1f + 0.008f * kotlin.math.sin((vt * 2.0 * kotlin.math.PI / 4.0) + phase).toFloat()
+                                Modifier.graphicsLayer {
+                                    translationX = dx
+                                    translationY = dy
+                                    rotationZ = rz
+                                    scaleX = sc
+                                    scaleY = sc
                                 }
+                            } else Modifier
+                            // Cahaya gerak tajam & kontras di dalam kartu saja (pinggiran menyala tegas + berkas kilau tajam)
+                            val glowClock: androidx.compose.runtime.State<Float>? = if (vt == null) {
+                                val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "cardGlow")
+                                inf.animateFloat(
+                                    initialValue = 0f,
+                                    targetValue = 2.8f,
+                                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                                        androidx.compose.animation.core.tween(2800, easing = androidx.compose.animation.core.LinearEasing),
+                                    ),
+                                    label = "cardGlowT",
+                                )
+                            } else null
+                            val cardGlowMod = Modifier.drawWithContent {
+                                drawContent()
+                                val period = 2.8f
+                                val tGlow = vt ?: glowClock?.value ?: 0f
+                                val rad = size.width * 0.095f
+                                val cr = androidx.compose.ui.geometry.CornerRadius(rad, rad)
+                                val breathe = 0.5f + 0.5f * kotlin.math.sin(tGlow * 2f * Math.PI.toFloat() / period + phase)
+                                drawRoundRect(
+                                    color = Color.White.copy(alpha = 0.32f + 0.28f * breathe),
+                                    cornerRadius = cr,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = size.width * 0.011f),
+                                )
+                                val ph = ((tGlow / period) + el.refIndex * 0.31f) % 1f
+                                val s0 = kotlin.math.sin(Math.PI.toFloat() * ph)
+                                val env = s0 * s0
+                                val pos = -0.30f + 1.60f * ph
+                                drawRoundRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color.White.copy(alpha = 0.14f * env),
+                                            Color.White.copy(alpha = 0.48f * env),
+                                            Color.White.copy(alpha = 0.14f * env),
+                                            Color.Transparent,
+                                        ),
+                                        start = Offset(size.width * (pos - 0.20f), 0f),
+                                        end = Offset(size.width * (pos + 0.20f), size.height * 0.65f),
+                                    ),
+                                    cornerRadius = cr,
+                                )
                             }
-
-                            // Kartu utama dengan gelombang elips halus / flip 3D & kilau kaca khusus di kartu
-                            Box(
-                                modifier = Modifier
-                                    .requiredSize(wDp, hDp)
-                                    .animatedCardTransform(
-                                        cx = anim.cx,
-                                        cy = anim.cy,
-                                        scale = anim.scale,
-                                        flipX = el.flipX,
-                                        rotationZDeg = anim.rotationZ,
-                                        rotXDeg = anim.rotX,
-                                        rotYDeg = anim.rotY,
-                                        bw = bw,
-                                        bh = bh,
-                                        cw = cw,
-                                        ch = ch,
-                                        densityVal = densityScalar,
-                                        frameStamp = livePhotoTimeSec,
-                                    )
-                            ) {
+                            Box(modifier = cardFloatMod.then(cardGlowMod)) {
+                            if (mode == PosterMode.PHOTO3D) {
                                 PosterCardVertical(
-                                    card = cardData,
+                                    card = it,
                                     widthPx = bw,
                                     sparkle = sparkle,
-                                    rotY = anim.rotY,
+                                    rotY = el.rotY,
                                     sparkleStyle = el.sparkleStyle,
-                                    landingEdgeGlow = anim.landingEdgeGlow,
-                                    shineProgress = if (posterShine) anim.shineProgress else -1f,
-                                    sparklePulse = anim.sparklePulse,
-                                    enableShine = posterShine,
-                                    cardTheme = mode2CardTheme,
+                                )
+                            } else {
+                                PosterCard(
+                                    card = it,
+                                    widthPx = bw,
+                                    sparkle = sparkle,
                                 )
                             }
+                                                    }
+}
+                        ElementKind.CUTOUT -> cutouts.getOrNull(el.refIndex)?.let {
+                            Image(
+                                bitmap = it.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = if (el.fill) ContentScale.Crop else ContentScale.FillBounds,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
-                    }
-                } else {
-                    val renderEl = if (!cameraAnim.isIdentity && (el.kind == ElementKind.BACKGROUND || el.kind == ElementKind.CUTOUT)) {
-                        PosterLivePhotoSpec.applyCameraToElement(el, cameraAnim, cw, ch)
-                    } else {
-                        el
-                    }
-                    Box(
-                        modifier = Modifier
-                            .requiredSize(wDp, hDp)
-                            .elementTransform(renderEl, bw, bh, cw, ch)
-                    ) {
-                        when (el.kind) {
-                            ElementKind.BACKGROUND -> {
-                                backgrounds.getOrNull(el.refIndex)?.let {
-                                    Image(
-                                        bitmap = it.asImageBitmap(),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                }
-                            }
-                            ElementKind.CARD -> cards.getOrNull(el.refIndex)?.let {
-                                if (mode == PosterMode.PHOTO3D) {
-                                    PosterCardVertical(
-                                        card = it,
-                                        widthPx = bw,
-                                        sparkle = sparkle,
-                                        rotY = el.rotY,
-                                        sparkleStyle = el.sparkleStyle,
-                                        shineProgress = -1f,
-                                        sparklePulse = 1f,
-                                        enableShine = posterShine,
-                                        cardTheme = mode2CardTheme,
-                                    )
-                                } else {
-                                    PosterCard(
-                                        card = it,
-                                        widthPx = bw,
-                                        sparkle = sparkle,
-                                    )
-                                }
-                            }
-                            ElementKind.CUTOUT -> cutouts.getOrNull(el.refIndex)?.let {
-                                Image(
-                                    bitmap = it.asImageBitmap(),
-                                    contentDescription = null,
-                                    contentScale = if (el.fill) ContentScale.Crop else ContentScale.FillBounds,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                            ElementKind.STICKER -> {
-                                val resId = STAR_STICKER_RES.getOrNull(el.refIndex) ?: STAR_STICKER_RES[0]
+                        ElementKind.STICKER -> {
+                            val resId = STAR_STICKER_RES.getOrNull(el.refIndex) ?: STAR_STICKER_RES.firstOrNull()
+                            if (resId != null) {
                                 Image(
                                     painter = painterResource(resId),
                                     contentDescription = null,
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.fillMaxSize(),
                                 )
+                            } else {
+                                StarFlare(modifier = Modifier.fillMaxSize())
                             }
                         }
                     }
                 }
             }
         }
-
-        // Efek cahaya shine kini eksklusif di dalam kartu kaca & kilau bintang tepi kartu,
-        // sehingga gambar foto background asli tetap 100% jernih tanpa lapisan kabut putih.
 
         // Referensi Mode 1 tidak memakai watermark bawah; Referensi Mode 2 memiliki badge logo + nama aplikasi di bawah.
         if (mode == PosterMode.PHOTO3D) {
@@ -1980,96 +1301,17 @@ fun PosterContent(
 }
 
 /**
- * Menggambar pita cahaya shine diagonal dari bawah-kiri menuju kanan-atas pada kartu:
- * - Memiliki pita shine kaca statis dari bawah-kiri (`(0, height)`) ke kanan-atas (`(width, 0)`)
- * - Saat animasi FotoLive berjalan (`sweepProgress` dalam `0f..1f`), pita cahaya berkilau menyapu
- *   secara mulus dari sudut bawah-kiri menuju sudut kanan-atas kartu.
+ * Watermark besar & jelas di bagian bawah Mode 2 (seperti referensi): plat logo Vortex Music
+ * + teks "Vortex Music" memakai Gloria Hallelujah tebal berwarna putih dengan bayangan.
  */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCardDiagonalShine(
-    width: Float,
-    height: Float,
-    baseIntensity: Float,
-    sweepProgress: Float,
-) {
-    // 1. Pita cahaya kaca statis dari bawah-kiri ke kanan-atas
-    val staticBeam = Path().apply {
-        moveTo(0f, height * 0.72f)
-        lineTo(width * 0.72f, 0f)
-        lineTo(width, 0f)
-        lineTo(width, height * 0.16f)
-        lineTo(width * 0.24f, height)
-        lineTo(0f, height)
-        close()
-    }
-    drawPath(
-        path = staticBeam,
-        brush = Brush.linearGradient(
-            colorStops = arrayOf(
-                0.0f to Color.White.copy(alpha = baseIntensity * 1.15f),
-                0.45f to Color(0xFFEAF6FF).copy(alpha = baseIntensity * 0.65f),
-                0.85f to Color.White.copy(alpha = baseIntensity * 0.95f),
-                1.0f to Color.Transparent,
-            ),
-            start = Offset(0f, height),
-            end = Offset(width, 0f),
-        ),
-    )
-
-    // Pita tipis kedua paralel untuk aksen kilau kaca ganda (double glass reflection)
-    val secondaryBeam = Path().apply {
-        moveTo(0f, height * 0.42f)
-        lineTo(width * 0.42f, 0f)
-        lineTo(width * 0.54f, 0f)
-        lineTo(0f, height * 0.54f)
-        close()
-    }
-    drawPath(
-        path = secondaryBeam,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = baseIntensity * 0.55f),
-                Color.White.copy(alpha = baseIntensity * 0.20f),
-                Color.Transparent,
-            ),
-            start = Offset(0f, height * 0.54f),
-            end = Offset(width * 0.54f, 0f),
-        ),
-    )
-
-    // 2. Sapuan cahaya shine aktif dari bawah-kiri (progress = 0) menuju kanan-atas (progress = 1) saat FotoLive
-    if (sweepProgress in 0f..1f) {
-        val env = kotlin.math.sin(sweepProgress * Math.PI).toFloat().coerceIn(0f, 1f)
-        // Pusat sapuan bergerak sepanjang diagonal dari kiri-bawah (0, height) ke kanan-atas (width, 0)
-        val cx = (-0.25f + 1.50f * sweepProgress) * width
-        val cy = (1.25f - 1.50f * sweepProgress) * height
-        val bandHalfW = width * 0.28f
-        val bandHalfH = height * 0.28f
-
-        drawRect(
-            brush = Brush.linearGradient(
-                colorStops = arrayOf(
-                    0.0f to Color.Transparent,
-                    0.30f to Color(0xFFE6F4FF).copy(alpha = 0.14f * env),
-                    0.50f to Color.White.copy(alpha = 0.48f * env),
-                    0.70f to Color(0xFFE6F4FF).copy(alpha = 0.14f * env),
-                    1.0f to Color.Transparent,
-                ),
-                start = Offset(cx - bandHalfW, cy + bandHalfH),
-                end = Offset(cx + bandHalfW, cy - bandHalfH),
-            ),
-            blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
-        )
-    }
-}
-
-/** Badge logo persegi membulat + teks tebal di bagian bawah Mode 2, 100% mirip referensi Mode 2. */
 @Composable
 private fun BoxScope.WatermarkMode2(cw: Float, ch: Float) {
     val density = LocalDensity.current
-    val badgeDp = with(density) { (cw * 0.056f).toDp() }
-    val padBottom = with(density) { (ch * 0.025f).toDp() }
-    val textSp = with(density) { (cw * 0.048f).toSp() }
-    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.015f).toDp() })
+    val badge = with(density) { (cw * 0.056f).toDp() }
+    val padBottom = with(density) { (ch * 0.022f).toDp() }
+    val textSp = with(density) { (cw * 0.042f).toSp() }
+    val badgeShape = RoundedCornerShape(with(density) { (cw * 0.016f).toDp() })
+    val borderW = with(density) { (cw * 0.0038f).toDp() }
 
     Row(
         modifier = Modifier
@@ -2077,40 +1319,28 @@ private fun BoxScope.WatermarkMode2(cw: Float, ch: Float) {
             .padding(bottom = padBottom),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val extColors = com.ikyvortex.vortexmusic.ui.theme.LocalExtendedThemeColors.current
-        val hasUserRasterIcon = extColors.iconStyleDrawableRes != null || extColors.customIconUri.isNotBlank()
-        Box(
+        // Logo yang sama dengan ikon aplikasi (kotak, tidak ditarik/lonjong)
+        Image(
+            painter = painterResource(R.drawable.antidop_icon),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
             modifier = Modifier
-                .size(badgeDp)
-                .shadow(with(density) { (cw * 0.01f).toDp() }, badgeShape, clip = false)
+                .size(badge)
                 .clip(badgeShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF0E2233), Color(0xFF061018))
-                    )
-                )
-                .border(with(density) { (cw * 0.002f).toDp() }, Color.White.copy(alpha = 0.22f), badgeShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            com.ikyvortex.vortexmusic.ui.component.VortexPosterLogo(
-                backgroundForContrast = Color(0xFF0A1622),
-                followThemeTint = false,
-                shape = badgeShape,
-                contentDescription = null,
-                modifier = Modifier.size(if (hasUserRasterIcon) badgeDp else badgeDp * 0.72f),
-            )
-        }
-        Spacer(Modifier.width(badgeDp * 0.28f))
+                .border(borderW, Color.White.copy(alpha = 0.95f), badgeShape),
+        )
+        Spacer(Modifier.width(with(density) { (cw * 0.020f).toDp() }))
         Text(
             text = "Vortex Music",
             color = Color.White,
             fontSize = textSp,
+            fontFamily = com.ikyvortex.vortexmusic.ui.theme.SoftDisplayFont,
             fontWeight = FontWeight.Bold,
             style = TextStyle(
                 shadow = Shadow(
-                    color = Color.Black.copy(alpha = 0.65f),
+                    color = Color.Black.copy(alpha = 0.55f),
                     offset = Offset(0f, 3f),
-                    blurRadius = 8f,
+                    blurRadius = 10f,
                 )
             ),
         )
@@ -2125,13 +1355,6 @@ fun PosterEditorSurface(
     vm: PosterViewModel,
     captureLayer: GraphicsLayer,
     modifier: Modifier = Modifier,
-    livePhotoTimeSec: Float? = null,
-    animDurationSec: Float = PosterLivePhotoSpec.DURATION_SEC,
-    loopContinuous: Boolean = false,
-    waveSpeed: Float = 1.0f,
-    flipSpeed: Float = 1.0f,
-    frameSeq: Int = 0,
-    onFrameRecorded: ((Int) -> Unit)? = null,
 ) {
     BoxWithConstraints(
         modifier = modifier
@@ -2151,28 +1374,17 @@ fun PosterEditorSurface(
             cutouts = cutouts,
             backgrounds = vm.canvasBackgrounds,
             bgMode = vm.effectiveBgMode,
-            solidColor = vm.effectiveSolidColor,
+            solidColor = vm.solidColor,
             gradient = GRADIENT_BG_PRESETS[vm.gradientIndex.coerceIn(0, GRADIENT_BG_PRESETS.lastIndex)],
             baseSize = vm::baseSize,
             captureLayer = captureLayer,
             mode = vm.mode,
-            mode2CardTheme = vm.mode2CardTheme,
-            fotoLiveAnimMode = vm.fotoLiveAnimMode,
             sparkle = vm.sparkle,
-            posterShine = vm.posterShine,
-            bgBreathZoom = vm.bgBreathZoom,
-            livePhotoTimeSec = livePhotoTimeSec,
-            animDurationSec = animDurationSec,
-            loopContinuous = loopContinuous,
-            waveSpeed = vm.waveSpeed,
-            flipSpeed = vm.flipSpeed,
-            frameSeq = frameSeq,
-            onFrameRecorded = onFrameRecorded,
         )
 
         // Overlay seleksi (di luar area capture, jadi tidak ikut ter-export)
         val sel = vm.selected
-        if (sel != null && livePhotoTimeSec == null) {
+        if (sel != null) {
             val (bw, bh) = vm.baseSize(sel, cw, ch)
             Box(
                 modifier = Modifier

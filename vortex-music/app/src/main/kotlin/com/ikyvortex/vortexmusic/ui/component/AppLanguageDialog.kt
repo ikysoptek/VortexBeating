@@ -84,3 +84,10 @@ fun AppLanguageDialog(
         },
     )
 }
+
+fun appLanguageDisplayName(code: String): String = when (code) {
+    "id", "in" -> "Bahasa Indonesia"
+    "en" -> "English"
+    "ja" -> "日本語"
+    else -> "Otomatis (Sistem)"
+}

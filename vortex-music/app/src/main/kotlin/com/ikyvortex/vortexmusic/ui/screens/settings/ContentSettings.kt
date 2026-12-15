@@ -1,5 +1,5 @@
 /**
- * NanzBeatles Project (C) 2026
+ * Vortex Music Project (C) 2026
  */
 
 package com.ikyvortex.vortexmusic.ui.screens.settings
@@ -85,7 +85,6 @@ import com.ikyvortex.vortexmusic.constants.ShowArtistSubscriberCountKey
 import com.ikyvortex.vortexmusic.constants.ShowMonthlyListenersKey
 import com.ikyvortex.vortexmusic.constants.ShowWrappedCardKey
 import com.ikyvortex.vortexmusic.constants.TopSize
-import com.ikyvortex.vortexmusic.ui.component.AppLanguageDialog
 import com.ikyvortex.vortexmusic.ui.component.EnumDialog
 import com.ikyvortex.vortexmusic.ui.component.IconButton
 import com.ikyvortex.vortexmusic.ui.component.Material3SettingsGroup
@@ -94,8 +93,7 @@ import com.ikyvortex.vortexmusic.ui.component.DraggableLyricsProviderItem
 import com.ikyvortex.vortexmusic.ui.component.DraggableLyricsProviderList
 import com.ikyvortex.vortexmusic.lyrics.LyricsProviderRegistry
 import com.ikyvortex.vortexmusic.ui.utils.backToMain
-import com.ikyvortex.vortexmusic.utils.AppLanguage
-import com.ikyvortex.vortexmusic.utils.AppLanguageManager
+import com.ikyvortex.vortexmusic.utils.AppLocaleManager
 import com.ikyvortex.vortexmusic.utils.rememberEnumPreference
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import java.net.Proxy
@@ -109,12 +107,10 @@ fun ContentSettings(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val (appLanguageCode, onAppLanguageChange) = rememberPreference(key = AppLanguageKey, defaultValue = AppLanguage.DEFAULT.code)
-    val currentAppLanguage = remember(appLanguageCode) { AppLanguage.fromCode(appLanguageCode) }
-    var showAppLanguageDialog by rememberSaveable { mutableStateOf(false) }
+    val (appLanguage, onAppLanguageChange) = rememberPreference(key = AppLanguageKey, defaultValue = SYSTEM_DEFAULT)
 
-    val (contentLanguage, onContentLanguageChange) = rememberPreference(key = ContentLanguageKey, defaultValue = "id")
-    val (contentCountry, onContentCountryChange) = rememberPreference(key = ContentCountryKey, defaultValue = "ID")
+    val (contentLanguage, onContentLanguageChange) = rememberPreference(key = ContentLanguageKey, defaultValue = SYSTEM_DEFAULT)
+    val (contentCountry, onContentCountryChange) = rememberPreference(key = ContentCountryKey, defaultValue = SYSTEM_DEFAULT)
     val (hideExplicit, onHideExplicitChange) = rememberPreference(key = HideExplicitKey, defaultValue = false)
     val (hideVideoSongs, onHideVideoSongsChange) = rememberPreference(key = HideVideoSongsKey, defaultValue = false)
     val (showArtistDescription, onShowArtistDescriptionChange) = rememberPreference(key = ShowArtistDescriptionKey, defaultValue = true)
@@ -299,20 +295,50 @@ fun ContentSettings(
         )
     }
 
+    var showAppLanguageDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
+
     if (showAppLanguageDialog) {
-        AppLanguageDialog(
-            currentLanguage = currentAppLanguage,
-            onSelect = { selectedLanguage ->
-                showAppLanguageDialog = false
-                if (selectedLanguage != currentAppLanguage) {
-                    AppLanguageManager.changeLanguage(
-                        context = context,
-                        language = selectedLanguage,
-                        onPersistDataStore = onAppLanguageChange,
-                    )
-                }
-            },
+        com.ikyvortex.vortexmusic.ui.component.AppLanguageDialog(
+            currentLanguage = com.ikyvortex.vortexmusic.utils.AppLanguage.fromCode(
+                com.ikyvortex.vortexmusic.utils.AppLocaleManager.resolveEffectiveLanguageCode(appLanguage)
+            ),
             onDismiss = { showAppLanguageDialog = false },
+            onSelect = { selected ->
+                showAppLanguageDialog = false
+                com.ikyvortex.vortexmusic.utils.AppLanguageManager.changeLanguage(
+                    context = context,
+                    language = selected,
+                    onPersistDataStore = onAppLanguageChange,
+                )
+            }
+        )
+    }
+
+    var showContentLanguageDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    if (showContentLanguageDialog) {
+        EnumDialog(
+            onDismiss = { showContentLanguageDialog = false },
+            onSelect = {
+                onContentLanguageChange(it)
+                val effectiveHl = it.takeIf { v -> v != SYSTEM_DEFAULT }
+                    ?: com.ikyvortex.vortexmusic.utils.AppLocaleManager.getEffectiveLanguageCode(context)
+                com.ikyvortex.innertube.YouTube.locale = com.ikyvortex.innertube.models.YouTubeLocale(
+                    gl = com.ikyvortex.innertube.YouTube.locale.gl,
+                    hl = effectiveHl,
+                )
+                showContentLanguageDialog = false
+            },
+            title = stringResource(R.string.content_language),
+            current = contentLanguage,
+            values = (listOf(SYSTEM_DEFAULT) + LanguageCodeToName.keys.toList()),
+            valueText = {
+                LanguageCodeToName.getOrElse(it) { stringResource(R.string.system_default) }
+            }
         )
     }
 
@@ -325,6 +351,12 @@ fun ContentSettings(
             onDismiss = { showContentCountryDialog = false },
             onSelect = {
                 onContentCountryChange(it)
+                val effectiveGl = it.takeIf { v -> v != SYSTEM_DEFAULT }
+                    ?: if (com.ikyvortex.vortexmusic.utils.AppLocaleManager.isIndonesianActive(context)) "ID" else "US"
+                com.ikyvortex.innertube.YouTube.locale = com.ikyvortex.innertube.models.YouTubeLocale(
+                    gl = effectiveGl,
+                    hl = com.ikyvortex.innertube.YouTube.locale.hl,
+                )
                 showContentCountryDialog = false
             },
             title = stringResource(R.string.content_country),
@@ -512,8 +544,20 @@ fun ContentSettings(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.language),
                     title = { Text(stringResource(R.string.app_language)) },
-                    description = { Text(currentAppLanguage.nativeName) },
+                    description = {
+                        Text(com.ikyvortex.vortexmusic.ui.component.appLanguageDisplayName(appLanguage))
+                    },
                     onClick = { showAppLanguageDialog = true }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.translate),
+                    title = { Text(stringResource(R.string.content_language)) },
+                    description = {
+                        Text(
+                            LanguageCodeToName.getOrElse(contentLanguage) { stringResource(R.string.system_default) }
+                        )
+                    },
+                    onClick = { showContentLanguageDialog = true }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.location_on),
@@ -786,8 +830,15 @@ fun ContentSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
-                    title = { Text(stringResource(R.string.enable_paxsenix)) },
-                    description = { Text(stringResource(R.string.enable_paxsenix_desc)) },
+                    title = { Text(AppLocaleManager.localized("Enable Paxsenix", "Aktifkan Paxsenix")) },
+                    description = {
+                        Text(
+                            AppLocaleManager.localized(
+                                "High-quality synchronized lyrics from Paxsenix",
+                                "Lirik tersinkronisasi berkualitas tinggi dari Paxsenix"
+                            )
+                        )
+                    },
                     trailingContent = {
                         Switch(
                             checked = enablePaxsenix,
@@ -807,8 +858,15 @@ fun ContentSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
-                    title = { Text(stringResource(R.string.enable_musixmatch)) },
-                    description = { Text(stringResource(R.string.enable_musixmatch_desc)) },
+                    title = { Text(AppLocaleManager.localized("Enable Musixmatch", "Aktifkan Musixmatch")) },
+                    description = {
+                        Text(
+                            AppLocaleManager.localized(
+                                "Synchronized and plain-text lyrics from Musixmatch",
+                                "Lirik tersinkronisasi dan teks biasa dari Musixmatch"
+                            )
+                        )
+                    },
                     trailingContent = {
                         Switch(
                             checked = enableMusixmatch,
@@ -866,7 +924,7 @@ fun ContentSettings(
         Spacer(modifier = Modifier.height(27.dp))
 
         Material3SettingsGroup(
-            title = stringResource(R.string.wrapped_section_title),
+            title = "Wrapped",
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.trending_up),

@@ -41,7 +41,7 @@ import javax.inject.Inject
 class LockScreenPlayerActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: Context) {
-        super.attachBaseContext(com.ikyvortex.vortexmusic.utils.AppLocaleManager.wrapContext(newBase))
+        super.attachBaseContext(com.ikyvortex.vortexmusic.utils.AppLanguageManager.wrapContext(newBase))
     }
 
     companion object {
@@ -133,42 +133,16 @@ class LockScreenPlayerActivity : ComponentActivity() {
         setContent {
             val (selectedThemeColorInt, _) = com.ikyvortex.vortexmusic.utils.rememberPreference(
                 com.ikyvortex.vortexmusic.constants.SelectedThemeColorKey,
-                defaultValue = 0xFFE0E0E0.toInt()
-            )
-            val (useMaterialYou, _) = com.ikyvortex.vortexmusic.utils.rememberPreference(
-                com.ikyvortex.vortexmusic.constants.UseMaterialYouKey,
-                defaultValue = false
-            )
-            val (paletteStyle, _) = com.ikyvortex.vortexmusic.utils.rememberEnumPreference(
-                com.ikyvortex.vortexmusic.constants.ThemePaletteStyleKey,
-                defaultValue = com.ikyvortex.vortexmusic.constants.ThemePaletteStyle.VIBRANT
-            )
-            val (logoColorMode, _) = com.ikyvortex.vortexmusic.utils.rememberEnumPreference(
-                com.ikyvortex.vortexmusic.constants.LogoColorModeKey,
-                defaultValue = com.ikyvortex.vortexmusic.constants.LogoColorMode.FOLLOW_THEME
-            )
-            val (customLogoColorInt, _) = com.ikyvortex.vortexmusic.utils.rememberPreference(
-                com.ikyvortex.vortexmusic.constants.CustomLogoColorKey,
-                defaultValue = 0xFFE0E0E0.toInt()
+                defaultValue = 0xFF38BDF8.toInt()
             )
             val (visualStyle, _) = com.ikyvortex.vortexmusic.utils.rememberEnumPreference(
                 com.ikyvortex.vortexmusic.constants.AppVisualStyleKey,
                 defaultValue = com.ikyvortex.vortexmusic.constants.AppVisualStyle.LIQUID_GLASS
             )
-
             val (styledThemeId, _) = com.ikyvortex.vortexmusic.utils.rememberPreference(
                 com.ikyvortex.vortexmusic.constants.StyledThemeIdKey,
                 defaultValue = com.ikyvortex.vortexmusic.ui.theme.styled.ThemeCatalog.DEFAULT_THEME_ID
             )
-            val (activeIconPref, _) = com.ikyvortex.vortexmusic.utils.rememberPreference(
-                com.ikyvortex.vortexmusic.constants.ActiveLauncherIconAliasKey,
-                defaultValue = com.ikyvortex.vortexmusic.utils.LauncherIconAlias.DEFAULT.name
-            )
-            val activeIconAlias = com.ikyvortex.vortexmusic.utils.LauncherIconAlias.fromPrefValue(activeIconPref)
-
-            com.ikyvortex.vortexmusic.ui.theme.VortexThemeRuntimeState.logoColorMode = logoColorMode
-            com.ikyvortex.vortexmusic.ui.theme.VortexThemeRuntimeState.customLogoColor = androidx.compose.ui.graphics.Color(customLogoColorInt)
-            com.ikyvortex.vortexmusic.ui.theme.VortexThemeRuntimeState.activeIconDrawableRes = activeIconAlias.inAppDrawableRes
 
             AuraMusicTheme(
                 darkTheme = true,

@@ -777,10 +777,8 @@ fun LoginScreen(navController: NavController) {
                     }
                 }
 
-                AnimatedVisibility(
+                PlugSuccessCard(
                     visible = isConnected,
-                    enter = fadeIn(tween(280)) + slideInVertically { it / 3 } + scaleIn(initialScale = 0.95f),
-                    exit = fadeOut(tween(200)),
                     modifier = Modifier.align(Alignment.BottomCenter)
                 ) {
                     val userName = pendingProfile?.name ?: email.substringBefore("@").ifBlank { "User" }
@@ -925,5 +923,21 @@ fun LoginScreen(navController: NavController) {
                 }
             )
         }
+    }
+}
+
+@Composable
+private fun PlugSuccessCard(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(280)) + slideInVertically { it / 3 } + scaleIn(initialScale = 0.95f),
+        exit = fadeOut(tween(200)),
+        modifier = modifier
+    ) {
+        content()
     }
 }

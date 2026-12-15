@@ -833,9 +833,9 @@ class MainActivity : ComponentActivity() {
 
                 val navigationItems = remember(activeExperienceMode) {
                     if (activeExperienceMode == com.ikyvortex.vortexmusic.webtoon.AppExperienceMode.STORY) {
-                        Screens.StoryScreens
+                        listOf(Screens.StoryHome, Screens.StorySchedule, Screens.StorySearch, Screens.StoryLibrary)
                     } else {
-                        Screens.MainScreens
+                        listOf(Screens.Home, Screens.Search, Screens.Library, Screens.Tools, Screens.Profile)
                     }
                 }
                 

@@ -99,7 +99,7 @@ sealed class Screens(
     )
 
     companion object {
-        val MainScreens = listOf(Home, Search, Library, Tools, Profile)
-        val StoryScreens = listOf(StoryHome, StorySchedule, StorySearch, StoryLibrary)
+        val MainScreens: List<Screens> get() = listOf(Home, Search, Library, Tools, Profile)
+        val StoryScreens: List<Screens> get() = listOf(StoryHome, StorySchedule, StorySearch, StoryLibrary)
     }
 }

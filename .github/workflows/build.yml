@@ -1,4 +1,4 @@
-name: Build Antidop Musik APK
+name: Build Vortex Music APK
 
 on:
   push:
@@ -14,14 +14,12 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
-    # 1. Ubah ke JDK 21 sesuai error terakhir
     - name: Set up JDK 21
       uses: actions/setup-java@v4
       with:
         java-version: '21'
         distribution: 'temurin'
 
-    # 2. Buat Keystore di 2 lokasi (buat jaga-jaga)
     - name: Generate and Copy Debug Keystore
       run: |
         mkdir -p ~/.android
@@ -37,27 +35,14 @@ jobs:
           -dname "CN=Android Debug,O=Android,C=US"
         cp ~/.android/debug.keystore ~/.config/.android/debug.keystore
 
-    # 3. Kasih izin eksekusi
-    - name: Ensure Antidop Release Keystore Alias
-      run: |
-        mkdir -p vortex-music/app/keystore
-        rm -f vortex-music/app/keystore/release.keystore
-        keytool -genkeypair -v \
-          -keystore vortex-music/app/keystore/release.keystore \
-          -storepass "antidop123" -keypass "antidop123" \
-          -alias "antidop" -keyalg RSA -keysize 2048 -validity 10000 \
-          -dname "CN=Antidop Musik, OU=Dev, O=Antidop, L=ID, S=ID, C=ID"
-
     - name: Grant execute permission for gradlew
       working-directory: vortex-music
       run: chmod +x gradlew
 
-    # 4. Build pakai perintah Release dari README
     - name: Build with Gradle (Release)
       working-directory: vortex-music
       run: ./gradlew assembleFossMobileArm64Release
 
-    # 5. Ambil APK asli dari outputs/apk lalu pindahkan sebagai AntidopMusik-Release.apk
     - name: Rename APK
       run: |
         APK_FILE=$(find vortex-music/app/build/outputs/apk -type f -name '*.apk' ! -name '*-unsigned.apk' | head -n 1)
@@ -69,15 +54,14 @@ jobs:
           ls -laR vortex-music/app/build/outputs/apk/ || true
           exit 1
         fi
-        cp "$APK_FILE" vortex-music/AntidopMusik-Release.apk
-        ls -lh vortex-music/AntidopMusik-Release.apk
+        cp "$APK_FILE" vortex-music/VortexMusic-Release.apk
+        ls -lh vortex-music/VortexMusic-Release.apk
 
-    # 6. Upload hanya AntidopMusik-Release.apk ke GitHub Release
     - name: Upload APK ke GitHub Release
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        APK_FILE="vortex-music/AntidopMusik-Release.apk"
+        APK_FILE="vortex-music/VortexMusic-Release.apk"
         if [ ! -s "$APK_FILE" ]; then
           echo "ERROR: $APK_FILE kosong atau tidak ada!"
           exit 1

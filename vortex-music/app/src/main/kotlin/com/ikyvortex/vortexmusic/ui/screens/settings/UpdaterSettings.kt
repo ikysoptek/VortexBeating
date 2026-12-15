@@ -4,6 +4,8 @@
 
 package com.ikyvortex.vortexmusic.ui.screens.settings
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -14,12 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -42,10 +46,9 @@ import com.ikyvortex.vortexmusic.constants.CheckForUpdatesKey
 import com.ikyvortex.vortexmusic.ui.component.IconButton
 import com.ikyvortex.vortexmusic.ui.component.Material3SettingsGroup
 import com.ikyvortex.vortexmusic.ui.component.Material3SettingsItem
-import com.ikyvortex.vortexmusic.ui.component.UpdateAvailableDialog
 import com.ikyvortex.vortexmusic.ui.utils.backToMain
 import com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized
-import com.ikyvortex.vortexmusic.utils.UpdateInfo
+import com.ikyvortex.vortexmusic.utils.ReleaseInfo
 import com.ikyvortex.vortexmusic.utils.Updater
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import kotlinx.coroutines.launch
@@ -60,24 +63,36 @@ fun UpdaterScreen(
     val (checkForUpdates, onCheckForUpdatesChange) = rememberPreference(CheckForUpdatesKey, true)
 
     var isChecking by remember { mutableStateOf(false) }
-    var checkedUpdateInfo by remember { mutableStateOf(Updater.getCachedUpdateInfo()) }
-    var updateAvailable by remember { mutableStateOf(Updater.hasNewerCachedUpdate(context)) }
+    var checkedUpdateInfo by remember { mutableStateOf<ReleaseInfo?>(Updater.getCachedLatestRelease()) }
+    var updateAvailable by remember {
+        mutableStateOf(
+            checkedUpdateInfo?.let { Updater.isUpdateAvailable(BuildConfig.VERSION_NAME, it.versionName) } ?: false
+        )
+    }
     var hasCheckedOnce by remember { mutableStateOf(checkedUpdateInfo != null) }
     var checkError by remember { mutableStateOf<String?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
 
     val coroutineScope = rememberCoroutineScope()
 
+    fun openReleaseUrl(release: ReleaseInfo) {
+        val targetUrl = Updater.getDownloadUrlForCurrentVariant(release)
+            ?: "https://github.com/ikysoptek/VortexBeating/releases"
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)))
+        }
+    }
+
     fun performManualCheck() {
         coroutineScope.launch {
             isChecking = true
             checkError = null
-            Updater.checkForUpdateManual(context)
+            Updater.checkForUpdate(forceRefresh = true)
                 .onSuccess { (info, hasUpdate) ->
                     checkedUpdateInfo = info
                     updateAvailable = hasUpdate
                     hasCheckedOnce = true
-                    if (hasUpdate) {
+                    if (hasUpdate && info != null) {
                         showUpdateDialog = true
                     }
                 }
@@ -90,21 +105,41 @@ fun UpdaterScreen(
 
     if (showUpdateDialog && checkedUpdateInfo != null && updateAvailable) {
         val info = checkedUpdateInfo!!
-        UpdateAvailableDialog(
-            updateInfo = info,
-            onUpdate = {
-                showUpdateDialog = false
-                Updater.openUpdateUrl(context, info.url)
+        AlertDialog(
+            onDismissRequest = { showUpdateDialog = false },
+            title = {
+                Text(
+                    localized(
+                        "Update Available: ${info.versionName}",
+                        "Pembaruan Tersedia: ${info.versionName}"
+                    )
+                )
             },
-            onLater = {
-                showUpdateDialog = false
-                coroutineScope.launch {
-                    Updater.dismissUpdateVersion(context, info.versionCode)
+            text = {
+                Text(
+                    info.description.ifBlank {
+                        localized(
+                            "A new version of Vortex Music is available.",
+                            "Versi baru Vortex Music tersedia di GitHub Releases."
+                        )
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showUpdateDialog = false
+                        openReleaseUrl(info)
+                    }
+                ) {
+                    Text(localized("Download", "Unduh"))
                 }
             },
-            onDismiss = {
-                showUpdateDialog = false
-            },
+            dismissButton = {
+                TextButton(onClick = { showUpdateDialog = false }) {
+                    Text(localized("Later", "Nanti"))
+                }
+            }
         )
     }
 
@@ -210,7 +245,7 @@ fun UpdaterScreen(
                         description = if (updateAvailable && checkedUpdateInfo != null) {
                             {
                                 Text(
-                                    checkedUpdateInfo!!.changelog.ifBlank {
+                                    checkedUpdateInfo!!.description.ifBlank {
                                         localized(
                                             "Tap to view update details",
                                             "Ketuk untuk melihat detail pembaruan"

@@ -30,7 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -39,17 +39,16 @@ import com.ikyvortex.vortexmusic.BuildConfig
 import com.ikyvortex.vortexmusic.LocalPlayerAwareWindowInsets
 import com.ikyvortex.vortexmusic.R
 import com.ikyvortex.vortexmusic.constants.CheckForUpdatesKey
-import com.ikyvortex.vortexmusic.constants.UpdateArchitectureKey
-import com.ikyvortex.vortexmusic.constants.UpdateNotificationsEnabledKey
 import com.ikyvortex.vortexmusic.ui.component.IconButton
 import com.ikyvortex.vortexmusic.ui.component.Material3SettingsGroup
 import com.ikyvortex.vortexmusic.ui.component.Material3SettingsItem
+import com.ikyvortex.vortexmusic.ui.component.UpdateAvailableDialog
 import com.ikyvortex.vortexmusic.ui.utils.backToMain
+import com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized
+import com.ikyvortex.vortexmusic.utils.UpdateInfo
 import com.ikyvortex.vortexmusic.utils.Updater
 import com.ikyvortex.vortexmusic.utils.rememberPreference
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,44 +56,56 @@ fun UpdaterScreen(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
-    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     val (checkForUpdates, onCheckForUpdatesChange) = rememberPreference(CheckForUpdatesKey, true)
-    val (updateNotifications, onUpdateNotificationsChange) = rememberPreference(UpdateNotificationsEnabledKey, true)
-    val (updateArchitecture, onUpdateArchitectureChange) = rememberPreference(UpdateArchitectureKey, "automatic")
 
     var isChecking by remember { mutableStateOf(false) }
-    var updateAvailable by remember { mutableStateOf(false) }
-    var latestVersion by remember { mutableStateOf<String?>(null) }
+    var checkedUpdateInfo by remember { mutableStateOf(Updater.getCachedUpdateInfo()) }
+    var updateAvailable by remember { mutableStateOf(Updater.hasNewerCachedUpdate(context)) }
+    var hasCheckedOnce by remember { mutableStateOf(checkedUpdateInfo != null) }
     var checkError by remember { mutableStateOf<String?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
 
     val coroutineScope = rememberCoroutineScope()
-
-    fun sanitizeReleaseName(rawName: String): String {
-        return rawName
-            .replace("VortexMusic", "Vortex Music", ignoreCase = true)
-            .replace("Vortex", "Vortex Music", ignoreCase = true)
-            .trim()
-    }
 
     fun performManualCheck() {
         coroutineScope.launch {
             isChecking = true
             checkError = null
-            withContext(Dispatchers.IO) {
-                Updater.checkForUpdate(forceRefresh = true).onSuccess { (releaseInfo, hasUpdate) ->
-                    if (releaseInfo != null) {
-                        latestVersion = sanitizeReleaseName(releaseInfo.versionName)
-                        updateAvailable = hasUpdate
-                    } else {
-                        latestVersion = "Vortex Music v${BuildConfig.VERSION_NAME}"
-                        updateAvailable = false
+            Updater.checkForUpdateManual(context)
+                .onSuccess { (info, hasUpdate) ->
+                    checkedUpdateInfo = info
+                    updateAvailable = hasUpdate
+                    hasCheckedOnce = true
+                    if (hasUpdate) {
+                        showUpdateDialog = true
                     }
-                }.onFailure {
-                    checkError = "Gagal memeriksa pembaruan: ${it.message}"
                 }
-            }
+                .onFailure {
+                    checkError = it.message ?: localized("Failed to check for updates", "Gagal memeriksa pembaruan")
+                }
             isChecking = false
         }
+    }
+
+    if (showUpdateDialog && checkedUpdateInfo != null && updateAvailable) {
+        val info = checkedUpdateInfo!!
+        UpdateAvailableDialog(
+            updateInfo = info,
+            onUpdate = {
+                showUpdateDialog = false
+                Updater.openUpdateUrl(context, info.url)
+            },
+            onLater = {
+                showUpdateDialog = false
+                coroutineScope.launch {
+                    Updater.dismissUpdateVersion(context, info.versionCode)
+                }
+            },
+            onDismiss = {
+                showUpdateDialog = false
+            },
+        )
     }
 
     Column(
@@ -121,14 +132,25 @@ fun UpdaterScreen(
 
         // Current Version Info
         Material3SettingsGroup(
-            title = "Versi Saat Ini",
+            title = localized("Current Version", "Versi Saat Ini"),
             items = listOf(
                 Material3SettingsItem(
                     title = {
-                        Text("Vortex Music v${BuildConfig.VERSION_NAME}")
+                        Text(
+                            localized(
+                                "Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                                "Versi: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+                            )
+                        )
                     },
                     description = {
-                        Text(BuildConfig.ARCHITECTURE)
+                        val arch = BuildConfig.ARCHITECTURE
+                        val variant = when {
+                            BuildConfig.CAST_AVAILABLE -> "GMS"
+                            arch != "universal" -> "Standalone"
+                            else -> "FOSS"
+                        }
+                        Text("$arch - $variant")
                     }
                 )
             )
@@ -138,111 +160,103 @@ fun UpdaterScreen(
 
         // Auto Update Settings
         Material3SettingsGroup(
-            title = "Pengaturan Pembaruan",
-            items = buildList {
-                add(
-                    Material3SettingsItem(
-                        title = { Text(stringResource(R.string.check_for_updates)) },
-                        icon = painterResource(R.drawable.update),
-                        trailingContent = {
-                            Switch(
-                                checked = checkForUpdates,
-                                onCheckedChange = onCheckForUpdatesChange
-                            )
-                        },
-                        onClick = { onCheckForUpdatesChange(!checkForUpdates) }
-                    )
-                )
-
-                if (checkForUpdates) {
-                    add(
-                        Material3SettingsItem(
-                            title = { Text(stringResource(R.string.update_notifications)) },
-                            icon = painterResource(R.drawable.notification),
-                            trailingContent = {
-                                Switch(
-                                    checked = updateNotifications,
-                                    onCheckedChange = onUpdateNotificationsChange
-                                )
-                            },
-                            onClick = { onUpdateNotificationsChange(!updateNotifications) }
-                        )
-                    )
-                }
-            }
-        )
-
-        Spacer(Modifier.height(16.dp))
-
-        Material3SettingsGroup(
-            title = "Arsitektur APK",
+            title = localized("Update Settings", "Pengaturan Pembaruan"),
             items = listOf(
-                "automatic" to "Otomatis / perangkat ini (${BuildConfig.ARCHITECTURE})",
-                "universal" to "Universal",
-                "arm64" to "ARM64 (manual)",
-                "armeabi" to "ARMv7 (armeabi) (manual)",
-                "x86" to "x86 (manual)",
-                "x86_64" to "x86_64 (manual)",
-            ).map { (value, label) ->
                 Material3SettingsItem(
-                    title = { Text(label) },
-                    description = if (value == "automatic" || value == "universal") null else {
-                        { Text("Beralih ke Universal jika APK ini tidak tersedia") }
-                    },
-                    trailingContent = {
-                        androidx.compose.material3.RadioButton(
-                            selected = updateArchitecture == value,
-                            onClick = { onUpdateArchitectureChange(value) },
+                    title = { Text(stringResource(R.string.check_for_updates)) },
+                    description = {
+                        Text(
+                            localized(
+                                "Automatically check for the latest version when the app opens",
+                                "Periksa versi terbaru secara otomatis saat aplikasi dibuka"
+                            )
                         )
                     },
-                    onClick = { onUpdateArchitectureChange(value) },
+                    icon = painterResource(R.drawable.update),
+                    trailingContent = {
+                        Switch(
+                            checked = checkForUpdates,
+                            onCheckedChange = onCheckForUpdatesChange
+                        )
+                    },
+                    onClick = { onCheckForUpdatesChange(!checkForUpdates) }
                 )
-            },
+            )
         )
 
         Spacer(Modifier.height(16.dp))
 
         // Manual Check
         Material3SettingsGroup(
-            title = "Periksa Pembaruan",
-            items = listOf(
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.refresh),
-                    title = {
-                        if (isChecking) {
-                            Text("Memeriksa pembaruan...")
-                        } else if (latestVersion != null) {
-                            Text("Terbaru: $latestVersion")
+            title = localized("Check for Updates", "Periksa Pembaruan"),
+            items = buildList {
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.refresh),
+                        title = {
+                            when {
+                                isChecking -> Text(localized("Checking for updates...", "Memeriksa pembaruan..."))
+                                updateAvailable && checkedUpdateInfo != null ->
+                                    Text(
+                                        localized(
+                                            "Latest version ${checkedUpdateInfo!!.versionName}",
+                                            "Versi terbaru ${checkedUpdateInfo!!.versionName}"
+                                        )
+                                    )
+                                hasCheckedOnce -> Text(localized("App is up to date", "Aplikasi sudah versi terbaru"))
+                                else -> Text(localized("Check for Updates", "Periksa Pembaruan"))
+                            }
+                        },
+                        description = if (updateAvailable && checkedUpdateInfo != null) {
+                            {
+                                Text(
+                                    checkedUpdateInfo!!.changelog.ifBlank {
+                                        localized(
+                                            "Tap to view update details",
+                                            "Ketuk untuk melihat detail pembaruan"
+                                        )
+                                    }
+                                )
+                            }
                         } else {
-                            Text("Periksa Pembaruan")
+                            null
+                        },
+                        trailingContent = {
+                            if (isChecking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.padding(end = 16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else if (updateAvailable) {
+                                Icon(
+                                    painter = painterResource(R.drawable.download),
+                                    contentDescription = localized("Update available", "Pembaruan tersedia"),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        },
+                        onClick = {
+                            if (!isChecking) {
+                                if (updateAvailable && checkedUpdateInfo != null) {
+                                    showUpdateDialog = true
+                                } else {
+                                    performManualCheck()
+                                }
+                            }
                         }
-                    },
-                    description = if (updateAvailable) {
-                        { Text("Ketuk untuk mengunduh versi terbaru dari GitHub Vortex Music") }
-                    } else null,
-                    trailingContent = {
-                        if (isChecking) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.padding(end = 16.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else if (updateAvailable) {
-                            Icon(
-                                painter = painterResource(R.drawable.download),
-                                contentDescription = "Pembaruan tersedia",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    },
-                    onClick = {
-                        if (updateAvailable) {
-                            uriHandler.openUri("https://github.com/ikysoptek/VortexBeating/releases")
-                        } else if (!isChecking) {
-                            performManualCheck()
-                        }
-                    }
+                    )
                 )
-            )
+
+                if (updateAvailable) {
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.refresh),
+                            title = { Text(localized("Check Again", "Periksa Ulang")) },
+                            onClick = { if (!isChecking) performManualCheck() }
+                        )
+                    )
+                }
+            }
         )
 
         checkError?.let {

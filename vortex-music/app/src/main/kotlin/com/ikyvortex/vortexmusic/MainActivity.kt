@@ -899,8 +899,8 @@ class MainActivity : ComponentActivity() {
                     !isStoryViewerRoute && (
                         currentRoute == null ||
                             navigationItemRoutes.contains(currentRoute) ||
-                            currentRoute!!.startsWith("search/") ||
-                            currentRoute!!.startsWith("story_schedule")
+                            currentRoute?.startsWith("search/") == true ||
+                            currentRoute?.startsWith("story_schedule") == true
                         )
                 }
 

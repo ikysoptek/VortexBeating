@@ -1021,7 +1021,7 @@ fun AppNavigationBar(
                     )
                     Box(
                         modifier = Modifier
-                            .weight(tabWeight.coerceAtLeast(0.5f))
+                            .weight(1f)
                             .fillMaxHeight()
                             .graphicsLayer {
                                 val dist = distanceFromBubble.coerceIn(0f, 1f)

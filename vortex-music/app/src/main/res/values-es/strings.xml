@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Antidop Musik</string>
-    <string name="app_name_tv">Antidop Musik TV</string>
+    <!-- App name -->
+    <string name="app_name">VORTEX MUSIC</string>
+    <string name="app_name_tv">Vortex Music Tv</string>
     <string name="update_channel_desc">Notificaciones de actualización de la aplicación</string>
     <string name="update_channel_name">Actualizaciones</string>
     <string name="new_releases_channel_desc">Notificaciones de nuevos lanzamientos de artistas que sigues</string>
@@ -10,6 +11,7 @@
     <string name="new_release_notification_title_multiple">%d nuevos lanzamientos de artistas que sigues</string>
     <string name="update_available_title">Actualización disponible</string>
     <string name="app_description">Aplicación de streaming de música</string>
+    <!-- Bottom navigation -->
     <string name="home">Inicio</string>
     <string name="profile">Perfil</string>
     <string name="songs">Canciones</string>
@@ -62,9 +64,11 @@
     <string name="channels">Canales</string>
     <string name="search_suggestions">Sugerencias de búsqueda</string>
     <string name="search_failed">Error en la búsqueda</string>
+    <!-- Top bar -->
     <plurals name="n_selected">
         <item quantity="other">%d seleccionados</item>
     </plurals>
+    <!-- Home -->
     <string name="history">Historial</string>
     <string name="progress_percent">%s%%</string>
     <string name="stats">Estadísticas</string>
@@ -91,15 +95,18 @@
     <string name="trending">Tendencias</string>
     <string name="trending_now">En tendencia ahora</string>
     <string name="top_music_videos">Videos musicales populares</string>
+    <!-- History -->
     <string name="today">Hoy</string>
     <string name="yesterday">Ayer</string>
     <string name="this_week">Esta semana</string>
     <string name="last_week">La semana pasada</string>
     <string name="local_history">Historial local</string>
     <string name="remote_history">Historial remoto</string>
+    <!-- Stats -->
     <string name="most_played_songs">Canciones más escuchadas</string>
     <string name="most_played_artists">Artistas más escuchados</string>
     <string name="most_played_albums">Álbumes más escuchados</string>
+    <!-- Search -->
     <string name="search_yt_music">Buscar en YouTube Music…</string>
     <string name="search_library">Buscar en la biblioteca…</string>
     <string name="filter_library">Biblioteca</string>
@@ -135,16 +142,20 @@
     <string name="filter_featured_playlists">Listas destacadas</string>
     <string name="filter_bookmarked">Guardadas</string>
     <string name="no_results_found">No se encontraron resultados</string>
+    <!-- Library -->
     <string name="library_song_empty">Las canciones de tu biblioteca aparecerán aquí</string>
     <string name="library_artist_empty">Los artistas de tu biblioteca aparecerán aquí</string>
     <string name="library_album_empty">Los álbumes de tu biblioteca aparecerán aquí</string>
     <string name="library_playlist_empty">Tus listas aparecerán aquí</string>
+    <!-- Artist screen -->
     <string name="from_your_library">De tu biblioteca</string>
     <string name="radio">Radio</string>
     <string name="about_artist">Acerca del artista</string>
     <string name="subscribed">Suscrito</string>
     <string name="subscribe">Suscribirse</string>
+    <!-- Album screen -->
     <string name="other_versions">Otras versiones</string>
+    <!-- Playlist -->
     <string name="liked_songs">Canciones que te gustan</string>
     <string name="downloaded_songs">Canciones descargadas</string>
     <string name="playlist_is_empty">La lista está vacía</string>
@@ -160,6 +171,7 @@
     <string name="not_logged_in_youtube">No has iniciado sesión en YouTube</string>
     <string name="sync_disabled">Sincronización desactivada</string>
     <string name="playlist_add_local_to_synced_note">No se admite añadir canciones locales a una lista sincronizada</string>
+    <!-- Button -->
     <string name="retry">Reintentar</string>
     <string name="shuffle">Aleatorio</string>
     <string name="repeat">Repetir</string>
@@ -203,6 +215,7 @@
     <string name="copy">Copiar</string>
     <string name="copy_link">Copiar enlace</string>
     <string name="copy_code">Copiar código</string>
+    <!-- Menu -->
     <string name="details">Detalles</string>
     <string name="start_radio">Iniciar radio</string>
     <string name="play_next">Reproducir siguiente</string>
@@ -232,6 +245,7 @@
     <string name="advanced_desc">Ajustes avanzados de audio</string>
     <string name="resync">Resincronizar</string>
     <string name="manage_user">Administrar usuario</string>
+    <!-- Sort menu -->
     <string name="sort_by_create_date">Fecha de adición</string>
     <string name="sort_by_name">Nombre</string>
     <string name="sort_by_artist">Artista</string>
@@ -241,6 +255,7 @@
     <string name="sort_by_play_time">Tiempo de reproducción</string>
     <string name="sort_by_custom">Orden personalizado</string>
     <string name="sort_by_last_updated">Última actualización</string>
+    <!-- Dialog -->
     <string name="media_id">ID de medio</string>
     <string name="mime_type">Tipo MIME</string>
     <string name="codecs">Códecs</string>
@@ -283,6 +298,7 @@
     <string name="add_anyway">Añadir de todos modos</string>
     <string name="duplicates_description_single">Esta canción ya está en tu lista</string>
     <string name="duplicates_description_multiple">%d canciones ya están en tu lista</string>
+    <!-- Noun -->
     <plurals name="n_song">
         <item quantity="one">%d canción</item>
         <item quantity="other">%d canciones</item>
@@ -327,11 +343,13 @@
         <item quantity="one">1 segundo</item>
         <item quantity="other">%d segundos</item>
     </plurals>
+    <!-- Snackbar -->
     <string name="playlist_imported">Lista importada</string>
     <string name="removed_song_from_playlist">Se quitó \"%s\" de la lista</string>
     <string name="playlist_synced">Lista sincronizada</string>
     <string name="undo">Deshacer</string>
     <string name="already_in_playlist">Ya está en la lista</string>
+    <!-- Player -->
     <string name="lyrics_not_found">No se encontró la letra</string>
     <string name="sleep_timer">Temporizador de apagado</string>
     <string name="end_of_song">Fin de la canción</string>
@@ -343,6 +361,7 @@
     <string name="error_playback_failed">Error de reproducción</string>
     <string name="no_song_playing">Ninguna canción reproduciéndose</string>
     <string name="tap_to_open">Toca para abrir</string>
+    <!-- Player action -->
     <string name="action_like">Me gusta</string>
     <string name="action_like_all">Marcar todo como me gusta</string>
     <string name="action_remove_like">Quitar me gusta</string>
@@ -352,10 +371,12 @@
     <string name="repeat_mode_off">Repetición desactivada</string>
     <string name="repeat_mode_one">Repetir canción actual</string>
     <string name="repeat_mode_all">Repetir cola</string>
+    <!-- Queue Title -->
     <string name="queue">Cola</string>
     <string name="queue_all_songs">Todas las canciones</string>
     <string name="queue_searched_songs">Canciones buscadas</string>
-    <string name="music_player">Antidop Musik</string>
+    <!-- Notification name -->
+    <string name="music_player">Vortex Music</string>
     <string name="video_player">Reproductor de video</string>
     <string name="widget_music_player">Reproductor de música</string>
     <string name="widget_song_title">Título de la canción</string>
@@ -383,6 +404,7 @@
     <string name="widget_liquid_glass_desc">Widget reproductor de música 3D transparente estilo Liquid Glass con efectos de refracción</string>
     <string name="widget_liquid_glass_wide">Cápsula Liquid Glass</string>
     <string name="widget_liquid_glass_wide_desc">Widget compacto en cápsula 3D transparente estilo Liquid Glass</string>
+    <!-- Settings -->
     <string name="settings">Ajustes</string>
     <string name="appearance">Apariencia</string>
     <string name="fonts">Fuentes</string>
@@ -493,6 +515,7 @@
     <string name="lyrics_custom_font_default">Usar predeterminado del sistema</string>
     <string name="lyrics_custom_font_selected">Fuente personalizada seleccionada · toca para cambiar</string>
     <string name="disabled">Desactivado</string>
+    <!-- Appearance settings -->
     <string name="settings_section_general">General</string>
     <string name="settings_tab_all">Todo</string>
     <string name="settings_section_ui">Interfaz</string>
@@ -521,6 +544,7 @@
     <string name="font">Fuente</string>
     <string name="about">Acerca de</string>
     <string name="general">General</string>
+    <!-- Content settings -->
     <string name="content">Contenido</string>
     <string name="action_logout">Cerrar sesión</string>
     <string name="action_login">Iniciar sesión</string>
@@ -571,6 +595,7 @@
     <string name="weeks">Semanas</string>
     <string name="months">Meses</string>
     <string name="years">Años</string>
+    <!-- Lyrics -->
     <string name="enable_lrclib">Activar proveedor de letras LrcLib</string>
     <string name="enable_kugou">Activar proveedor de letras KuGou</string>
     <string name="enable_better_lyrics">Activar Better Lyrics</string>
@@ -585,6 +610,7 @@
     <string name="lyrics_provider_priority_desc">Arrastra para reordenar los proveedores</string>
     <string name="confirm">Confirmar</string>
     <string name="show_wrapped_card">Mostrar tarjeta de Resumen Musical</string>
+    <!-- Player and audio -->
     <string name="player_and_audio">Reproductor y audio</string>
     <string name="audio_offload_description">Ahorra batería procesando el audio directamente en el chipset</string>
     <string name="google_cast_description">Activar soporte para Google Cast</string>
@@ -644,13 +670,15 @@
     <string name="stop_music_on_task_clear">Detener música al cerrar la tarea</string>
     <string name="pause_music_when_media_is_muted">Pausar música al silenciar multimedia</string>
     <string name="keep_screen_on_when_player_is_expanded">Mantener pantalla encendida con reproductor abierto</string>
+    <!-- Voice commands -->
     <string name="voice_commands">Comandos de voz</string>
     <string name="enable_voice_commands">Activar comandos de voz</string>
     <string name="enable_voice_commands_desc">Activa el control por voz interactivo con capa animada. Di comandos como \"Reproducir\", \"Siguiente\" o \"Buscar canción\".</string>
     <string name="enable_voice_wake_word">Palabra de activación manos libres</string>
-    <string name="enable_voice_wake_word_desc">Escucha continuamente \"Hey Antidop\" para activar comandos de voz sin tocar la pantalla mientras la app está abierta.</string>
+    <string name="enable_voice_wake_word_desc">Escucha continuamente \"Hey Vortex\" para activar comandos de voz sin tocar la pantalla mientras la app está abierta.</string>
     <string name="voice_wake_word">Palabra de activación personalizada</string>
-    <string name="voice_wake_word_desc">Configura tu palabra de activación personalizada (predeterminado: Antidop)</string>
+    <string name="voice_wake_word_desc">Configura tu palabra de activación personalizada (predeterminado: Vortex)</string>
+    <!-- Voice feedback -->
     <string name="voice_feedback">Respuesta por voz</string>
     <string name="enable_voice_feedback">Activar respuestas de voz</string>
     <string name="enable_voice_feedback_desc">Escucha confirmaciones habladas para comandos de voz</string>
@@ -658,6 +686,7 @@
     <string name="assistant_voice_desc">Elige la voz TTS (EE. UU., Reino Unido, Australia, etc.)</string>
     <string name="voice_pitch">Tono de voz</string>
     <string name="voice_speech_rate">Velocidad de habla</string>
+    <!-- Storage -->
     <string name="storage">Almacenamiento</string>
     <string name="cache">Caché</string>
     <string name="image_cache">Caché de imágenes</string>
@@ -677,6 +706,7 @@
     <string name="cache_size_warning_title">Advertencia de caché</string>
     <string name="cache_size_warning_message">El tamaño de tu caché es grande. Considera limpiarla para liberar espacio.</string>
     <string name="cache_size_warning_confirm">Limpiar caché</string>
+    <!-- Privacy -->
     <string name="privacy">Privacidad</string>
     <string name="listen_history">Historial de reproducción</string>
     <string name="pause_listen_history">Pausar historial de reproducción</string>
@@ -690,6 +720,7 @@
     <string name="use_login_for_browse_desc">Esto puede afectar al contenido que ves, como mostrar álbumes exclusivos de Premium si iniciaste sesión con una cuenta Premium</string>
     <string name="disable_screenshot">Bloquear capturas de pantalla</string>
     <string name="disable_screenshot_desc">Cuando está activado, se desactivan las capturas de pantalla y la vista previa en apps recientes.</string>
+    <!-- Backup and restore -->
     <string name="backup_restore">Copia de seguridad y restauración</string>
     <string name="action_backup">Copia de seguridad</string>
     <string name="action_restore">Restaurar</string>
@@ -702,23 +733,26 @@
     <string name="importing_csv">Importando canciones…</string>
     <string name="percentage_format">%d%%</string>
     <string name="recently_converted">Convertido recientemente</string>
+    <!-- CSV import -->
     <string name="map_csv_columns">Asignar columnas CSV</string>
     <string name="first_row_is_header">La primera fila es encabezado</string>
     <string name="artist_name_column">Columna de nombre del artista</string>
     <string name="song_title_column">Columna de título de la canción</string>
     <string name="youtube_url_column">Columna de URL de YouTube</string>
     <string name="column_label">Columna %d</string>
+    <!-- Discord -->
     <string name="discord_integration">Integración con Discord</string>
-    <string name="discord_information">Antidop Musik utiliza la biblioteca KizzyRPC para mostrar el estado de tu cuenta de Discord. Esto implica conectarse a Discord Gateway, lo que técnicamente podría infringir los términos de Discord, aunque no se conocen casos de suspensión de cuentas por este motivo. Úsalo bajo tu propio riesgo.\nAntidop Musik solo extrae tu token y todo lo demás se guarda localmente.</string>
+    <string name="discord_information">Vortex Music utiliza la biblioteca KizzyRPC para mostrar el estado de tu cuenta de Discord. Esto implica conectarse a Discord Gateway, lo que técnicamente podría infringir los términos de Discord, aunque no se conocen casos de suspensión de cuentas por este motivo. Úsalo bajo tu propio riesgo.\nVortex Music solo extrae tu token y todo lo demás se guarda localmente.</string>
     <string name="dismiss">Descartar</string>
     <string name="options">Opciones</string>
     <string name="preview">Vista previa</string>
     <string name="enable_discord_rpc">Activar Rich Presence</string>
     <string name="discord_use_details">Usar campo de detalles</string>
     <string name="discord_use_details_description">Mostrar la canción actual en los detalles de Discord</string>
-    <string name="listening_to_auramusic">Escuchando Antidop Musik</string>
+    <string name="listening_to_auramusic">Escuchando Vortex Music</string>
     <string name="listen_on_youtube_music">Escuchar en YouTube Music</string>
-    <string name="visit_auramusic">Visitar Antidop Musik</string>
+    <string name="visit_auramusic">Visitar Vortex Music</string>
+    <!-- Last.fm -->
     <string name="lastfm_integration">Integración con Last.fm</string>
     <string name="username">Nombre de usuario</string>
     <string name="password">Contraseña</string>
@@ -731,6 +765,7 @@
     <string name="scrobble_min_track_duration">Duración mínima de pista</string>
     <string name="scrobble_delay_percent">Retraso de scrobble</string>
     <string name="scrobble_delay_minutes">Retraso de scrobble (minutos)</string>
+    <!-- Listen Together -->
     <string name="listen_together">Escuchar juntos</string>
     <string name="listen_together_in_room">En una sala</string>
     <string name="listen_together_start_or_join">Crear o unirse a una sala</string>
@@ -816,6 +851,7 @@
     <string name="no_tracks_to_save">No hay pistas para guardar</string>
     <string name="collab_playlist_clear">Vaciar lista</string>
     <string name="collab_playlist_default_name">Sesión de Escuchar juntos</string>
+    <!-- Music Recognition -->
     <string name="recognize_music">Reconocer música</string>
     <string name="recognition_history">Historial de reconocimiento</string>
     <string name="clear_recognition_history">Borrar historial de reconocimiento</string>
@@ -824,7 +860,7 @@
     <string name="tap_to_recognize">Toca para reconocer</string>
     <string name="listening">Escuchando</string>
     <string name="processing">Procesando…</string>
-    <string name="play_on_app">Reproducir en Antidop Musik</string>
+    <string name="play_on_app">Reproducir en Vortex Music</string>
     <string name="re_listen">Escuchar de nuevo</string>
     <string name="no_match_found">No se encontraron coincidencias</string>
     <string name="try_again">Intentar de nuevo</string>
@@ -836,6 +872,7 @@
     <string name="hum_no_match">No se pudo identificar la melodía. Intenta tararear más claro.</string>
     <string name="switch_to_hum">Tararear canción</string>
     <string name="switch_to_listen">Escuchar música</string>
+    <!-- Error messages -->
     <string name="error_generic">Ocurrió un error</string>
     <string name="error_network">Sin conexión a internet</string>
     <string name="error_loading">Error al cargar</string>
@@ -844,6 +881,7 @@
     <string name="error_title">Error</string>
     <string name="error_eq_apply_failed">Error al aplicar los ajustes del ecualizador</string>
     <string name="import_error_title">Error de importación</string>
+    <!-- Equalizer -->
     <string name="equalizer_header">Ecualizador</string>
     <string name="import_profile">Importar perfil</string>
     <string name="system_equalizer">Ecualizador del sistema</string>
@@ -851,6 +889,7 @@
     <string name="eq_disabled">Ecualizador desactivado</string>
     <string name="delete_profile_desc">¿Eliminar este perfil?</string>
     <string name="delete_profile_confirmation">Eliminar perfil</string>
+    <!-- Wrapped -->
     <string name="wrapped_ready_title">Resumen de %s</string>
     <string name="wrapped_ready_subtitle">Explora tus canciones, artistas y momentos musicales favoritos este mes</string>
     <string name="open">Abrir</string>
@@ -858,9 +897,9 @@
     <string name="wrapped_intro_title">Tu Resumen Musical</string>
     <string name="wrapped_intro_subtitle">Descubre tus mejores canciones, artistas, álbumes y hábitos de escucha</string>
     <string name="wrapped_intro_button">Iniciar Resumen %s</string>
-    <string name="wrapped_logo_content_description">Resumen de Antidop Musik</string>
+    <string name="wrapped_logo_content_description">Resumen de Vortex Music</string>
     <string name="wrapped_thank_you">¡Gracias por escuchar!</string>
-    <string name="wrapped_special_thanks">Tu música fue la mejor historia de este mes en Antidop Musik.</string>
+    <string name="wrapped_special_thanks">Tu música fue la mejor historia de este mes en Vortex Music.</string>
     <string name="wrapped_close">Listo y cerrar</string>
     <string name="wrapped_total_songs_title">Total de canciones reproducidas</string>
     <string name="wrapped_total_songs_subtitle">Disfrutaste %d canciones diferentes este mes</string>
@@ -886,6 +925,7 @@
     <string name="wrapped_create_playlist">Guardar en la biblioteca</string>
     <string name="wrapped_playlist_saved">Guardado en la biblioteca</string>
     <string name="wrapped_no_data">Aún no hay datos</string>
+    <!-- AI Translation -->
     <string name="ai_lyrics_translation">Traducción de letras con IA</string>
     <string name="ai_translating_lyrics">Traduciendo letras…</string>
     <string name="ai_lyrics_translated">Letras traducidas</string>
@@ -909,6 +949,7 @@
     <string name="ai_auto_translate">Traducir automáticamente</string>
     <string name="ai_language_mismatch">Idioma no coincidente</string>
     <string name="ai_language_mismatch_desc">El idioma de la letra difiere del idioma detectado</string>
+    <!-- Romanization -->
     <string name="lyrics_romanize_title">Romanización de letras</string>
     <string name="lyrics_romanize_as_main">Usar romanización como letra principal</string>
     <string name="lyrics_romanize_as_main_desc">Mostrar letra romanizada en lugar de la escritura original</string>
@@ -930,13 +971,15 @@
     <string name="line_by_line_dialog_title">Línea por línea</string>
     <string name="line_by_line_dialog_desc">Mostrar romanización línea por línea</string>
     <string name="romanize_current_track">Romanizar pista actual</string>
+    <!-- Updater -->
     <string name="updater">Actualizaciones</string>
     <string name="check_for_updates">Buscar actualizaciones</string>
     <string name="update_notifications">Notificaciones de actualización</string>
     <string name="new_release_notifications">Notificar cuando haya una nueva versión de la app</string>
     <string name="view_on_github">Ver en GitHub</string>
-    <string name="github_releases_url" />
+    <string name="github_releases_url"></string>
     <string name="list_bullet">•</string>
+    <!-- Theme colors -->
     <string name="palette_dynamic">Monocromático dinámico</string>
     <string name="palette_crimson">Carmesí</string>
     <string name="palette_rose">Rosa</string>
@@ -957,19 +1000,22 @@
     <string name="palette_brown">Carbón</string>
     <string name="palette_grey">Gris plata</string>
     <string name="palette_blue_grey">Gris oscuro</string>
+    <!-- Theme mode -->
     <string name="cd_pure_black_mode">Modo negro puro</string>
     <string name="cd_light_mode">Modo claro cálido</string>
     <string name="cd_dark_mode">Modo oscuro</string>
     <string name="cd_system_mode">Modo del sistema</string>
     <string name="cd_palette_item">Elemento de paleta de color</string>
     <string name="cd_back">Atrás</string>
-    <string name="crash_title">Antidop Musik se cerró inesperadamente</string>
+    <!-- Crash reporter -->
+    <string name="crash_title">Vortex Music se cerró inesperadamente</string>
     <string name="crash_description">¡Ocurrió un error inesperado!</string>
     <string name="crash_no_log">No hay registros disponibles</string>
     <string name="crash_report_subject">Informe de fallos</string>
     <string name="crash_share_title">Compartir informe de fallos</string>
     <string name="crash_close">Cerrar aplicación</string>
     <string name="crash_share_logs">Compartir registros</string>
+    <!-- Download descriptions -->
     <string name="download_desc">Descargar para escuchar sin conexión</string>
     <string name="download_playlist_desc">Descargar todas las canciones de la lista</string>
     <string name="download_in_progress_desc">Descarga en curso</string>
@@ -996,19 +1042,25 @@
     <string name="please_wait">Por favor espera…</string>
     <string name="max_selection_limit">Se alcanzó el límite máximo de selección</string>
     <string name="lyrics_from_provider">Letra de %1$s</string>
+    <!-- Seek bar -->
     <string name="seek_backward_dynamic">Retroceder</string>
     <string name="seek_forward_dynamic">Avanzar</string>
     <string name="now_playing">Reproduciendo ahora</string>
+    <!-- Mute -->
     <string name="mute">Silenciar</string>
     <string name="unmute">Activar sonido</string>
+    <!-- Copied -->
     <string name="copied_title">Título copiado</string>
     <string name="copied_artist">Artista copiado</string>
+    <!-- Like/Dislike -->
     <string name="like_all">Dar me gusta a todo</string>
     <string name="dislike_all">No me gusta todo</string>
+    <!-- Player details -->
     <string name="details_desc">Ver detalles de la canción</string>
     <string name="casting_to">Transmitiendo a %s</string>
     <string name="starting_radio">Iniciando radio…</string>
     <string name="play_all">Reproducir todo</string>
+    <!-- Video mode -->
     <string name="switch_to_video">Cambiar a video</string>
     <string name="switch_to_audio">Cambiar a audio</string>
     <string name="enable_video_mode">Modo video</string>
@@ -1024,6 +1076,7 @@
     <string name="video_quality">Calidad de video</string>
     <string name="video_lyrics_offset">Desfase de letra en video</string>
     <string name="video_lyrics_offset_description">Ajusta para sincronizar la letra con el video (para intros o diálogos antes de la música)</string>
+    <!-- Video player UI -->
     <string name="video_player_description">Descripción</string>
     <string name="video_player_comments">Comentarios</string>
     <string name="video_player_up_next">A continuación</string>
@@ -1054,15 +1107,19 @@
     <string name="video_player_queue_empty">No se encontraron listas</string>
     <string name="video_player_brightness">Brillo</string>
     <string name="video_player_volume">Volumen</string>
+    <!-- Music Alarm -->
     <string name="alarm_title">Alarma musical</string>
     <string name="alarm_subtitle">Alarma programada para las %1$s</string>
     <string name="alarm_snooze">Posponer %1$d min</string>
     <string name="alarm_dismiss">Descartar</string>
     <string name="alarm_channel_name">Alarma musical</string>
     <string name="alarm_channel_desc">Alarma despertador que reproduce tu canción elegida.</string>
+    <!-- Ko-fi -->
     <string name="ko_fi">Ko-fi</string>
     <string name="ko_fi_desc">Invita un café al desarrollador</string>
     <string name="mic_permission_required">Se requiere permiso de micrófono para la búsqueda por voz.</string>
+
+    <!-- App Language & Localization -->
     <string name="ok">Aceptar</string>
     <string name="language_indonesian">Indonesio (Predeterminado)</string>
     <string name="language_english">Inglés</string>
@@ -1072,8 +1129,10 @@
     <string name="app_language_desc">Elige el idioma de la aplicación</string>
     <string name="new_version_available_desc">La nueva versión %s está disponible</string>
     <string name="monochrome_theme_desc">Tema monocromático blanco y negro</string>
-    <string name="logout_confirm_message">¿Seguro que deseas cerrar sesión en tu cuenta de Antidop Musik?</string>
-    <string name="lockscreen_lyrics_enable_accessibility_toast">Activa \'Antidop Musik - Lirik Layar Kunci\' en los ajustes de Accesibilidad del teléfono</string>
+
+    <!-- Settings Extended -->
+    <string name="logout_confirm_message">¿Seguro que deseas cerrar sesión en tu cuenta de Vortex Music?</string>
+    <string name="lockscreen_lyrics_enable_accessibility_toast">Activa \'Vortex Music - Lirik Layar Kunci\' en los ajustes de Accesibilidad del teléfono</string>
     <string name="account_active">Cuenta activa</string>
     <string name="sign_in_account">Iniciar sesión</string>
     <string name="developer">Desarrollador</string>
@@ -1111,6 +1170,8 @@
     <string name="enable_musixmatch">Activar Musixmatch</string>
     <string name="enable_musixmatch_desc">Letras sincronizadas y texto plano desde Musixmatch</string>
     <string name="wrapped_section_title">Resumen</string>
+
+    <!-- Home Extended -->
     <string name="wrapped_found_in_settings">Disponible en Ajustes &gt; Contenido</string>
     <string name="greeting_morning">Buenos días</string>
     <string name="greeting_afternoon">Buenas tardes</string>
@@ -1128,10 +1189,14 @@
     <string name="mood_energize">Energía</string>
     <string name="mood_commute">Viaje</string>
     <string name="mood_focus">Concentración</string>
+
+    <!-- Search Extended -->
     <string name="search_source_online">En línea</string>
     <string name="search_source_library">Biblioteca</string>
     <string name="clear_all">Borrar todo</string>
     <string name="trending_and_recommended">Tendencias y recomendaciones</string>
+
+    <!-- Library Extended -->
     <string name="pustaka_tab_playlists">Listas</string>
     <string name="pustaka_tab_offline">Sin conexión</string>
     <string name="create_new_playlist_btn">+ Crear nueva lista</string>
@@ -1147,7 +1212,9 @@
     <string name="offline_songs_count">%d canciones sin conexión</string>
     <string name="empty_artists_title">Aún no hay artistas</string>
     <string name="empty_artists_subtitle">Sigue a tus artistas favoritos para ver sus canciones y álbumes en un solo lugar.</string>
-    <string name="tools_header_title">Antidop Tools</string>
+
+    <!-- Tools Extended -->
+    <string name="tools_header_title">Vortex Tools</string>
     <string name="tools_group_downloader">Descargador</string>
     <string name="tools_group_ai">IA</string>
     <string name="tools_group_utilitas">Utilidades</string>
@@ -1169,7 +1236,7 @@
     <string name="tools_save_to_gallery">Guardar en galería</string>
     <string name="tools_video_cannot_play">No se puede reproducir el video aquí.\nUsa el botón guardar de abajo.</string>
     <string name="tools_loading_video">Cargando video…</string>
-    <string name="tools_downloading_to_folder">Descargando en Download/AntidopMusic…</string>
+    <string name="tools_downloading_to_folder">Descargando en Download/VortexMusic…</string>
     <string name="tools_download_failed">Error al descargar: %s</string>
     <string name="tools_save_video">Guardar video</string>
     <string name="tools_reveal_answer">Ver respuesta</string>
@@ -1183,8 +1250,10 @@
     <string name="tools_stop">⏹ Detener</string>
     <string name="tools_play_short">▶ Reproducir</string>
     <string name="tools_saving_image">Guardando imagen…</string>
-    <string name="tools_saved_to_gallery">Guardado en la galería (Pictures/AntidopMusic)</string>
+    <string name="tools_saved_to_gallery">Guardado en la galería (Pictures/VortexMusic)</string>
     <string name="tools_save_image_failed">Error al guardar la imagen</string>
+
+    <!-- Spotify Import & Login -->
     <string name="or_import_spotify_url">O importa una lista desde una URL de Spotify</string>
     <string name="spotify_enter_link_error">Por favor ingresa primero un enlace de Spotify</string>
     <string name="spotify_fetch_error">Error al obtener datos de Spotify</string>
@@ -1218,6 +1287,8 @@
     <string name="login_tagline">STREAMING DE MÚSICA SIN LÍMITES</string>
     <string name="login_with_google">Iniciar sesión con Google</string>
     <string name="login_need_help">¿Necesitas ayuda?</string>
+
+    <!-- Profile Extended -->
     <string name="profile_banner_video_applied">¡Banner de video aplicado!</string>
     <string name="profile_banner_photo_applied">¡Banner de foto aplicado!</string>
     <string name="profile_stats_export_success">¡Todas las estadísticas respaldadas en archivo!</string>
@@ -1315,7 +1386,7 @@
     <string name="profile_shortcut_island_desc">Personaliza la cápsula flotante del visualizador musical</string>
     <string name="profile_shortcut_theme_title">Tema monocromático y apariencia</string>
     <string name="profile_shortcut_theme_desc">Personaliza el tema blanco/negro y los estilos visuales</string>
-    <string name="profile_shortcut_tools_desc">Descargador, IA, scraper y API</string>
+    <string name="profile_shortcut_tools_desc">Descargador, IA, scraper y API (VMC)</string>
     <string name="profile_shortcut_poster_title">Póster en movimiento</string>
     <string name="profile_shortcut_poster_desc">Video de 8–15 s con un fragmento musical</string>
     <string name="profile_shortcut_settings_title">Ajustes de la aplicación</string>

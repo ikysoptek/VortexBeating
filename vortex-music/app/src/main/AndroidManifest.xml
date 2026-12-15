@@ -14,9 +14,6 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
 
     <!-- Hardware Integration: Bluetooth audio + Car -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
@@ -46,7 +43,10 @@
             <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
         </intent>
     </queries>
+
     <application
+        android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
         android:name=".App"
         android:allowBackup="true"
         android:appCategory="audio"
@@ -59,7 +59,7 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="false"
-        android:theme="@style/Theme.Antidop"
+        android:theme="@style/Theme.VortexMusic"
         tools:targetApi="tiramisu">
         <uses-library
             android:name="org.apache.http.legacy"
@@ -68,27 +68,20 @@
         <activity
             android:name=".ui.screens.CrashActivity"
             android:exported="false"
-            android:theme="@style/Theme.Antidop"
+            android:theme="@style/Theme.VortexMusic"
             android:excludeFromRecents="true"
             android:process=":crash" />
 
-        <activity
-            android:name=".lockscreen.LockScreenPlayerActivity"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:excludeFromRecents="true"
-            android:taskAffinity=""
-            android:showWhenLocked="true"
-            android:turnScreenOn="false"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
-            android:theme="@style/Theme.Antidop" />
+                <meta-data
+            android:name="android.allow_multiple_resumed_activities"
+            android:value="true" />
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
-            android:theme="@style/Theme.Antidop"
+            android:theme="@style/Theme.VortexMusic"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -100,7 +93,17 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
+            <!-- Listen Together invite link -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
 
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:host="api.auramusic.site" />
+                <data android:pathPrefix="/listen" />
+            </intent-filter>
 
             <!-- Youtube filter -->
             <intent-filter android:autoVerify="true">
@@ -158,70 +161,47 @@
                 <data android:scheme="vnd.youtube.launch" />
             </intent-filter>
 
-            <!-- Spotify links filter -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-                <data android:host="open.spotify.com" />
-                <data android:host="play.spotify.com" />
-                <data android:host="spotify.link" />
-                <data android:host="spoti.fi" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="spotify" />
-            </intent-filter>
-
-            <!-- Share filter (Spotify, YouTube Music, YouTube links) -->
+            <!-- Share filter -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
-                
+
                 <category android:name="android.intent.category.DEFAULT" />
-                
+
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            
-            <!-- Deep links for antidop-app.my.id -->
+
+            <!-- Deep link for shared songs: auramusic.site/play/{videoId} -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
-                
+
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                
+
                 <data android:scheme="https" />
-                <data android:host="antidop-app.my.id" />
-                <data android:host="www.antidop-app.my.id" />
-                <data android:pathPrefix="/play" />
-                <data android:pathPrefix="/album" />
-                <data android:pathPrefix="/playlist" />
-                <data android:pathPrefix="/artist" />
+                <data android:host="www.auramusic.site" />
+                <data android:pathPrefix="/play/" />
             </intent-filter>
 
-            <!-- Custom scheme deep links: antidop://play/{id}, album/{id}, playlist/{id}, artist/{id} -->
+            <!-- Custom scheme deep link: auramusic://play/{videoId} -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:scheme="antidop" android:host="play" />
-                <data android:scheme="antidop" android:host="album" />
-                <data android:scheme="antidop" android:host="playlist" />
-                <data android:scheme="antidop" android:host="artist" />
+                <data android:scheme="auramusic" android:host="play" />
+                <data android:scheme="vortexmusic" android:host="play" />
             </intent-filter>
-            
+
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
+                    <layout
+                android:defaultWidth="360dp"
+                android:defaultHeight="620dp"
+                android:gravity="top|end"
+                android:minWidth="260dp"
+                android:minHeight="320dp" />
         </activity>
 
         <activity-alias
@@ -242,219 +222,9 @@
             android:name="${applicationId}.MainActivityStatic"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher_static"
+            android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_static_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle01"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_01"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_01_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle02"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_02"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_02_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle03"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_03"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_03_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle04"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_04"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_04_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle05"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_05"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_05_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle06"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_06"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_06_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle07"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_07"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_07_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle08"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_08"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_08_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle09"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_09"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_09_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle10"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_10"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_10_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle11"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_11"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_11_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle12"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_12"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_12_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle13"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_13"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_13_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle14"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_14"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_14_round"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name="${applicationId}.MainActivityAliasStyle15"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_launcher_style_15"
-            android:label="@string/app_name"
-            android:roundIcon="@mipmap/ic_launcher_style_15_round"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -488,7 +258,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="auramusicdiscord" />
-                <data android:scheme="antidopdiscord" />
+                <data android:scheme="vortexmusicdiscord" />
                 <data android:host="oauth2" />
             </intent-filter>
         </activity>
@@ -516,15 +286,24 @@
         </service>
 
         <service
-            android:name="androidx.media3.exoplayer.scheduler.PlatformScheduler$PlatformSchedulerService"
-            android:exported="true"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
-
-        <service
             android:name=".voice.wakeword.WakeWordService"
             android:exported="false"
             android:foregroundServiceType="microphone"
             android:stopWithTask="false" />
+
+        <!-- Lockscreen Lyrics Accessibility Overlay Service -->
+        <service
+            android:name=".service.LockscreenLyricsAccessibilityService"
+            android:exported="true"
+            android:label="Vortex Music - Lirik Layar Kunci"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/lockscreen_lyrics_accessibility" />
+        </service>
 
         <!-- Receiver for Listen Together notification actions (Approve/Reject) -->
         <receiver
@@ -532,18 +311,10 @@
             android:exported="false" />
 
         <receiver
-            android:name=".utils.AppUpdateIconRecoveryReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
             android:name=".notifications.NewReleaseNotificationReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.antidop.music.notifications.ACTION_CHECK_NEW_RELEASES" />
+                <action android:name="com.ikyvortex.vortexmusic.notifications.ACTION_CHECK_NEW_RELEASES" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
@@ -559,59 +330,18 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
-        <!-- Music Widget -->
-        <receiver
-            android:name=".widget.MusicWidgetReceiver"
+
+        <!-- Photo Widget Image Picker Activity -->
+        <activity
+            android:name=".widget.PhotoWidgetPickerActivity"
             android:exported="true"
-            android:label="@string/widget_music_player">
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.VortexMusic.Transparent">
             <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.antidop.music.widget.PLAY_PAUSE" />
-                <action android:name="com.antidop.music.widget.LIKE" />
-                <action android:name="com.antidop.music.widget.NEXT" />
-                <action android:name="com.antidop.music.widget.PREVIOUS" />
-                <action android:name="com.antidop.music.widget.UPDATE_WIDGET" />
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/music_widget_info" />
-        </receiver>
-
-        <!-- Compact Square Widget -->
-        <receiver
-            android:name=".widget.CompactSquareWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_compact_square">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.antidop.music.widget.COMPACT_SQUARE_PLAY_PAUSE" />
-                <action android:name="com.antidop.music.widget.COMPACT_SQUARE_PREVIOUS" />
-                <action android:name="com.antidop.music.widget.COMPACT_SQUARE_NEXT" />
-                <action android:name="com.antidop.music.widget.COMPACT_SQUARE_UPDATE" />
-            </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/compact_square_widget_info" />
-        </receiver>
-
-        <!-- Compact Wide Widget -->
-        <receiver
-            android:name=".widget.CompactWideWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_compact_wide">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.antidop.music.widget.COMPACT_WIDE_PLAY_PAUSE" />
-                <action android:name="com.antidop.music.widget.COMPACT_WIDE_LIKE" />
-                <action android:name="com.antidop.music.widget.COMPACT_WIDE_UPDATE" />
-            </intent-filter>
-
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/compact_wide_widget_info" />
-        </receiver>
+        </activity>
 
         <!-- Liquid Glass Player Widget (4x2 Resizable) -->
         <receiver
@@ -620,11 +350,11 @@
             android:label="@string/widget_liquid_glass">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.antidop.music.widget.LIQUID_GLASS_PLAY_PAUSE" />
-                <action android:name="com.antidop.music.widget.LIQUID_GLASS_LIKE" />
-                <action android:name="com.antidop.music.widget.LIQUID_GLASS_NEXT" />
-                <action android:name="com.antidop.music.widget.LIQUID_GLASS_PREVIOUS" />
-                <action android:name="com.antidop.music.widget.LIQUID_GLASS_UPDATE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.LIQUID_GLASS_PLAY_PAUSE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.LIQUID_GLASS_LIKE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.LIQUID_GLASS_NEXT" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.LIQUID_GLASS_PREVIOUS" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.LIQUID_GLASS_UPDATE" />
             </intent-filter>
 
             <meta-data
@@ -639,11 +369,11 @@
             android:label="@string/widget_liquid_glass_wide">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.antidop.music.widget.LIQUID_GLASS_WIDE_PLAY_PAUSE" />
-                <action android:name="com.antidop.music.widget.LIQUID_GLASS_WIDE_LIKE" />
-                <action android:name="com.antidop.music.widget.LIQUID_GLASS_WIDE_NEXT" />
-                <action android:name="com.antidop.music.widget.LIQUID_GLASS_WIDE_PREVIOUS" />
-                <action android:name="com.antidop.music.widget.LIQUID_GLASS_WIDE_UPDATE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.LIQUID_GLASS_WIDE_PLAY_PAUSE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.LIQUID_GLASS_WIDE_LIKE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.LIQUID_GLASS_WIDE_NEXT" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.LIQUID_GLASS_WIDE_PREVIOUS" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.LIQUID_GLASS_WIDE_UPDATE" />
             </intent-filter>
 
             <meta-data
@@ -651,7 +381,59 @@
                 android:resource="@xml/liquid_glass_wide_widget_info" />
         </receiver>
 
-        <!-- Photo Gallery Widgets (ported from Vortex lama) -->
+        <!-- Streak Flame Widget (2x2) -->
+        <receiver
+            android:name=".widget.StreakWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_streak_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/streak_widget_info" />
+        </receiver>
+
+        <!-- Auralys Blur Music + Streak Widget (4x2 Landscape) -->
+        <receiver
+            android:name=".widget.AuralysBlurWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_auralys_blur">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_PLAY_PAUSE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_LIKE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_NEXT" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_PREVIOUS" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralys_blur_widget_info" />
+        </receiver>
+
+        <!-- Auralys Blur Music + Streak Widget (2x2 / 3x2 Kotak / Portrait) -->
+        <receiver
+            android:name=".widget.AuralysBlurSquareWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_auralys_blur_square">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_PLAY_PAUSE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_LIKE" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_NEXT" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_PREVIOUS" />
+                <action android:name="com.ikyvortex.vortexmusic.widget.AURALYS_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/auralys_blur_square_widget_info" />
+        </receiver>
+
+        <!-- MIUI-Style Custom Gallery Photo Widgets (4 Sizes) -->
         <receiver
             android:name=".widget.PhotoWidget2x2Receiver"
             android:exported="true"
@@ -659,6 +441,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
+
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/photo_widget_2x2_info" />
@@ -671,6 +454,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
+
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/photo_widget_2x3_info" />
@@ -683,6 +467,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
+
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/photo_widget_4x2_info" />
@@ -695,67 +480,10 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
+
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/photo_widget_4x4_info" />
-        </receiver>
-
-        <activity
-            android:name=".widget.PhotoWidgetPickerActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-
-        <!-- Auralys Blur + Streak Widgets (ported from Vortex lama) -->
-        <receiver
-            android:name=".widget.AuralysBlurWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_auralys_blur">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.antidop.music.widget.AURALYS_PLAY_PAUSE" />
-                <action android:name="com.antidop.music.widget.AURALYS_LIKE" />
-                <action android:name="com.antidop.music.widget.AURALYS_NEXT" />
-                <action android:name="com.antidop.music.widget.AURALYS_PREVIOUS" />
-                <action android:name="com.antidop.music.widget.AURALYS_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/auralys_blur_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.AuralysBlurSquareWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_auralys_blur_square">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.antidop.music.widget.AURALYS_PLAY_PAUSE" />
-                <action android:name="com.antidop.music.widget.AURALYS_LIKE" />
-                <action android:name="com.antidop.music.widget.AURALYS_NEXT" />
-                <action android:name="com.antidop.music.widget.AURALYS_PREVIOUS" />
-                <action android:name="com.antidop.music.widget.AURALYS_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/auralys_blur_square_widget_info" />
-        </receiver>
-
-        <!-- Streak Musik Widget (ported from Vortex lama) -->
-        <receiver
-            android:name=".widget.StreakWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_streak_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/streak_widget_info" />
         </receiver>
 
         <!-- Music alarm receiver -->
@@ -764,16 +492,428 @@
             android:exported="true"
             android:directBootAware="false">
             <intent-filter>
-                <action android:name="com.antidop.music.alarm.ACTION_FIRE" />
-                <action android:name="com.antidop.music.alarm.ACTION_SNOOZE" />
-                <action android:name="com.antidop.music.alarm.ACTION_DISMISS" />
+                <action android:name="com.ikyvortex.vortexmusic.alarm.ACTION_FIRE" />
+                <action android:name="com.ikyvortex.vortexmusic.alarm.ACTION_SNOOZE" />
+                <action android:name="com.ikyvortex.vortexmusic.alarm.ACTION_DISMISS" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
-
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_MONOCHROME"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_monochrome"
+            android:roundIcon="@mipmap/ic_launcher_style_monochrome"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_GLASSMORPHISM"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_glassmorphism"
+            android:roundIcon="@mipmap/ic_launcher_style_glassmorphism"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_CYBERPUNK"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_cyberpunk"
+            android:roundIcon="@mipmap/ic_launcher_style_cyberpunk"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_CLAY_3D"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_clay_3d"
+            android:roundIcon="@mipmap/ic_launcher_style_clay_3d"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_NEON_GLOW"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_neon_glow"
+            android:roundIcon="@mipmap/ic_launcher_style_neon_glow"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_VINTAGE_RETRO"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_vintage_retro"
+            android:roundIcon="@mipmap/ic_launcher_style_vintage_retro"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_CHROME_METALLIC"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_chrome_metallic"
+            android:roundIcon="@mipmap/ic_launcher_style_chrome_metallic"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_PLAYFUL_2D"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_playful_2d"
+            android:roundIcon="@mipmap/ic_launcher_style_playful_2d"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_NEUMORPHISM"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_neumorphism"
+            android:roundIcon="@mipmap/ic_launcher_style_neumorphism"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_GOLDEN_LUXURY"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_golden_luxury"
+            android:roundIcon="@mipmap/ic_launcher_style_golden_luxury"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_CORPORATE_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_corporate_blue"
+            android:roundIcon="@mipmap/ic_launcher_style_corporate_blue"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_MATERIAL_DESIGN"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_material_design"
+            android:roundIcon="@mipmap/ic_launcher_style_material_design"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_EXECUTIVE_SILVER"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_executive_silver"
+            android:roundIcon="@mipmap/ic_launcher_style_executive_silver"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_SLATE_GOLD"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_slate_gold"
+            android:roundIcon="@mipmap/ic_launcher_style_slate_gold"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_FLAT_NAVY_CREAM"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_flat_navy_cream"
+            android:roundIcon="@mipmap/ic_launcher_style_flat_navy_cream"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+            <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_TITANIUM"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_titanium"
+            android:roundIcon="@mipmap/ic_launcher_style_titanium"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_GUNMETAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_gunmetal"
+            android:roundIcon="@mipmap/ic_launcher_style_gunmetal"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_CARBON"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_carbon"
+            android:roundIcon="@mipmap/ic_launcher_style_carbon"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_CYAN_GRID"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_cyan_grid"
+            android:roundIcon="@mipmap/ic_launcher_style_cyan_grid"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_MAGENTA_LINE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_magenta_line"
+            android:roundIcon="@mipmap/ic_launcher_style_magenta_line"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_SOLAR_ORANGE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_solar_orange"
+            android:roundIcon="@mipmap/ic_launcher_style_solar_orange"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_ICE_BLUE"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_ice_blue"
+            android:roundIcon="@mipmap/ic_launcher_style_ice_blue"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_EMERALD_GEM"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_emerald_gem"
+            android:roundIcon="@mipmap/ic_launcher_style_emerald_gem"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_RUBY"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_ruby"
+            android:roundIcon="@mipmap/ic_launcher_style_ruby"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_TOPAZ"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_topaz"
+            android:roundIcon="@mipmap/ic_launcher_style_topaz"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_OPAL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_opal"
+            android:roundIcon="@mipmap/ic_launcher_style_opal"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_DIAMOND"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_diamond"
+            android:roundIcon="@mipmap/ic_launcher_style_diamond"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_SEPIA_VINYL"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_sepia_vinyl"
+            android:roundIcon="@mipmap/ic_launcher_style_sepia_vinyl"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_BORDEAUX"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_bordeaux"
+            android:roundIcon="@mipmap/ic_launcher_style_bordeaux"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_AURORA_BOREALIS"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_aurora_borealis"
+            android:roundIcon="@mipmap/ic_launcher_style_aurora_borealis"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_NEBULA"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_nebula"
+            android:roundIcon="@mipmap/ic_launcher_style_nebula"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_LAGOON"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_lagoon"
+            android:roundIcon="@mipmap/ic_launcher_style_lagoon"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="com.ikyvortex.vortexmusic.LauncherStyleAlias_MOONLIT"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_style_moonlit"
+            android:roundIcon="@mipmap/ic_launcher_style_moonlit"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <receiver
+            android:name=".utils.AppUpdateIconRecoveryReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+            <activity
+            android:name=".lockscreen.LockScreenPlayerActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:showWhenLocked="true"
+            android:turnScreenOn="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:theme="@style/Theme.VortexMusic" />
     </application>
 
 </manifest>

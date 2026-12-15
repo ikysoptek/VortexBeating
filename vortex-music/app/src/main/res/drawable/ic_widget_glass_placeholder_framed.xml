@@ -27,5 +27,5 @@
         android:width="38dp"
         android:height="38dp"
         android:gravity="center"
-        android:drawable="@drawable/antidop_icon" />
+        android:drawable="@drawable/vortex_icon" />
 </layer-list>

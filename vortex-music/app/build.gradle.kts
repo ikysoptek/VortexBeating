@@ -1,5 +1,3 @@
-import java.security.KeyStore
-
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.gradle.jvm.toolchain.JavaLanguageVersion
 import java.util.Properties
@@ -15,25 +13,25 @@ plugins {
     alias(libs.plugins.kotlin.ksp)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.secrets)
 }
 
 
 android {
-    namespace = "com.antidop.music"
+    namespace = "com.ikyvortex.vortexmusic"
     compileSdk = 36
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
-        applicationId = "com.antidop.music"
-        minSdk = 24
+        buildConfigField("String", "REMOVE_BG_API_KEY", "\"\"")
+        applicationId = "com.ikyvortex.vortexmusic"
+        minSdk = 23
         targetSdk = 36
-        versionCode = 501
-        versionName = "5.0.1"
+        versionCode = 312
+        versionName = "4.2.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
-        resourceConfigurations += listOf("en", "in", "id", "ja", "ur", "es")
+        resourceConfigurations += listOf("in", "id", "en", "ja", "ur", "es")
 
         // LastFM API keys from GitHub Secrets
         val lastFmKey = localProperties.getProperty("LASTFM_API_KEY") ?: System.getenv("LASTFM_API_KEY") ?: ""
@@ -45,14 +43,6 @@ android {
         // BetterLyrics API key from GitHub Secrets
         val betterLyricsKey = localProperties.getProperty("BETTERLYRICS_API_KEY") ?: System.getenv("BETTERLYRICS_API_KEY") ?: ""
         buildConfigField("String", "BETTERLYRICS_API_KEY", "\"$betterLyricsKey\"")
-
-        // Optional Remove.bg API key from GitHub Secrets / local.properties
-        val removeBgKey = localProperties.getProperty("REMOVE_BG_API_KEY") ?: System.getenv("REMOVE_BG_API_KEY") ?: ""
-        buildConfigField("String", "REMOVE_BG_API_KEY", "\"$removeBgKey\"")
-
-        // Optional Google Fonts API key from GitHub Secrets / local.properties
-        val googleFontsKey = localProperties.getProperty("GOOGLE_FONTS_API_KEY") ?: System.getenv("GOOGLE_FONTS_API_KEY") ?: ""
-        buildConfigField("String", "GOOGLE_FONTS_API_KEY", "\"$googleFontsKey\"")
 
         // Discord application ID used for OAuth2 login and Rich Presence
         buildConfigField("Long", "DISCORD_APP_ID", "1450052823617372160L")
@@ -152,66 +142,39 @@ android {
             if (storeFilePath.isNotEmpty()) {
                 storeFile = file(storeFilePath)
             }
-            storePassword = "antidop123"
-            keyAlias = "antidop"
-            keyPassword = "antidop123"
+            storePassword = localProperties.getProperty("debug.persistent.storePassword", "android")
+            keyAlias = localProperties.getProperty("debug.persistent.keyAlias", "androiddebugkey")
+            keyPassword = localProperties.getProperty("debug.persistent.keyPassword", "android")
         }
         
         create("release") {
-            // Keystore permanen di repositori (app/keystore/release.keystore) agar APK baru
-            // selalu bisa menimpa instalasi lama tanpa konflik tanda tangan.
-            val propPath = localProperties.getProperty("release.storeFile", "")
-            val permanent = file("keystore/release.keystore")
-            val chosen = when {
-                propPath.isNotEmpty() && file(propPath).exists() -> file(propPath)
-                permanent.exists() -> permanent
-                else -> null
-            }
-            if (chosen != null) {
-                val propStore = localProperties.getProperty("release.storePassword", "")
-                val propKey = localProperties.getProperty("release.keyPassword", "")
-                val wantedAlias = localProperties.getProperty("release.keyAlias", "")
-                // Kandidat sandi: dari local.properties/secret, lalu bawaan keystore repositori.
-                val candidates = listOf(propStore, propKey, "android", "antidop123")
-                    .filter { it.isNotEmpty() }.distinct()
-                var okStore: String? = null
-                var okKey: String? = null
-                var okAlias: String? = null
-                for (sp in candidates) {
-                    val ks = runCatching {
-                        KeyStore.getInstance(KeyStore.getDefaultType()).also { k ->
-                            chosen.inputStream().use { k.load(it, sp.toCharArray()) }
-                        }
-                    }.getOrNull() ?: continue
-                    val aliases = ks.aliases().toList()
-                    val ordered = (listOf(wantedAlias) + aliases).filter { it.isNotEmpty() && aliases.contains(it) }.distinct()
-                    for (al in ordered) {
-                        val kp = (listOf(propKey, sp) + candidates).filter { it.isNotEmpty() }.distinct()
-                            .firstOrNull { runCatching { ks.getKey(al, it.toCharArray()) != null }.getOrDefault(false) }
-                        if (kp != null) { okStore = sp; okKey = kp; okAlias = al; break }
-                    }
-                    if (okStore != null) break
-                }
-                storeFile = chosen
-                storePassword = okStore ?: "android"
-                keyAlias = okAlias ?: "nanzbeatles"
-                keyPassword = okKey ?: (okStore ?: "android")
+            val storeFilePath = localProperties.getProperty("release.storeFile", "")
+            if (storeFilePath.isNotEmpty() && file(storeFilePath).exists()) {
+                storeFile = file(storeFilePath)
+                storePassword = localProperties.getProperty("release.storePassword", "android")
+                keyAlias = localProperties.getProperty("release.keyAlias", "nanzbeatles")
+                keyPassword = localProperties.getProperty("release.keyPassword", "android")
+            } else if (file("keystore/release.keystore").exists()) {
+                storeFile = file("keystore/release.keystore")
+                storePassword = localProperties.getProperty("release.storePassword", "android")
+                keyAlias = localProperties.getProperty("release.keyAlias", "nanzbeatles")
+                keyPassword = localProperties.getProperty("release.keyPassword", "android")
             } else {
                 storeFile = signingConfigs.getByName("debug").storeFile
-                storePassword = "antidop123"
-                keyAlias = "antidop"
-                keyPassword = "antidop123"
+                storePassword = signingConfigs.getByName("debug").storePassword
+                keyAlias = signingConfigs.getByName("debug").keyAlias
+                keyPassword = signingConfigs.getByName("debug").keyPassword
             }
         }
-
+        
         getByName("debug") {
             val storeFilePath = localProperties.getProperty("debug.storeFile", "")
             if (storeFilePath.isNotEmpty() && file(storeFilePath).exists()) {
                 storeFile = file(storeFilePath)
             }
-            storePassword = "antidop123"
-            keyAlias = "antidop"
-            keyPassword = "antidop123"
+            storePassword = localProperties.getProperty("debug.storePassword", "android")
+            keyAlias = localProperties.getProperty("debug.keyAlias", "nanzbeatlesdebug")
+            keyPassword = localProperties.getProperty("debug.keyPassword", "android")
         }
     }
 
@@ -265,7 +228,7 @@ android {
                 it.name.contains("tv", ignoreCase = true) &&
                 it.name.contains("release", ignoreCase = true)
             }.forEach { apkFile ->
-                val newName = "Antidop-Tv.apk"
+                val newName = "Vortex-Tv.apk"
                 val newFile = apkFile.parentFile.resolve(newName)
                 apkFile.renameTo(newFile)
                 println("Renamed TV APK: ${apkFile.name} -> $newName")
@@ -332,6 +295,9 @@ android {
         jniLibs {
             useLegacyPackaging = true
         }
+        dex {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "META-INF/NOTICE.md"
@@ -356,12 +322,6 @@ android {
     }
 }
 
-secrets {
-    propertiesFileName = ".env"
-    defaultPropertiesFileName = ".env.example"
-    ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
-}
-
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
@@ -376,7 +336,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 }
 
 dependencies {
-    implementation("com.github.luben:zstd-jni:1.5.6-6@aar")
+    implementation("org.java-websocket:Java-WebSocket:1.5.7")
     implementation(libs.guava)
     implementation(libs.coroutines.guava)
     implementation(libs.concurrent.futures)
@@ -407,6 +367,7 @@ dependencies {
 
     implementation(libs.coil)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.work.runtime.ktx)
     implementation(libs.coil.gif)
 
     implementation(libs.ucrop)
@@ -437,12 +398,14 @@ dependencies {
 
     // Ktor for networking
     implementation(libs.browser)
+    implementation(libs.credentials)
+    implementation(libs.credentials.play.services)
+    implementation(libs.googleid)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.okhttp)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.json)
-    implementation(libs.java.websocket)
 
     // VOSK offline speech recognition (wake word detection)
     implementation("com.alphacephei:vosk-android:0.3.75") {
@@ -468,6 +431,9 @@ dependencies {
     implementation(libs.protobuf.javalite)
     implementation(libs.protobuf.kotlin.lite)
 
+    // Zstandard (native Android AAR) for MLBB TCP game protocol compression
+    implementation("com.github.luben:zstd-jni:1.5.6-6@aar")
+
     coreLibraryDesugaring(libs.desugaring)
 
     implementation(libs.timber)
@@ -478,10 +444,4 @@ dependencies {
     implementation("androidx.tv:tv-material:1.0.0-beta01")
     implementation("androidx.tv:tv-foundation:1.0.0-beta01")
     implementation("androidx.tvprovider:tvprovider:1.0.0")
-
-    implementation(libs.work.runtime.ktx)
-    implementation(libs.okhttp)
-
-    testImplementation(libs.junit)
-    testImplementation(libs.kotlinx.coroutines.test)
 }

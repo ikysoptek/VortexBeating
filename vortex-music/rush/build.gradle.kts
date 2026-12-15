@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.antidop.rush"
+    namespace = "com.ikyvortex.rush"
     compileSdk = 36
 
     defaultConfig {

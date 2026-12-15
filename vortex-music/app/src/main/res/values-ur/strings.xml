@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Antidop Musik</string>
-    <string name="app_name_tv">Antidop Musik TV</string>
+    <!-- App name -->
+    <string name="app_name">VORTEX MUSIC</string>
+    <string name="app_name_tv">Vortex Music Tv</string>
     <string name="update_channel_desc">ایپ اپ ڈیٹ کی اطلاعات</string>
     <string name="update_channel_name">اپ ڈیٹس</string>
     <string name="new_releases_channel_desc">فالو کیے گئے فنکاروں کی نئی ریلیز کی اطلاعات</string>
@@ -10,6 +11,7 @@
     <string name="new_release_notification_title_multiple">آپ کے فالو کردہ فنکاروں کی %d نئی ریلیز</string>
     <string name="update_available_title">اپ ڈیٹ دستیاب ہے</string>
     <string name="app_description">میوزک اسٹریمنگ ایپ</string>
+    <!-- Bottom navigation -->
     <string name="home">ہوم</string>
     <string name="profile">پروفائل</string>
     <string name="songs">گانے</string>
@@ -62,9 +64,11 @@
     <string name="channels">چینلز</string>
     <string name="search_suggestions">تلاش کی تجاویز</string>
     <string name="search_failed">تلاش ناکام ہوگئی</string>
+    <!-- Top bar -->
     <plurals name="n_selected">
         <item quantity="other">%d منتخب</item>
     </plurals>
+    <!-- Home -->
     <string name="history">تاریخچہ</string>
     <string name="progress_percent">%s%%</string>
     <string name="stats">اعداد و شمار</string>
@@ -91,15 +95,18 @@
     <string name="trending">ٹرینڈنگ</string>
     <string name="trending_now">ابھی ٹرینڈنگ</string>
     <string name="top_music_videos">ٹاپ میوزک ویڈیوز</string>
+    <!-- History -->
     <string name="today">آج</string>
     <string name="yesterday">کل</string>
     <string name="this_week">اس ہفتے</string>
     <string name="last_week">پچھلے ہفتے</string>
     <string name="local_history">مقامی تاریخچہ</string>
     <string name="remote_history">ریموٹ تاریخچہ</string>
+    <!-- Stats -->
     <string name="most_played_songs">سب سے زیادہ سنے گئے گانے</string>
     <string name="most_played_artists">سب سے زیادہ سنے گئے فنکار</string>
     <string name="most_played_albums">سب سے زیادہ سنے گئے البمز</string>
+    <!-- Search -->
     <string name="search_yt_music">YouTube Music تلاش کریں…</string>
     <string name="search_library">لائبریری میں تلاش کریں…</string>
     <string name="filter_library">لائبریری</string>
@@ -135,16 +142,20 @@
     <string name="filter_featured_playlists">نمایاں پلے لسٹس</string>
     <string name="filter_bookmarked">بک مارک شدہ</string>
     <string name="no_results_found">کوئی نتیجہ نہیں ملا</string>
+    <!-- Library -->
     <string name="library_song_empty">آپ کی لائبریری کے گانے یہاں ظاہر ہوں گے</string>
     <string name="library_artist_empty">آپ کی لائبریری کے فنکار یہاں ظاہر ہوں گے</string>
     <string name="library_album_empty">آپ کی لائبریری کے البمز یہاں ظاہر ہوں گے</string>
     <string name="library_playlist_empty">آپ کی پلے لسٹس یہاں ظاہر ہوں گی</string>
+    <!-- Artist screen -->
     <string name="from_your_library">آپ کی لائبریری سے</string>
     <string name="radio">ریڈیو</string>
     <string name="about_artist">فنکار کے بارے میں</string>
     <string name="subscribed">سبسکرائب شدہ</string>
     <string name="subscribe">سبسکرائب کریں</string>
+    <!-- Album screen -->
     <string name="other_versions">دیگر ورژنز</string>
+    <!-- Playlist -->
     <string name="liked_songs">پسندیدہ گانے</string>
     <string name="downloaded_songs">ڈاؤن لوڈ شدہ گانے</string>
     <string name="playlist_is_empty">پلے لسٹ خالی ہے</string>
@@ -160,6 +171,7 @@
     <string name="not_logged_in_youtube">YouTube میں سائن ان نہیں ہے</string>
     <string name="sync_disabled">سنک غیر فعال ہے</string>
     <string name="playlist_add_local_to_synced_note">سنک شدہ پلے لسٹ میں مقامی گانے شامل کرنا معاون نہیں ہے</string>
+    <!-- Button -->
     <string name="retry">دوبارہ کوشش کریں</string>
     <string name="shuffle">شفل</string>
     <string name="repeat">دہرائیں</string>
@@ -203,6 +215,7 @@
     <string name="copy">کاپی کریں</string>
     <string name="copy_link">لنک کاپی کریں</string>
     <string name="copy_code">کوڈ کاپی کریں</string>
+    <!-- Menu -->
     <string name="details">تفصیلات</string>
     <string name="start_radio">ریڈیو شروع کریں</string>
     <string name="play_next">اگلا چلائیں</string>
@@ -232,6 +245,7 @@
     <string name="advanced_desc">ایڈوانسڈ آڈیو ترتیبات</string>
     <string name="resync">دوبارہ سنک کریں</string>
     <string name="manage_user">صارف کا انتظام کریں</string>
+    <!-- Sort menu -->
     <string name="sort_by_create_date">شامل کرنے کی تاریخ</string>
     <string name="sort_by_name">نام</string>
     <string name="sort_by_artist">فنکار</string>
@@ -241,6 +255,7 @@
     <string name="sort_by_play_time">چلنے کا وقت</string>
     <string name="sort_by_custom">حسب ضرورت ترتیب</string>
     <string name="sort_by_last_updated">آخری اپ ڈیٹ</string>
+    <!-- Dialog -->
     <string name="media_id">میڈیا ID</string>
     <string name="mime_type">MIME قسم</string>
     <string name="codecs">کوڈیکس</string>
@@ -283,6 +298,7 @@
     <string name="add_anyway">پھر بھی شامل کریں</string>
     <string name="duplicates_description_single">یہ گانا پہلے سے آپ کی پلے لسٹ میں موجود ہے</string>
     <string name="duplicates_description_multiple">%d گانے پہلے سے آپ کی پلے لسٹ میں موجود ہیں</string>
+    <!-- Noun -->
     <plurals name="n_song">
         <item quantity="one">%d گانا</item>
         <item quantity="other">%d گانے</item>
@@ -327,11 +343,13 @@
         <item quantity="one">1 سیکنڈ</item>
         <item quantity="other">%d سیکنڈ</item>
     </plurals>
+    <!-- Snackbar -->
     <string name="playlist_imported">پلے لسٹ امپورٹ ہو گئی</string>
     <string name="removed_song_from_playlist">\"%s\" کو پلے لسٹ سے ہٹا دیا گیا</string>
     <string name="playlist_synced">پلے لسٹ سنک ہو گئی</string>
     <string name="undo">واپس کریں</string>
     <string name="already_in_playlist">پہلے سے پلے لسٹ میں موجود ہے</string>
+    <!-- Player -->
     <string name="lyrics_not_found">بول نہیں ملے</string>
     <string name="sleep_timer">سلیپ ٹائمر</string>
     <string name="end_of_song">گانے کے اختتام پر</string>
@@ -343,6 +361,7 @@
     <string name="error_playback_failed">پلے بیک ناکام ہو گیا</string>
     <string name="no_song_playing">کوئی گانا نہیں چل رہا</string>
     <string name="tap_to_open">کھولنے کے لیے ٹیپ کریں</string>
+    <!-- Player action -->
     <string name="action_like">پسند کریں</string>
     <string name="action_like_all">سب پسند کریں</string>
     <string name="action_remove_like">پسند ہٹائیں</string>
@@ -352,10 +371,12 @@
     <string name="repeat_mode_off">دہرانا بند</string>
     <string name="repeat_mode_one">موجودہ گانا دہرائیں</string>
     <string name="repeat_mode_all">قطار دہرائیں</string>
+    <!-- Queue Title -->
     <string name="queue">قطار</string>
     <string name="queue_all_songs">تمام گانے</string>
     <string name="queue_searched_songs">تلاش کیے گئے گانے</string>
-    <string name="music_player">Antidop Musik</string>
+    <!-- Notification name -->
+    <string name="music_player">Vortex Music</string>
     <string name="video_player">ویڈیو پلیئر</string>
     <string name="widget_music_player">میوزک پلیئر</string>
     <string name="widget_song_title">گانے کا عنوان</string>
@@ -383,6 +404,7 @@
     <string name="widget_liquid_glass_desc">ریفریکشن ایفیکٹس کے ساتھ شفاف 3D Liquid Glass میوزک پلیئر ویجٹ</string>
     <string name="widget_liquid_glass_wide">Liquid Glass کیپسول</string>
     <string name="widget_liquid_glass_wide_desc">شفاف 3D Liquid Glass اسٹائل کمپیکٹ کیپسول ویجٹ</string>
+    <!-- Settings -->
     <string name="settings">ترتیبات</string>
     <string name="appearance">ظاہری شکل</string>
     <string name="fonts">فونٹس</string>
@@ -493,6 +515,7 @@
     <string name="lyrics_custom_font_default">سسٹم ڈیفالٹ استعمال کریں</string>
     <string name="lyrics_custom_font_selected">حسب ضرورت فونٹ منتخب ہے · تبدیل کرنے کے لیے ٹیپ کریں</string>
     <string name="disabled">غیر فعال</string>
+    <!-- Appearance settings -->
     <string name="settings_section_general">عمومی</string>
     <string name="settings_tab_all">سب</string>
     <string name="settings_section_ui">انٹرفیس</string>
@@ -521,6 +544,7 @@
     <string name="font">فونٹ</string>
     <string name="about">تعارف</string>
     <string name="general">عمومی</string>
+    <!-- Content settings -->
     <string name="content">مواد</string>
     <string name="action_logout">لاگ آؤٹ</string>
     <string name="action_login">لاگ ان</string>
@@ -571,6 +595,7 @@
     <string name="weeks">ہفتے</string>
     <string name="months">مہینے</string>
     <string name="years">سال</string>
+    <!-- Lyrics -->
     <string name="enable_lrclib">LrcLib بول فراہم کنندہ فعال کریں</string>
     <string name="enable_kugou">KuGou بول فراہم کنندہ فعال کریں</string>
     <string name="enable_better_lyrics">Better Lyrics فعال کریں</string>
@@ -585,6 +610,7 @@
     <string name="lyrics_provider_priority_desc">ترتیب بدلنے کے لیے فراہم کنندگان کو گھسیٹیں</string>
     <string name="confirm">تصدیق کریں</string>
     <string name="show_wrapped_card">میوزک خلاصہ کارڈ دکھائیں</string>
+    <!-- Player and audio -->
     <string name="player_and_audio">پلیئر اور آڈیو</string>
     <string name="audio_offload_description">براہِ راست چپ سیٹ پر آڈیو پروسیس کرکے بیٹری بچائیں</string>
     <string name="google_cast_description">Google Cast سپورٹ فعال کریں</string>
@@ -644,13 +670,15 @@
     <string name="stop_music_on_task_clear">ٹاسک بند کرنے پر موسیقی روکیں</string>
     <string name="pause_music_when_media_is_muted">میڈیا میوٹ ہونے پر موسیقی روکیں</string>
     <string name="keep_screen_on_when_player_is_expanded">پلیئر کھلا ہونے پر اسکرین آن رکھیں</string>
+    <!-- Voice commands -->
     <string name="voice_commands">صوتی احکامات</string>
     <string name="enable_voice_commands">صوتی احکامات فعال کریں</string>
     <string name="enable_voice_commands_desc">متحرک اوورلے کے ساتھ انٹرایکٹو صوتی کنٹرول فعال کریں۔ \"چلائیں\"، \"اگلا\"، یا \"گانا تلاش کریں\" جیسے احکامات بولیں۔</string>
     <string name="enable_voice_wake_word">ہینڈز فری ویک ورڈ</string>
-    <string name="enable_voice_wake_word_desc">ایپ کھلی ہونے کے دوران بغیر ہاتھ لگائے صوتی احکامات چلانے کے لیے مسلسل \"Hey Antidop\" سنیں۔</string>
+    <string name="enable_voice_wake_word_desc">ایپ کھلی ہونے کے دوران بغیر ہاتھ لگائے صوتی احکامات چلانے کے لیے مسلسل \"Hey Vortex\" سنیں۔</string>
     <string name="voice_wake_word">حسب ضرورت ویک ورڈ</string>
-    <string name="voice_wake_word_desc">اپنا حسب ضرورت ویک ورڈ سیٹ کریں (ڈیفالٹ: Antidop)</string>
+    <string name="voice_wake_word_desc">اپنا حسب ضرورت ویک ورڈ سیٹ کریں (ڈیفالٹ: Vortex)</string>
+    <!-- Voice feedback -->
     <string name="voice_feedback">صوتی جواب</string>
     <string name="enable_voice_feedback">صوتی جوابات فعال کریں</string>
     <string name="enable_voice_feedback_desc">صوتی احکامات کے لیے بول کر تصدیق سنیں</string>
@@ -658,6 +686,7 @@
     <string name="assistant_voice_desc">TTS آواز منتخب کریں (امریکہ، برطانیہ، آسٹریلیا وغیرہ)</string>
     <string name="voice_pitch">آواز کی پِچ</string>
     <string name="voice_speech_rate">بولنے کی رفتار</string>
+    <!-- Storage -->
     <string name="storage">اسٹوریج</string>
     <string name="cache">کیش</string>
     <string name="image_cache">تصویر کیش</string>
@@ -677,6 +706,7 @@
     <string name="cache_size_warning_title">کیش کی وارننگ</string>
     <string name="cache_size_warning_message">آپ کا کیش سائز کافی بڑا ہو گیا ہے۔ جگہ خالی کرنے کے لیے اسے صاف کریں۔</string>
     <string name="cache_size_warning_confirm">کیش صاف کریں</string>
+    <!-- Privacy -->
     <string name="privacy">رازداری</string>
     <string name="listen_history">سننے کا تاریخچہ</string>
     <string name="pause_listen_history">سننے کا تاریخچہ عارضی طور پر روکیں</string>
@@ -690,6 +720,7 @@
     <string name="use_login_for_browse_desc">یہ آپ کے دیکھے گئے مواد کو متاثر کر سکتا ہے، جیسے پریمیم اکاؤنٹ سے سائن ان ہونے پر پریمیم البمز دکھانا</string>
     <string name="disable_screenshot">اسکرین شاٹس بلاک کریں</string>
     <string name="disable_screenshot_desc">فعال ہونے پر اسکرین شاٹس اور حالیہ ایپس میں پیش نظارہ غیر فعال ہو جاتا ہے۔</string>
+    <!-- Backup and restore -->
     <string name="backup_restore">بیک اپ اور بحالی</string>
     <string name="action_backup">بیک اپ</string>
     <string name="action_restore">بحال کریں</string>
@@ -702,23 +733,26 @@
     <string name="importing_csv">گانے امپورٹ ہو رہے ہیں…</string>
     <string name="percentage_format">%d%%</string>
     <string name="recently_converted">حالیہ تبدیل شدہ</string>
+    <!-- CSV import -->
     <string name="map_csv_columns">CSV کالمز میپ کریں</string>
     <string name="first_row_is_header">پہلی قطار ہیڈر ہے</string>
     <string name="artist_name_column">فنکار کے نام کا کالم</string>
     <string name="song_title_column">گانے کے عنوان کا کالم</string>
     <string name="youtube_url_column">YouTube URL کا کالم</string>
     <string name="column_label">کالم %d</string>
+    <!-- Discord -->
     <string name="discord_integration">Discord انضمام</string>
-    <string name="discord_information">Antidop Musik آپ کے Discord اکاؤنٹ کا اسٹیٹس سیٹ کرنے کے لیے KizzyRPC لائبریری استعمال کرتا ہے۔ اس میں Discord Gateway سے کنکشن شامل ہے، جو تکنیکی طور پر Discord کی شرائط کی خلاف ورزی ہو سکتا ہے، اگرچہ اس وجہ سے اکاؤنٹ معطلی کا کوئی معلوم واقعہ نہیں ہے۔ اپنی ذمہ داری پر استعمال کریں۔\nAntidop Musik صرف آپ کا ٹوکن نکالتا ہے، اور باقی تمام ڈیٹا مقامی طور پر محفوظ ہوتا ہے۔</string>
+    <string name="discord_information">Vortex Music آپ کے Discord اکاؤنٹ کا اسٹیٹس سیٹ کرنے کے لیے KizzyRPC لائبریری استعمال کرتا ہے۔ اس میں Discord Gateway سے کنکشن شامل ہے، جو تکنیکی طور پر Discord کی شرائط کی خلاف ورزی ہو سکتا ہے، اگرچہ اس وجہ سے اکاؤنٹ معطلی کا کوئی معلوم واقعہ نہیں ہے۔ اپنی ذمہ داری پر استعمال کریں۔\nVortex Music صرف آپ کا ٹوکن نکالتا ہے، اور باقی تمام ڈیٹا مقامی طور پر محفوظ ہوتا ہے۔</string>
     <string name="dismiss">بند کریں</string>
     <string name="options">اختیارات</string>
     <string name="preview">پیش نظارہ</string>
     <string name="enable_discord_rpc">Rich Presence فعال کریں</string>
     <string name="discord_use_details">تفصیلات کا خانہ استعمال کریں</string>
     <string name="discord_use_details_description">Discord کی تفصیلات میں موجودہ گانا دکھائیں</string>
-    <string name="listening_to_auramusic">Antidop Musik سن رہا ہے</string>
+    <string name="listening_to_auramusic">Vortex Music سن رہا ہے</string>
     <string name="listen_on_youtube_music">YouTube Music پر سنیں</string>
-    <string name="visit_auramusic">Antidop Musik دیکھیں</string>
+    <string name="visit_auramusic">Vortex Music دیکھیں</string>
+    <!-- Last.fm -->
     <string name="lastfm_integration">Last.fm انضمام</string>
     <string name="username">صارف نام</string>
     <string name="password">پاس ورڈ</string>
@@ -731,6 +765,7 @@
     <string name="scrobble_min_track_duration">کم از کم ٹریک دورانیہ</string>
     <string name="scrobble_delay_percent">اسکروبل تاخیر</string>
     <string name="scrobble_delay_minutes">اسکروبل تاخیر (منٹ)</string>
+    <!-- Listen Together -->
     <string name="listen_together">ساتھ سنیں</string>
     <string name="listen_together_in_room">کمرے میں موجود</string>
     <string name="listen_together_start_or_join">کمرہ بنائیں یا شامل ہوں</string>
@@ -816,6 +851,7 @@
     <string name="no_tracks_to_save">محفوظ کرنے کے لیے کوئی ٹریک نہیں</string>
     <string name="collab_playlist_clear">پلے لسٹ صاف کریں</string>
     <string name="collab_playlist_default_name">ساتھ سنیں سیشن</string>
+    <!-- Music Recognition -->
     <string name="recognize_music">موسیقی پہچانیں</string>
     <string name="recognition_history">پہچان کا تاریخچہ</string>
     <string name="clear_recognition_history">پہچان کا تاریخچہ صاف کریں</string>
@@ -824,7 +860,7 @@
     <string name="tap_to_recognize">پہچاننے کے لیے ٹیپ کریں</string>
     <string name="listening">سن رہا ہے</string>
     <string name="processing">پروسیسنگ ہو رہی ہے…</string>
-    <string name="play_on_app">Antidop Musik پر چلائیں</string>
+    <string name="play_on_app">Vortex Music پر چلائیں</string>
     <string name="re_listen">دوبارہ سنیں</string>
     <string name="no_match_found">کوئی مطابقت نہیں ملی</string>
     <string name="try_again">دوبارہ کوشش کریں</string>
@@ -836,6 +872,7 @@
     <string name="hum_no_match">دھن کی شناخت نہیں ہو سکی۔ براہِ کرم مزید واضح گنگنائیں۔</string>
     <string name="switch_to_hum">گانا گنگنائیں</string>
     <string name="switch_to_listen">موسیقی سنیں</string>
+    <!-- Error messages -->
     <string name="error_generic">ایک خرابی پیش آگئی</string>
     <string name="error_network">انٹرنیٹ کنکشن نہیں ہے</string>
     <string name="error_loading">لوڈ کرنے میں خرابی</string>
@@ -844,6 +881,7 @@
     <string name="error_title">خرابی</string>
     <string name="error_eq_apply_failed">ایکویلائزر ترتیبات لاگو کرنے میں ناکامی</string>
     <string name="import_error_title">امپورٹ خرابی</string>
+    <!-- Equalizer -->
     <string name="equalizer_header">ایکویلائزر</string>
     <string name="import_profile">پروفائل امپورٹ کریں</string>
     <string name="system_equalizer">سسٹم ایکویلائزر</string>
@@ -851,6 +889,7 @@
     <string name="eq_disabled">ایکویلائزر غیر فعال ہے</string>
     <string name="delete_profile_desc">یہ پروفائل حذف کریں؟</string>
     <string name="delete_profile_confirmation">پروفائل حذف کریں</string>
+    <!-- Wrapped -->
     <string name="wrapped_ready_title">%s خلاصہ</string>
     <string name="wrapped_ready_subtitle">اس مہینے کے اپنے ٹاپ گانے، فنکار اور موسیقی کے لمحات دیکھیں</string>
     <string name="open">کھولیں</string>
@@ -858,9 +897,9 @@
     <string name="wrapped_intro_title">آپ کا میوزک خلاصہ</string>
     <string name="wrapped_intro_subtitle">اپنے ٹاپ گانے، فنکار، البمز اور سننے کی عادات دریافت کریں</string>
     <string name="wrapped_intro_button">%s خلاصہ شروع کریں</string>
-    <string name="wrapped_logo_content_description">Antidop Musik خلاصہ</string>
+    <string name="wrapped_logo_content_description">Vortex Music خلاصہ</string>
     <string name="wrapped_thank_you">سننے کا شکریہ!</string>
-    <string name="wrapped_special_thanks">آپ کی موسیقی اس مہینے Antidop Musik کی بہترین کہانی تھی۔</string>
+    <string name="wrapped_special_thanks">آپ کی موسیقی اس مہینے Vortex Music کی بہترین کہانی تھی۔</string>
     <string name="wrapped_close">مکمل اور بند کریں</string>
     <string name="wrapped_total_songs_title">کل سنے گئے گانے</string>
     <string name="wrapped_total_songs_subtitle">آپ نے اس مہینے %d مختلف گانوں سے لطف اٹھایا</string>
@@ -886,6 +925,7 @@
     <string name="wrapped_create_playlist">لائبریری میں محفوظ کریں</string>
     <string name="wrapped_playlist_saved">لائبریری میں محفوظ ہو گیا</string>
     <string name="wrapped_no_data">ابھی کوئی ڈیٹا نہیں</string>
+    <!-- AI Translation -->
     <string name="ai_lyrics_translation">AI بول ترجمہ</string>
     <string name="ai_translating_lyrics">بول کا ترجمہ ہو رہا ہے…</string>
     <string name="ai_lyrics_translated">بول کا ترجمہ ہو گیا</string>
@@ -909,6 +949,7 @@
     <string name="ai_auto_translate">خودکار ترجمہ</string>
     <string name="ai_language_mismatch">زبان کی عدم مطابقت</string>
     <string name="ai_language_mismatch_desc">بول کی زبان شناخت شدہ زبان سے مختلف ہے</string>
+    <!-- Romanization -->
     <string name="lyrics_romanize_title">بول کی رومنائزیشن</string>
     <string name="lyrics_romanize_as_main">رومنائزیشن کو مرکزی بول کے طور پر استعمال کریں</string>
     <string name="lyrics_romanize_as_main_desc">اصل رسم الخط کے بجائے رومنائزڈ بول دکھائیں</string>
@@ -930,13 +971,15 @@
     <string name="line_by_line_dialog_title">سطر بہ سطر</string>
     <string name="line_by_line_dialog_desc">سطر بہ سطر رومنائزیشن دکھائیں</string>
     <string name="romanize_current_track">موجودہ ٹریک کو رومنائز کریں</string>
+    <!-- Updater -->
     <string name="updater">اپ ڈیٹس</string>
     <string name="check_for_updates">اپ ڈیٹس چیک کریں</string>
     <string name="update_notifications">اپ ڈیٹ اطلاعات</string>
     <string name="new_release_notifications">نیا ایپ ورژن دستیاب ہونے پر مطلع کریں</string>
     <string name="view_on_github">GitHub پر دیکھیں</string>
-    <string name="github_releases_url" />
+    <string name="github_releases_url"></string>
     <string name="list_bullet">•</string>
+    <!-- Theme colors -->
     <string name="palette_dynamic">ڈائنامک مونوکروم</string>
     <string name="palette_crimson">قرمزی</string>
     <string name="palette_rose">گلابی</string>
@@ -957,19 +1000,22 @@
     <string name="palette_brown">چارکول</string>
     <string name="palette_grey">سلور گرے</string>
     <string name="palette_blue_grey">گہرا سرمئی</string>
+    <!-- Theme mode -->
     <string name="cd_pure_black_mode">خالص سیاہ موڈ</string>
     <string name="cd_light_mode">گرم لائٹ موڈ</string>
     <string name="cd_dark_mode">ڈارک موڈ</string>
     <string name="cd_system_mode">سسٹم موڈ</string>
     <string name="cd_palette_item">رنگ پیلیٹ آئٹم</string>
     <string name="cd_back">واپس</string>
-    <string name="crash_title">Antidop Musik کریش ہو گئی</string>
+    <!-- Crash reporter -->
+    <string name="crash_title">Vortex Music کریش ہو گئی</string>
     <string name="crash_description">ایک غیر متوقع خرابی پیش آگئی!</string>
     <string name="crash_no_log">کوئی لاگ دستیاب نہیں</string>
     <string name="crash_report_subject">کریش رپورٹ</string>
     <string name="crash_share_title">کریش رپورٹ شیئر کریں</string>
     <string name="crash_close">ایپ بند کریں</string>
     <string name="crash_share_logs">لاگز شیئر کریں</string>
+    <!-- Download descriptions -->
     <string name="download_desc">آف لائن سننے کے لیے ڈاؤن لوڈ کریں</string>
     <string name="download_playlist_desc">پلے لسٹ کے تمام گانے ڈاؤن لوڈ کریں</string>
     <string name="download_in_progress_desc">ڈاؤن لوڈ جاری ہے</string>
@@ -996,19 +1042,25 @@
     <string name="please_wait">براہِ کرم انتظار کریں…</string>
     <string name="max_selection_limit">انتخاب کی زیادہ سے زیادہ حد پوری ہو گئی</string>
     <string name="lyrics_from_provider">%1$s سے بول</string>
+    <!-- Seek bar -->
     <string name="seek_backward_dynamic">پیچھے جائیں</string>
     <string name="seek_forward_dynamic">آگے جائیں</string>
     <string name="now_playing">ابھی چل رہا ہے</string>
+    <!-- Mute -->
     <string name="mute">خاموش کریں</string>
     <string name="unmute">آواز کھولیں</string>
+    <!-- Copied -->
     <string name="copied_title">عنوان کاپی ہو گیا</string>
     <string name="copied_artist">فنکار کاپی ہو گیا</string>
+    <!-- Like/Dislike -->
     <string name="like_all">سب پسند کریں</string>
     <string name="dislike_all">سب ناپسند کریں</string>
+    <!-- Player details -->
     <string name="details_desc">گانے کی تفصیلات دیکھیں</string>
     <string name="casting_to">%s پر کاسٹ ہو رہا ہے</string>
     <string name="starting_radio">ریڈیو شروع ہو رہا ہے…</string>
     <string name="play_all">سب چلائیں</string>
+    <!-- Video mode -->
     <string name="switch_to_video">ویڈیو پر منتقل کریں</string>
     <string name="switch_to_audio">آڈیو پر منتقل کریں</string>
     <string name="enable_video_mode">ویڈیو موڈ</string>
@@ -1024,6 +1076,7 @@
     <string name="video_quality">ویڈیو کوالٹی</string>
     <string name="video_lyrics_offset">ویڈیو بول کا وقت فرق</string>
     <string name="video_lyrics_offset_description">ویڈیو کے ساتھ بول کو ہم آہنگ کرنے کے لیے ایڈجسٹ کریں (موسیقی سے پہلے انٹرو/گفتگو کے لیے)</string>
+    <!-- Video player UI -->
     <string name="video_player_description">تفصیل</string>
     <string name="video_player_comments">تبصرے</string>
     <string name="video_player_up_next">اگلا</string>
@@ -1054,15 +1107,19 @@
     <string name="video_player_queue_empty">کوئی پلے لسٹ نہیں ملی</string>
     <string name="video_player_brightness">روشنی</string>
     <string name="video_player_volume">والیوم</string>
+    <!-- Music Alarm -->
     <string name="alarm_title">میوزک الارم</string>
     <string name="alarm_subtitle">الارم %1$s کے لیے مقرر ہے</string>
     <string name="alarm_snooze">%1$d منٹ اسنوز</string>
     <string name="alarm_dismiss">بند کریں</string>
     <string name="alarm_channel_name">میوزک الارم</string>
     <string name="alarm_channel_desc">بیدار کرنے والا الارم جو آپ کا منتخب گانا چلاتا ہے۔</string>
+    <!-- Ko-fi -->
     <string name="ko_fi">Ko-fi</string>
     <string name="ko_fi_desc">ڈویلپر کے لیے ایک کپ کافی</string>
     <string name="mic_permission_required">صوتی تلاش کے لیے مائیکروفون کی اجازت درکار ہے۔</string>
+
+    <!-- App Language & Localization -->
     <string name="ok">ٹھیک ہے</string>
     <string name="language_indonesian">انڈونیشیائی (ڈیفالٹ)</string>
     <string name="language_english">انگریزی</string>
@@ -1072,8 +1129,10 @@
     <string name="app_language_desc">ایپ کے ڈسپلے کی زبان منتخب کریں</string>
     <string name="new_version_available_desc">نیا ورژن %s دستیاب ہے</string>
     <string name="monochrome_theme_desc">سیاہ اور سفید مونوکروم تھیم</string>
-    <string name="logout_confirm_message">کیا آپ واقعی اپنے Antidop Musik اکاؤنٹ سے لاگ آؤٹ کرنا چاہتے ہیں؟</string>
-    <string name="lockscreen_lyrics_enable_accessibility_toast">فون کی Accessibility ترتیبات میں \'Antidop Musik - Lirik Layar Kunci\' فعال کریں</string>
+
+    <!-- Settings Extended -->
+    <string name="logout_confirm_message">کیا آپ واقعی اپنے Vortex Music اکاؤنٹ سے لاگ آؤٹ کرنا چاہتے ہیں؟</string>
+    <string name="lockscreen_lyrics_enable_accessibility_toast">فون کی Accessibility ترتیبات میں \'Vortex Music - Lirik Layar Kunci\' فعال کریں</string>
     <string name="account_active">فعال اکاؤنٹ</string>
     <string name="sign_in_account">اکاؤنٹ میں سائن ان کریں</string>
     <string name="developer">ڈویلپر</string>
@@ -1111,6 +1170,8 @@
     <string name="enable_musixmatch">Musixmatch فعال کریں</string>
     <string name="enable_musixmatch_desc">Musixmatch سے مطابقت پذیر اور سادہ بول</string>
     <string name="wrapped_section_title">خلاصہ</string>
+
+    <!-- Home Extended -->
     <string name="wrapped_found_in_settings">ترتیبات &gt; مواد میں موجود ہے</string>
     <string name="greeting_morning">صبح بخیر</string>
     <string name="greeting_afternoon">دوپہر بخیر</string>
@@ -1128,10 +1189,14 @@
     <string name="mood_energize">پرجوش</string>
     <string name="mood_commute">سفر</string>
     <string name="mood_focus">توجہ</string>
+
+    <!-- Search Extended -->
     <string name="search_source_online">آن لائن</string>
     <string name="search_source_library">لائبریری</string>
     <string name="clear_all">سب صاف کریں</string>
     <string name="trending_and_recommended">ٹرینڈنگ اور تجویز کردہ</string>
+
+    <!-- Library Extended -->
     <string name="pustaka_tab_playlists">پلے لسٹس</string>
     <string name="pustaka_tab_offline">آف لائن</string>
     <string name="create_new_playlist_btn">+ نئی پلے لسٹ بنائیں</string>
@@ -1147,7 +1212,9 @@
     <string name="offline_songs_count">%d آف لائن گانے</string>
     <string name="empty_artists_title">ابھی کوئی فنکار نہیں</string>
     <string name="empty_artists_subtitle">اپنے پسندیدہ فنکاروں کے گانے اور البمز ایک جگہ دیکھنے کے لیے انہیں فالو کریں۔</string>
-    <string name="tools_header_title">Antidop Tools</string>
+
+    <!-- Tools Extended -->
+    <string name="tools_header_title">Vortex Tools</string>
     <string name="tools_group_downloader">ڈاؤن لوڈر</string>
     <string name="tools_group_ai">AI</string>
     <string name="tools_group_utilitas">یوٹیلیٹیز</string>
@@ -1169,7 +1236,7 @@
     <string name="tools_save_to_gallery">گیلری میں محفوظ کریں</string>
     <string name="tools_video_cannot_play">ویڈیو یہاں نہیں چل سکتی۔\nنیچے محفوظ کریں بٹن استعمال کریں۔</string>
     <string name="tools_loading_video">ویڈیو لوڈ ہو رہی ہے…</string>
-    <string name="tools_downloading_to_folder">Download/AntidopMusic میں ڈاؤن لوڈ ہو رہا ہے…</string>
+    <string name="tools_downloading_to_folder">Download/VortexMusic میں ڈاؤن لوڈ ہو رہا ہے…</string>
     <string name="tools_download_failed">ڈاؤن لوڈ ناکام: %s</string>
     <string name="tools_save_video">ویڈیو محفوظ کریں</string>
     <string name="tools_reveal_answer">جواب دیکھیں</string>
@@ -1183,8 +1250,10 @@
     <string name="tools_stop">⏹ روکیں</string>
     <string name="tools_play_short">▶ چلائیں</string>
     <string name="tools_saving_image">تصویر محفوظ ہو رہی ہے…</string>
-    <string name="tools_saved_to_gallery">گیلری میں محفوظ ہو گئی (Pictures/AntidopMusic)</string>
+    <string name="tools_saved_to_gallery">گیلری میں محفوظ ہو گئی (Pictures/VortexMusic)</string>
     <string name="tools_save_image_failed">تصویر محفوظ کرنے میں ناکامی</string>
+
+    <!-- Spotify Import & Login -->
     <string name="or_import_spotify_url">یا Spotify URL سے پلے لسٹ امپورٹ کریں</string>
     <string name="spotify_enter_link_error">پہلے Spotify لنک درج کریں</string>
     <string name="spotify_fetch_error">Spotify سے ڈیٹا حاصل کرنے میں ناکامی</string>
@@ -1218,6 +1287,8 @@
     <string name="login_tagline">لامحدود میوزک اسٹریمنگ</string>
     <string name="login_with_google">Google کے ساتھ سائن ان کریں</string>
     <string name="login_need_help">مدد چاہیے؟</string>
+
+    <!-- Profile Extended -->
     <string name="profile_banner_video_applied">ویڈیو بینر کامیابی سے لگ گیا!</string>
     <string name="profile_banner_photo_applied">فوٹو بینر کامیابی سے لگ گیا!</string>
     <string name="profile_stats_export_success">تمام اعداد و شمار فائل میں بیک اپ ہو گئے!</string>
@@ -1315,7 +1386,7 @@
     <string name="profile_shortcut_island_desc">اسکرین پر فلوٹنگ میوزک ویژولائزر کیپسول ترتیب دیں</string>
     <string name="profile_shortcut_theme_title">مونوکروم تھیم اور ظاہری شکل</string>
     <string name="profile_shortcut_theme_desc">سیاہ/سفید تھیم اور ویژول اسٹائل حسب ضرورت بنائیں</string>
-    <string name="profile_shortcut_tools_desc">ڈاؤن لوڈر، AI، اسکریپر اور API</string>
+    <string name="profile_shortcut_tools_desc">ڈاؤن لوڈر، AI، اسکریپر اور API (VMC)</string>
     <string name="profile_shortcut_poster_title">موشن پوسٹر</string>
     <string name="profile_shortcut_poster_desc">گانے کے کلپ کے ساتھ 8–15 سیکنڈ کی ویڈیو</string>
     <string name="profile_shortcut_settings_title">ایپ ترتیبات</string>

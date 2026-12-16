@@ -1390,8 +1390,9 @@ class MainActivity : ComponentActivity() {
                                         slimNav = slimNav,
                                         modifier = Modifier.graphicsLayer {
                                             if (effectiveNavCollapse > 0.001f) {
-                                                // Turun sejajar di sebelah kanan tombol kapsul navigasi kiri
-                                                translationY = (miniDropTarget.toPx() - 3.dp.toPx()).coerceAtLeast(0f) * effectiveNavCollapse
+                                                // Gaya Antidop: MiniPlayer turun bersama navigasi (slide down + fade out)
+                                                translationY = (navBarTotalHeight.toPx() + MiniPlayerHeight.toPx()) * effectiveNavCollapse
+                                                alpha = (1f - effectiveNavCollapse).coerceIn(0f, 1f)
                                             }
                                         }
                                     )
@@ -1420,8 +1421,9 @@ class MainActivity : ComponentActivity() {
                                                     val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
                                                     val slideOffset = totalHeightPx * progress
                                                     val hideOffset = totalHeightPx * (1 - navBarHeightPx / NavigationBarHeight.toPx())
-                                                    translationY = slideOffset + hideOffset
-                                                    alpha = 1f
+                                                    // Gaya Antidop: saat scroll ke bawah, navigasi turun halus + memudar
+                                                    translationY = slideOffset + hideOffset + totalHeightPx * effectiveNavCollapse
+                                                    alpha = (1f - effectiveNavCollapse).coerceIn(0f, 1f)
                                                 }
                                             }
                                     )

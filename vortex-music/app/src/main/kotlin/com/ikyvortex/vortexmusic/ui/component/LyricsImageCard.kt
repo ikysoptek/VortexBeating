@@ -396,21 +396,12 @@ fun LyricsImageCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(22.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(secondaryColor),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_launcher_vortex_monochrome_white),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clip(RoundedCornerShape(50))
-                        )
-                    }
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_launcher_vortex_monochrome_white),
+                        contentDescription = null,
+                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(secondaryColor),
+                        modifier = Modifier.size(22.dp)
+                    )
 
                     Spacer(modifier = Modifier.width(8.dp))
 

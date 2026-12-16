@@ -35,7 +35,7 @@ import kotlin.math.sin
  * - Monotonic sub-pixel smooth character typing (never jumps backwards or stalls on long held notes)
  *   with glowing solid red block cursor (#FF2038) and subtle active-token highlight box
  * - Buttery-smooth damped camera glide + gentle breathing zoom/tilt (zero stutter/shake)
- * - Clean poster-style **Vortex Music Music** watermark anchored at the very bottom center.
+ * - Clean poster-style **Vortex Music** watermark anchored at the very bottom center.
  */
 internal class LyricsCodeStyleRenderer(
     private val width: Int,
@@ -173,7 +173,7 @@ internal class LyricsCodeStyleRenderer(
         color = Color.WHITE
     }
 
-    // Poster-style bottom Vortex Music Music watermark paints (matching PosterCanvas WatermarkMode2)
+    // Poster-style bottom Vortex Music watermark paints (matching PosterCanvas WatermarkMode2)
     private val watermarkBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
@@ -585,7 +585,7 @@ internal class LyricsCodeStyleRenderer(
             }
         }
 
-        // 7. Poster-style Vortex Music Music watermark anchored cleanly at the bottom center
+        // 7. Poster-style Vortex Music watermark anchored cleanly at the bottom center
         renderBottomVortexWatermark(canvas)
     }
 
@@ -821,13 +821,13 @@ internal class LyricsCodeStyleRenderer(
     }
 
     /**
-     * Renders the Vortex Music Music bottom-center watermark matching the Poster WatermarkMode2 design:
-     * dark-glass rounded badge with app logo + bold white "Vortex Music Music" label anchored at the base.
+     * Renders the Vortex Music bottom-center watermark matching the Poster WatermarkMode2 design:
+     * dark-glass rounded badge with app logo + bold white "Vortex Music" label anchored at the base.
      */
     private fun renderBottomVortexWatermark(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
-        val label = "Vortex Music Music"
+        val label = "Vortex Music"
 
         val badgeSize = h * 0.044f
         val cornerRadius = badgeSize * 0.27f

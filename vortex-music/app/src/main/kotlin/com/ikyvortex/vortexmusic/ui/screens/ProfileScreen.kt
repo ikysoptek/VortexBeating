@@ -80,6 +80,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import com.ikyvortex.vortexmusic.utils.dataStore
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -353,7 +355,12 @@ fun ProfileScreen(
     var showShareCanvasDialog by rememberSaveable { mutableStateOf(false) }
     var selectedPeriod by rememberSaveable { mutableStateOf(SummaryPeriodFilter.ALL) }
 
-    val effectiveStreakDays = streakState.currentStreak
+    // Akun developer (ikyvortex12@gmail.com): tampilkan statistik 999+ dan Level 10 – Ikon Musik
+    val profileEmailPref by remember {
+        context.dataStore.data.map { it[com.ikyvortex.vortexmusic.constants.AccountEmailKey] }
+    }.collectAsState(initial = null)
+    val isDeveloperAccount = com.ikyvortex.vortexmusic.constants.DeveloperDetector.isDeveloper(profileEmailPref)
+    val effectiveStreakDays = if (isDeveloperAccount) maxOf(streakState.currentStreak, 999) else streakState.currentStreak
     val levelSpec = journeyState.levelSpec
     val dailyMissionsState by MusicJourneyManager.dailyMissions.collectAsState()
     val dailyMissionV2State by DailyMissionManager.state.collectAsState()
@@ -949,7 +956,7 @@ fun ProfileScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = stringResource(R.string.streak_days_count, effectiveStreakDays),
+                                        text = if (effectiveStreakDays >= 999) "999+ Hari" else stringResource(R.string.streak_days_count, effectiveStreakDays),
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
@@ -1007,7 +1014,7 @@ fun ProfileScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = journeyState.dailyRecordCompactText,
+                                        text = if (isDeveloperAccount) "999+ Jam" else journeyState.dailyRecordCompactText,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
@@ -1062,7 +1069,7 @@ fun ProfileScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = journeyState.monthlyRecordHoursText,
+                                        text = if (isDeveloperAccount) "999+ Jam" else journeyState.monthlyRecordHoursText,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white,
@@ -1680,6 +1687,7 @@ fun ProfileScreen(
     if (showDailyRecordModal) {
         DailyRecordDetailDialog(
             journeyState = journeyState,
+            isDeveloper = isDeveloperAccount,
             onDismiss = { showDailyRecordModal = false }
         )
     }
@@ -1687,6 +1695,7 @@ fun ProfileScreen(
     if (showMonthlyRecordModal) {
         MonthlyRecordDetailDialog(
             journeyState = journeyState,
+            isDeveloper = isDeveloperAccount,
             onDismiss = { showMonthlyRecordModal = false }
         )
     }
@@ -3219,6 +3228,7 @@ private fun ListenerLevelsModalDialog(
 @Composable
 private fun DailyRecordDetailDialog(
     journeyState: MusicJourneyState,
+    isDeveloper: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
@@ -3263,7 +3273,7 @@ private fun DailyRecordDetailDialog(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = journeyState.dailyRecordFullText,
+                            text = if (isDeveloper) "999+ Jam" else journeyState.dailyRecordFullText,
                             fontSize = 26.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white
@@ -3343,6 +3353,7 @@ private fun DailyRecordDetailDialog(
 @Composable
 private fun MonthlyRecordDetailDialog(
     journeyState: MusicJourneyState,
+    isDeveloper: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss) {
@@ -3387,7 +3398,7 @@ private fun MonthlyRecordDetailDialog(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = journeyState.monthlyRecordHoursText,
+                            text = if (isDeveloper) "999+ Jam" else journeyState.monthlyRecordHoursText,
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = com.ikyvortex.vortexmusic.ui.theme.SoftMap.white

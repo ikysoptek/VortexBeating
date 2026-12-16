@@ -176,6 +176,62 @@ fun LyricsMenu(
         mutableStateOf(false)
     }
 
+    var showStudioChooser by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    fun openMotionStudio(codeOnly: Boolean) {
+        val meta = mediaMetadataProvider()
+        val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
+        val posterLyrics = if (rawLyrics.isNotBlank()) {
+            LyricsUtils.parseLyrics(rawLyrics)
+                .filter { it.text.isNotBlank() && !it.isInstrumental }
+                .map { it.time to it.text }
+        } else emptyList()
+        com.ikyvortex.vortexmusic.tools.MotionPosterSession.open(
+            com.ikyvortex.vortexmusic.tools.MotionPosterSession.EditorRequest(
+                title = meta.title,
+                artist = meta.artists.joinToString(", ") { it.name },
+                thumbnailUrl = meta.thumbnailUrl,
+                lyrics = posterLyrics,
+                audioUri = null,
+                mediaId = meta.id,
+                durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
+                codeOnly = codeOnly,
+            )
+        )
+        onDismiss()
+    }
+
+    if (showStudioChooser) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showStudioChooser = false },
+            title = { Text("Studio Visual Lirik") },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.material3.TextButton(
+                        onClick = { showStudioChooser = false; showLyricVideoDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Video Lirik / Canvas Art") }
+                    androidx.compose.material3.TextButton(
+                        onClick = { showStudioChooser = false; openMotionStudio(codeOnly = false) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Poster Bergerak") }
+                    androidx.compose.material3.TextButton(
+                        onClick = { showStudioChooser = false; openMotionStudio(codeOnly = true) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Code Studio (JS Live Typing)") }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showStudioChooser = false }) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
+
     if (showLyricVideoDialog) {
         val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
         val parsedEntries = remember(rawLyrics) {
@@ -648,7 +704,8 @@ fun LyricsMenu(
                 items = buildList {
                     add(
                         Material3MenuItemData(
-                            title = { Text("Buat Video Lirik") },
+                            title = { Text("Studio Visual Lirik") },
+                            description = { Text("Video lirik, poster bergerak & Code Studio (JS)") },
                             icon = {
                                 Icon(
                                     painter = painterResource(R.drawable.movie),
@@ -656,75 +713,7 @@ fun LyricsMenu(
                                 )
                             },
                             onClick = {
-                                showLyricVideoDialog = true
-                            }
-                        )
-                    )
-
-                    add(
-                        Material3MenuItemData(
-                            title = { Text("Buat Poster Bergerak") },
-                            icon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.movie),
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                val meta = mediaMetadataProvider()
-                                val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
-                                val posterLyrics = if (rawLyrics.isNotBlank()) {
-                                    LyricsUtils.parseLyrics(rawLyrics)
-                                        .filter { it.text.isNotBlank() && !it.isInstrumental }
-                                        .map { it.time to it.text }
-                                } else emptyList()
-                                com.ikyvortex.vortexmusic.tools.MotionPosterSession.open(
-                                    com.ikyvortex.vortexmusic.tools.MotionPosterSession.EditorRequest(
-                                        title = meta.title,
-                                        artist = meta.artists.joinToString(", ") { it.name },
-                                        thumbnailUrl = meta.thumbnailUrl,
-                                        lyrics = posterLyrics,
-                                        audioUri = null,
-                                        mediaId = meta.id,
-                                        durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
-                                        codeOnly = false,
-                                    )
-                                )
-                                onDismiss()
-                            }
-                        )
-                    )
-
-                    add(
-                        Material3MenuItemData(
-                            title = { Text("Buat di Code Studio") },
-                            icon = {
-                                Icon(
-                                    painter = painterResource(R.drawable.movie),
-                                    contentDescription = null,
-                                )
-                            },
-                            onClick = {
-                                val meta = mediaMetadataProvider()
-                                val rawLyrics = lyricsProvider()?.lyrics.orEmpty()
-                                val posterLyrics = if (rawLyrics.isNotBlank()) {
-                                    LyricsUtils.parseLyrics(rawLyrics)
-                                        .filter { it.text.isNotBlank() && !it.isInstrumental }
-                                        .map { it.time to it.text }
-                                } else emptyList()
-                                com.ikyvortex.vortexmusic.tools.MotionPosterSession.open(
-                                    com.ikyvortex.vortexmusic.tools.MotionPosterSession.EditorRequest(
-                                        title = meta.title,
-                                        artist = meta.artists.joinToString(", ") { it.name },
-                                        thumbnailUrl = meta.thumbnailUrl,
-                                        lyrics = posterLyrics,
-                                        audioUri = null,
-                                        mediaId = meta.id,
-                                        durationMs = (meta.duration.toLong() * 1000L).takeIf { it > 0 } ?: 180_000L,
-                                        codeOnly = true,
-                                    )
-                                )
-                                onDismiss()
+                                showStudioChooser = true
                             }
                         )
                     )

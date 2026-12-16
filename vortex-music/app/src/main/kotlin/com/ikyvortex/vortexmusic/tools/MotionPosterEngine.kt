@@ -2541,8 +2541,14 @@ class MotionPainter(private val ctx: Context) {
         val activeLineMs = effectiveLyrics[safeActiveIdx].first
         val nextLineMs = effectiveLyrics.getOrNull(safeActiveIdx + 1)?.first ?: (activeLineMs + 3200L)
         val activeTypeDur = LyricTiming.typeDurMs(nextLineMs - activeLineMs, effectiveLyrics[safeActiveIdx].second.length).toFloat().coerceAtLeast(260f)
-        val activeElapsed = if (activeIdx >= 0) (curSongMs - activeLineMs).toFloat().coerceAtLeast(0f) else 0f
-        val activeTypeProg = if (activeIdx >= 0) (activeElapsed / activeTypeDur).coerceIn(0f, 1f) else 0f
+        // Pra-roll: sebelum lirik pertama dimulai, tetap ketik baris pertama berdasarkan waktu klip
+        // (sebelumnya progres 0 sehingga hanya nomor "01" + kursor yang tampil tanpa teks).
+        val activeElapsed = if (activeIdx >= 0) {
+            (curSongMs - activeLineMs).toFloat().coerceAtLeast(0f)
+        } else {
+            (tMs - 250f).coerceAtLeast(0f)
+        }
+        val activeTypeProg = (activeElapsed / activeTypeDur).coerceIn(0f, 1f)
 
         // 6. Area Editor Kode & Smooth Camera Pan + Vertical Follow
         val footerTopY = h - (if (isWide) 136f else 188f) * u

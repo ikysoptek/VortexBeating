@@ -1837,7 +1837,6 @@ fun BottomSheetPlayer(
                                             isPlayerExpanded = isExpandedProvider,
                                             isLandscape = true,
                                             isListenTogetherGuest = isListenTogetherGuest,
-                        isCanvasActive = isCanvasActive,
                                             showHeader = false,
                                         )
                                     }
@@ -2411,6 +2410,5 @@ private fun AnimatedGradientBackground(
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.22f))
         )
-    }
     }
 }

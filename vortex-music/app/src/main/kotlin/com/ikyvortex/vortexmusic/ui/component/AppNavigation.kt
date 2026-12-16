@@ -82,8 +82,6 @@ import com.ikyvortex.vortexmusic.constants.LiquidGlassEffectKey
 import com.ikyvortex.vortexmusic.ui.screens.Screens
 import com.ikyvortex.vortexmusic.ui.theme.isMonochromeSeed
 import com.ikyvortex.vortexmusic.ui.utils.crystalLiquidGlassSurface
-import com.ikyvortex.vortexmusic.ui.utils.crystalLiquidGlassSurface
-import com.ikyvortex.vortexmusic.ui.utils.CrystalLiquidGlassSurface
 import com.ikyvortex.vortexmusic.utils.rememberPreference
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -275,6 +273,8 @@ fun AppNavigationBar(
     pureBlack: Boolean = false,
     slimNav: Boolean = false,
     dragTransitionState: NavDragTransitionState? = null,
+    collapseProgress: Float = 0f,
+    onExpandCollapsedNav: () -> Unit = {},
 ) {
     val liquidGlassEnabled by rememberPreference(LiquidGlassEffectKey, defaultValue = true)
     val liquidGlassApplyNavBar by rememberPreference(LiquidGlassApplyNavBarKey, defaultValue = true)
@@ -985,7 +985,7 @@ fun AppNavigationBar(
             contentAlignment = Alignment.Center
         ) {
             val horizontalInnerPad = 5.dp
-            val rawGlassAccent = com.ikyvortex.vortexmusic.ui.theme.LocalExtendedThemeColors.current.glassAccent
+            val rawGlassAccent = com.ikyvortex.vortexmusic.ui.theme.LocalExtendedThemeColors.current.accentColor
             val pillSurfaceRef = if (isDark) Color(0xFF070A10) else Color.White
             val v2ActiveBlue = remember(rawGlassAccent, pillSurfaceRef) {
                 com.ikyvortex.vortexmusic.ui.theme.ensureContrast(

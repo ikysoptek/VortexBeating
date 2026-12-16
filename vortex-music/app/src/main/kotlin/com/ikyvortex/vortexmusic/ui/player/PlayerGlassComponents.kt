@@ -132,7 +132,7 @@ fun PlayerGlassHeader(
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
-                    text = "Lagu sekarang",
+                    text = "SEDANG DIPUTAR",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = Color.White.copy(alpha = 0.72f),

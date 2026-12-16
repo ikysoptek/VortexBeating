@@ -1940,6 +1940,54 @@ fun BottomSheetPlayer(
                                     modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
                                 )
 
+                                // 1b. SEGMENTED PILL Cover | Lirik (gaya Antidop)
+                                run {
+                                    val isLyricsTabSelected = showInlineLyrics
+                                    val isCoverTabSelected = !isLyricsTabSelected
+                                    val activeSegmentBg = Color(0xFF432C7A)
+                                    val selectedTabFgColor = Color.White
+                                    val unselectedTabFgColor = TextBackgroundColor.copy(alpha = 0.62f)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .padding(bottom = 6.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(TextBackgroundColor.copy(alpha = 0.07f))
+                                            .padding(3.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(if (isCoverTabSelected) activeSegmentBg else Color.Transparent)
+                                                .clickable { onShowInlineLyricsChange(false) }
+                                                .padding(horizontal = 18.dp, vertical = 5.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "Cover",
+                                                fontSize = 12.sp,
+                                                fontWeight = if (isCoverTabSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isCoverTabSelected) selectedTabFgColor else unselectedTabFgColor
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(if (isLyricsTabSelected) activeSegmentBg else Color.Transparent)
+                                                .clickable { onShowInlineLyricsChange(true) }
+                                                .padding(horizontal = 18.dp, vertical = 5.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "Lirik",
+                                                fontSize = 12.sp,
+                                                fontWeight = if (isLyricsTabSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isLyricsTabSelected) selectedTabFgColor else unselectedTabFgColor
+                                            )
+                                        }
+                                    }
+                                }
+
                                 // 2. AREA TENGAH: Cover Album Kotak Besar Membulat (rounded 24.dp) BERSIH TOTAL <-> Lirik dengan 2 Piringan Vinyl Berputar
                                 Box(
                                     contentAlignment = Alignment.Center,
@@ -1958,16 +2006,200 @@ fun BottomSheetPlayer(
                                         }
                                     ) { showLyricsCard ->
                                         if (showLyricsCard && mediaMetadata != null) {
-                                            com.ikyvortex.vortexmusic.ui.component.DualVinylLyricsStage(
-                                                artworkModel = coverBackdropModel,
-                                                isPlaying = effectiveIsPlaying,
-                                                modifier = Modifier.fillMaxSize()
-                                            ) {
-                                                InlineLyricsView(
-                                                    mediaMetadata = mediaMetadata,
-                                                    showLyrics = true,
-                                                    sliderPositionProvider = sliderPositionProvider
-                                                )
+                                            val lyricsFgColor = TextBackgroundColor
+                                            val pillShape = if (isEditorial) RoundedCornerShape(10.dp) else RoundedCornerShape(50)
+                                            val pillBgColor = lyricsFgColor.copy(alpha = 0.08f)
+                                            var expandSyncStepper by rememberSaveable { mutableStateOf(false) }
+                                            Column(modifier = Modifier.fillMaxSize()) {
+                                                // Baris aksi: cover mini + [Sync] + [Ganti Provider] + Fullscreen + Favorit + ⋮
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 24.dp, vertical = 6.dp)
+                                                ) {
+                                                    if (!hidePlayerThumbnail && coverBackdropModel != null) {
+                                                        AsyncImage(
+                                                            model = coverBackdropModel,
+                                                            contentDescription = "Cover",
+                                                            contentScale = ContentScale.Crop,
+                                                            modifier = Modifier
+                                                                .size(46.dp)
+                                                                .clip(RoundedCornerShape(12.dp))
+                                                                .clickable { onShowInlineLyricsChange(false) }
+                                                        )
+                                                    } else {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(46.dp)
+                                                                .clip(RoundedCornerShape(12.dp))
+                                                                .background(pillBgColor)
+                                                                .clickable { onShowInlineLyricsChange(false) },
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                painter = painterResource(R.drawable.music_note),
+                                                                contentDescription = "Cover",
+                                                                tint = lyricsFgColor,
+                                                                modifier = Modifier.size(22.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    Spacer(modifier = Modifier.width(10.dp))
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .horizontalScroll(rememberScrollState())
+                                                    ) {
+                                                        // [Sync] + stepper -/+ dan ms
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                            modifier = Modifier
+                                                                .height(34.dp)
+                                                                .clip(pillShape)
+                                                                .background(pillBgColor)
+                                                                .animateContentSize()
+                                                                .padding(start = 11.dp, end = if (expandSyncStepper) 5.dp else 12.dp)
+                                                        ) {
+                                                            Row(
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                                modifier = Modifier.clickable { expandSyncStepper = !expandSyncStepper }
+                                                            ) {
+                                                                Icon(
+                                                                    painter = painterResource(R.drawable.sync),
+                                                                    contentDescription = "Sync Lirik",
+                                                                    tint = lyricsFgColor.copy(alpha = 0.9f),
+                                                                    modifier = Modifier.size(15.dp)
+                                                                )
+                                                                Text(
+                                                                    text = "Sync",
+                                                                    fontSize = 12.sp,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    color = lyricsFgColor.copy(alpha = 0.92f),
+                                                                    maxLines = 1
+                                                                )
+                                                            }
+                                                            if (expandSyncStepper) {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .size(24.dp)
+                                                                        .clip(CircleShape)
+                                                                        .background(lyricsFgColor.copy(alpha = 0.12f))
+                                                                        .clickable { stepLyricsByLine(-1) },
+                                                                    contentAlignment = Alignment.Center
+                                                                ) {
+                                                                    Text("−", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = lyricsFgColor)
+                                                                }
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .size(24.dp)
+                                                                        .clip(CircleShape)
+                                                                        .background(lyricsFgColor.copy(alpha = 0.12f))
+                                                                        .clickable { stepLyricsByLine(1) },
+                                                                    contentAlignment = Alignment.Center
+                                                                ) {
+                                                                    Text("+", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = lyricsFgColor)
+                                                                }
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .clip(CircleShape)
+                                                                        .background(lyricsFgColor.copy(alpha = 0.12f))
+                                                                        .clickable {
+                                                                            bottomSheetPageState.show {
+                                                                                ShowOffsetDialog(songProvider = { currentSong?.song })
+                                                                            }
+                                                                        }
+                                                                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                                                                    contentAlignment = Alignment.Center
+                                                                ) {
+                                                                    Text("ms", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = lyricsFgColor)
+                                                                }
+                                                            }
+                                                        }
+
+                                                        // [⇄ Ganti Provider] -> membuka menu lirik (pilih penyedia lirik)
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                            modifier = Modifier
+                                                                .height(34.dp)
+                                                                .clip(pillShape)
+                                                                .background(pillBgColor)
+                                                                .clickable { openLyricsMenu() }
+                                                                .padding(horizontal = 11.dp)
+                                                        ) {
+                                                            Icon(
+                                                                painter = painterResource(R.drawable.repeat),
+                                                                contentDescription = null,
+                                                                tint = lyricsFgColor.copy(alpha = 0.9f),
+                                                                modifier = Modifier.size(15.dp)
+                                                            )
+                                                            Text(
+                                                                text = "Ganti Provider",
+                                                                fontSize = 12.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = lyricsFgColor.copy(alpha = 0.92f),
+                                                                maxLines = 1
+                                                            )
+                                                        }
+
+                                                        // Fullscreen lirik
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(34.dp)
+                                                                .clip(CircleShape)
+                                                                .background(pillBgColor)
+                                                                .clickable { isFullScreen = true },
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                painter = painterResource(R.drawable.fullscreen),
+                                                                contentDescription = "Lirik Penuh",
+                                                                tint = lyricsFgColor.copy(alpha = 0.88f),
+                                                                modifier = Modifier.size(17.dp)
+                                                            )
+                                                        }
+
+                                                        // Favorit
+                                                        val isLiked = currentSong?.song?.liked == true
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(34.dp)
+                                                                .clip(CircleShape)
+                                                                .background(
+                                                                    if (isLiked) Color(0xFFFF4D67).copy(alpha = 0.18f) else pillBgColor
+                                                                )
+                                                                .clickable { playerConnection.toggleLike() },
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                painter = painterResource(
+                                                                    if (isLiked) R.drawable.favorite else R.drawable.favorite_border
+                                                                ),
+                                                                contentDescription = stringResource(R.string.like),
+                                                                tint = if (isLiked) Color(0xFFFF4D67) else lyricsFgColor.copy(alpha = 0.88f),
+                                                                modifier = Modifier.size(16.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+
+                                                // Badan lirik sinkron full-bleed
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .fillMaxWidth()
+                                                ) {
+                                                    InlineLyricsView(
+                                                        mediaMetadata = mediaMetadata,
+                                                        showLyrics = true,
+                                                        sliderPositionProvider = sliderPositionProvider
+                                                    )
+                                                }
                                             }
                                         } else {
                                             // Cover album kotak besar membulat (24.dp) — BERSIH TOTAL tanpa tombol menutupi

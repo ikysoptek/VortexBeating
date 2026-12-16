@@ -1089,7 +1089,7 @@ private fun SystemSettingsContent(
     isAndroid12OrLater: Boolean,
     latestVersionName: String
 ) {
-    val cachedUpdate = remember(latestVersionName) { Updater.getCachedUpdateInfo() }
+    val cachedUpdate = remember(latestVersionName) { Updater.getCachedLatestRelease() }
     Material3SettingsGroup(
         title = stringResource(R.string.settings_section_system),
         items = buildList {
@@ -1126,7 +1126,7 @@ private fun SystemSettingsContent(
                     onClick = { navController.navigate("settings/updater") }
                 )
             )
-            if (cachedUpdate != null && Updater.isUpdateAvailable(cachedUpdate, Updater.getInstalledVersionCode(context))) {
+            if (cachedUpdate != null && Updater.isUpdateAvailable(BuildConfig.VERSION_NAME, cachedUpdate.versionName)) {
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.update),
@@ -1144,8 +1144,11 @@ private fun SystemSettingsContent(
                         },
                         showBadge = true,
                         onClick = {
-                            if (cachedUpdate.hasValidDownloadUrl) {
-                                Updater.openUpdateUrl(context, cachedUpdate.url)
+                            val updateUrl = Updater.getDownloadUrlForCurrentVariant(cachedUpdate)
+                            if (!updateUrl.isNullOrBlank()) {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, updateUrl.toUri()))
+                                }
                             } else {
                                 navController.navigate("settings/updater")
                             }

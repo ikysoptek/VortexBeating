@@ -188,17 +188,7 @@ fun AppearanceSettings(
 
     fun handleIconChange(enabled: Boolean) {
         onEnableDynamicIconChange(enabled)
-        val targetAlias = if (enabled) {
-            com.ikyvortex.vortexmusic.utils.LauncherIconAlias.DEFAULT
-        } else {
-            com.ikyvortex.vortexmusic.utils.LauncherIconAlias.STATIC
-        }
-        coroutineScope.launch {
-            activity.dataStore.edit { prefs ->
-                prefs[com.ikyvortex.vortexmusic.constants.ActiveLauncherIconAliasKey] = targetAlias.name
-            }
-        }
-        IconUtils.scheduleLauncherIconAlias(activity, targetAlias)
+        IconUtils.setIcon(activity, enabled)
         android.widget.Toast.makeText(
             activity,
             com.ikyvortex.vortexmusic.utils.AppLocaleManager.localized(
@@ -1339,8 +1329,7 @@ fun AppearanceSettings(
                     },
                     trailingContent = {
                         com.ikyvortex.vortexmusic.ui.component.VortexGlassLogoBadge(
-                            size = 32.dp,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            badgeSize = 32.dp,
                         )
                     },
                     onClick = { navController.navigate("settings/appearance/theme") }

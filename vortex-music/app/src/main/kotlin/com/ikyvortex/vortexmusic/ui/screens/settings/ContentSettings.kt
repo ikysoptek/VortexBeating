@@ -326,7 +326,7 @@ fun ContentSettings(
             onSelect = {
                 onContentLanguageChange(it)
                 val effectiveHl = it.takeIf { v -> v != SYSTEM_DEFAULT }
-                    ?: com.ikyvortex.vortexmusic.utils.AppLocaleManager.getEffectiveLanguageCode(context)
+                    ?: com.ikyvortex.vortexmusic.utils.AppLocaleManager.resolveEffectiveLanguageCode("SYSTEM_DEFAULT")
                 com.ikyvortex.innertube.YouTube.locale = com.ikyvortex.innertube.models.YouTubeLocale(
                     gl = com.ikyvortex.innertube.YouTube.locale.gl,
                     hl = effectiveHl,
@@ -352,7 +352,7 @@ fun ContentSettings(
             onSelect = {
                 onContentCountryChange(it)
                 val effectiveGl = it.takeIf { v -> v != SYSTEM_DEFAULT }
-                    ?: if (com.ikyvortex.vortexmusic.utils.AppLocaleManager.isIndonesianActive(context)) "ID" else "US"
+                    ?: if (com.ikyvortex.vortexmusic.utils.AppLocaleManager.isIndonesian(context)) "ID" else "US"
                 com.ikyvortex.innertube.YouTube.locale = com.ikyvortex.innertube.models.YouTubeLocale(
                     gl = effectiveGl,
                     hl = com.ikyvortex.innertube.YouTube.locale.hl,
